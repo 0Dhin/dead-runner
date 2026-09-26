@@ -6,7 +6,7 @@
 import { Color, Matrix4, Quaternion, Vector3, type InstancedBufferAttribute, type InstancedMesh } from 'three';
 import { CONFIG } from '../config.ts';
 import { smoothstep } from '../math.ts';
-import { PART_BONES_MAX, type PartDef, type Skeleton } from './body.ts';
+import { LIT_GLOW, LIT_N, PART_BONES_MAX, type PartDef, type Skeleton } from './body.ts';
 import type { BreakSig } from './gait.ts';
 import type { LightAttributes } from './cel.ts';
 import type { WeldAttributes } from './shapebox.ts';
@@ -136,7 +136,7 @@ export class Parts {
       const b = def.bones[k];
       s.rel[k].multiplyMatrices(world[b], locals[b]);
       s.rel[k].premultiply(this.mFrame);
-      s.isEye[k] = sk.slot[b] === -2 ? 1 : 0;
+      s.isEye[k] = sk.slot[b] <= -2 ? 1 : 0;
       const src = (srcBase + b) * 3;
       s.colors[k * 3] = srcColors[src];
       s.colors[k * 3 + 1] = srcColors[src + 1];
@@ -169,8 +169,7 @@ export class Parts {
     s.eyeOut = eye === null;
     if (eye) {
       s.eye.copy(eye);
-      this.eyes.setColorAt(this.eye0 + i * 2, s.eye);
-      this.eyes.setColorAt(this.eye0 + i * 2 + 1, s.eye);
+      this.light(i, 1);
     }
     s.active = true;
     this.write(i);
@@ -241,9 +240,7 @@ export class Parts {
       // a thrown head's eyes go out on their own clock
       if (!s.eyeOut) {
         const e = Math.max(0, 1 - s.t / D.eyeFade);
-        this.color.copy(s.eye).multiplyScalar(e);
-        this.eyes.setColorAt(this.eye0 + i * 2, this.color);
-        this.eyes.setColorAt(this.eye0 + i * 2 + 1, this.color);
+        this.light(i, e);
         if (e <= 0) s.eyeOut = true;
       }
     }
@@ -329,7 +326,7 @@ export class Parts {
     let eye = 0;
     for (let k = 0; k < s.bones; k++) {
       this.mDraw.multiplyMatrices(this.mFrame, s.rel[k]);
-      if (s.isEye[k]) this.eyes.setMatrixAt(this.eye0 + i * 2 + eye++, this.mDraw);
+      if (s.isEye[k]) this.eyes.setMatrixAt(this.eye0 + i * LIT_N + eye++, this.mDraw);
       else this.boxes.setMatrixAt(this.box0 + i * K + k, this.mDraw);
     }
   }
@@ -369,7 +366,15 @@ export class Parts {
 
   private dark(i: number): void {
     for (let k = 0; k < K; k++) this.boxes.setMatrixAt(this.box0 + i * K + k, this.zero);
-    this.eyes.setMatrixAt(this.eye0 + i * 2, this.zero);
-    this.eyes.setMatrixAt(this.eye0 + i * 2 + 1, this.zero);
+    for (let e = 0; e < LIT_N; e++) this.eyes.setMatrixAt(this.eye0 + i * LIT_N + e, this.zero);
+  }
+
+  /** a thrown head's lit parts (`LIT`), each its share of the eye colour, × `k` */
+  private light(i: number, k: number): void {
+    const s = this.slots[i];
+    for (let e = 0; e < LIT_N; e++) {
+      this.color.copy(s.eye).multiplyScalar(LIT_GLOW[e] * k);
+      this.eyes.setColorAt(this.eye0 + i * LIT_N + e, this.color);
+    }
   }
 }

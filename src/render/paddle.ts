@@ -1007,7 +1007,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
 
     for (let i = 0; i < N; i++) {
       const slot = sk.slot[i];
-      if (slot === -2) color.set(row.eyes);
+      if (slot <= -2) color.set(row.eyes);
       else if (boneBase[i]) color.copy(boneLit[i]);
       else if (slot === -1) color.set(sk.fixed[i]);
       else color.copy(palette[slot] ?? palette[0]);

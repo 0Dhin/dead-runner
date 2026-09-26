@@ -115,6 +115,14 @@ export interface GaitSig {
   breakOff: number;
   /** 0..1: which sprawl this body comes to rest in */
   sprawl: number;
+  /** −1..1: how mismatched its eyes are, the left the bigger when positive */
+  eyes: number;
+  /** −1..1: a brow cocked, one end up */
+  brow: number;
+  /** the side it slumps to, +1 its right; and a roll (0..1) against its kind's
+   *  `deadArm`, under which that arm hangs dead */
+  side: number;
+  lop: number;
 }
 export const gaitSigOf = (id: number): GaitSig => ({
   phase: fr(id * 0.618033988749895) * Math.PI * 2,
@@ -127,6 +135,10 @@ export const gaitSigOf = (id: number): GaitSig => ({
   hunch: 0.75 + 0.5 * fr(id * 0.2360679775),
   breakOff: fr(id * 0.8660254038) * IDLE_BREAK_EVERY,
   sprawl: fr(id * 0.9092974268),
+  eyes: fr(id * 0.1415926535 + 0.37) * 2 - 1,
+  brow: fr(id * 0.7071067812 + 0.13) * 2 - 1,
+  side: fr(id * 0.2718281828 + 0.59) < 0.5 ? -1 : 1,
+  lop: fr(id * 0.5772156649 + 0.83),
 });
 
 /** how a body comes apart: pure rolls off (id, gen), so a seed breaks the same way;
@@ -276,23 +288,49 @@ export interface Posture {
   kneeBase: number;
   thighBias: number;
   lean: number;
+  // ── the kind's manner: cartoon, and every body its own ──
+  /** × the body's head tilt: a lolling head */
+  loll: number;
+  /** how far the trunk rolls to the body's side (rad), a shoulder dropped */
+  slump: number;
+  /** the share of bodies whose slumped side's arm hangs dead, swinging loose */
+  deadArm: number;
+  /** knees in (rad; negative bows the legs), and toes out */
+  knock: number;
+  splay: number;
+  /** the head wobbling on the stride (rad), a twitch's size (rad) and the
+   *  shoulders' roll with the stride (rad) */
+  bobble: number;
+  twitch: number;
+  roll: number;
+  /** ±1 slumps every body to that side (+1 its right; the brute's big arm), whose arm it
+   *  drags low and near straight, reaching and bending `heavyReach` of the way;
+   *  0 slumps by the body */
+  heavy: number;
+  heavyReach: number;
 }
 
 export const POSTURES: Record<ZombieType, Posture> = {
-  // the shambler: deeply folded, head up, arms dangling, the elbow welded
+  // the shambler: folded, head lolling, one shoulder dropped and often its arm
+  // dead, knock-kneed on turned-out feet, the head wobbling on every step
   walker: {
     hunchIdle: 0.5, hunchMove: 0.34, headUp: 0.85, armHang: 0.45, armReach: 1.35,
     armOut: 0.33, elbow: 0.94, forearmPlay: 0.04, claw: 0.5, kneeBase: 0.5, thighBias: 0.3, lean: 0.1,
+    loll: 2, slump: 0.14, deadArm: 0.4, knock: 0.12, splay: 0.35, bobble: 0.1, twitch: 0, roll: 0.03, heavy: 0, heavyReach: 1,
   },
-  // the runner (the kit's jog): less folded, a swinging elbow, a leg that goes behind the hip
+  // the runner: pitched forward, arms trailing until it means it, bow-legged, the
+  // head twitching
   runner: {
-    hunchIdle: 0.34, hunchMove: 0.44, headUp: 0.7, armHang: 0.3, armReach: 1.0,
-    armOut: 0.26, elbow: 1.5, forearmPlay: 0.18, claw: 0.7, kneeBase: 0.4, thighBias: 0.1, lean: 0.28,
+    hunchIdle: 0.34, hunchMove: 0.44, headUp: 0.8, armHang: -0.35, armReach: 1.0,
+    armOut: 0.3, elbow: 1.3, forearmPlay: 0.18, claw: 0.8, kneeBase: 0.45, thighBias: 0.1, lean: 0.42,
+    loll: 0.9, slump: 0.05, deadArm: 0.08, knock: -0.05, splay: 0.15, bobble: 0.03, twitch: 0.32, roll: 0.05, heavy: 0, heavyReach: 1,
   },
-  // the brute barely folds: an upright, wide carriage
+  // the brute: upright and wide, bow-legged, rolling its shoulders, slumped toward
+  // the left arm that outweighs the other and hangs near straight
   brute: {
-    hunchIdle: 0.3, hunchMove: 0.2, headUp: 0.8, armHang: 0.4, armReach: 1.05,
-    armOut: 0.5, elbow: 0.7, forearmPlay: 0.06, claw: 0.35, kneeBase: 0.36, thighBias: 0.22, lean: 0.06,
+    hunchIdle: 0.3, hunchMove: 0.2, headUp: 0.8, armHang: 0.12, armReach: 1.05,
+    armOut: 0.36, elbow: 0.7, forearmPlay: 0.06, claw: 0.35, kneeBase: 0.36, thighBias: 0.22, lean: 0.06,
+    loll: 0.5, slump: 0.16, deadArm: 0, knock: -0.1, splay: 0.3, bobble: 0.02, twitch: 0, roll: 0.1, heavy: -1, heavyReach: 0.35,
   },
 };
 
@@ -308,22 +346,36 @@ export function posturePose(t: Pose, po: Posture, sig: GaitSig, reach: number): 
   const up = fold * po.headUp;
   addX(t, B.neck, up * 0.4);
   addX(t, B.head, up * 0.6);
-  addZ(t, B.head, sig.tilt);
+  addZ(t, B.head, sig.tilt * po.loll);
+  // a shoulder dropped: an upright bone's +z rolls its top to the body's left
+  const side = po.heavy !== 0 ? po.heavy : sig.side;
+  addZ(t, B.belly, -side * po.slump * 0.4);
+  addZ(t, B.chest, -side * po.slump * 0.6);
+  addZ(t, B.head, side * po.slump * 0.5);
+  // knees in over toes turned out; the shins take the knees back so the feet stay under
+  addZ(t, B.thighL, po.knock);
+  addZ(t, B.thighR, -po.knock);
+  addZ(t, B.shinL, -po.knock * 1.6);
+  addZ(t, B.shinR, po.knock * 1.6);
+  addY(t, B.footL, po.splay);
+  addY(t, B.footR, -po.splay);
 
-  const rl = r * (0.45 + 0.55 * sig.armL);
-  const rr = r * (0.45 + 0.55 * sig.armR);
-  const elevL = po.armHang + (po.armReach - po.armHang) * rl;
-  const elevR = po.armHang + (po.armReach - po.armHang) * rr;
+  // a dead arm never reaches: it hangs near plumb, the elbow loose, the hand open
+  const dead = sig.lop < po.deadArm ? side : 0;
+  const rl = dead < 0 ? 0 : r * (0.45 + 0.55 * sig.armL) * (po.heavy < 0 ? po.heavyReach : 1);
+  const rr = dead > 0 ? 0 : r * (0.45 + 0.55 * sig.armR) * (po.heavy > 0 ? po.heavyReach : 1);
+  const elevL = dead < 0 ? po.armHang * 0.15 : po.armHang + (po.armReach - po.armHang) * rl;
+  const elevR = dead > 0 ? po.armHang * 0.15 : po.armHang + (po.armReach - po.armHang) * rr;
   addX(t, B.armL, fold + elevL);
   addX(t, B.armR, fold + elevR);
-  addZ(t, B.armL, -po.armOut * (0.4 + 0.6 * rl));
-  addZ(t, B.armR, po.armOut * (0.4 + 0.6 * rr));
-  addX(t, B.foreArmL, po.elbow);
-  addX(t, B.foreArmR, po.elbow);
+  addZ(t, B.armL, -po.armOut * (dead < 0 ? 0.25 : 0.4 + 0.6 * rl));
+  addZ(t, B.armR, po.armOut * (dead > 0 ? 0.25 : 0.4 + 0.6 * rr));
+  addX(t, B.foreArmL, dead < 0 ? 0.12 : po.elbow * (po.heavy < 0 ? po.heavyReach : 1));
+  addX(t, B.foreArmR, dead > 0 ? 0.12 : po.elbow * (po.heavy > 0 ? po.heavyReach : 1));
   addX(t, B.handL, 0.25 + 0.2 * rl);
   addX(t, B.handR, 0.25 + 0.2 * rr);
-  const clawL = po.claw * (0.55 + 0.45 * rl);
-  const clawR = po.claw * (0.55 + 0.45 * rr);
+  const clawL = dead < 0 ? 0.1 : po.claw * (0.55 + 0.45 * rl);
+  const clawR = dead > 0 ? 0.1 : po.claw * (0.55 + 0.45 * rr);
   addX(t, B.fingersL, clawL);
   addX(t, B.thumbL, clawL * 0.5);
   addX(t, B.fingersR, clawR);
@@ -356,6 +408,40 @@ export function armLag(t: Pose, turn: number, accel: number): void {
   addX(t, B.armR, -accel * 0.3);
   addX(t, B.foreArmL, -accel * 0.15);
   addX(t, B.foreArmR, -accel * 0.15);
+}
+
+/** The kind's manner, an overlay after the carriage: the jaw hangs and chomps as
+ *  it comes on and gapes on the lunge, a brow is cocked, the head wobbles on the
+ *  stride or twitches, the shoulders roll, and a dead arm swings loose.
+ *  `clock` is seconds, `phase` the stride's, `reach` as `posturePose` takes it. */
+export function mannerPose(t: Pose, po: Posture, sig: GaitSig, clock: number, phase: number, moving: number, reach: number, lunge: number): void {
+  const F = CONFIG.render.character.face;
+  const r = reach < 0 ? 0 : reach > 1 ? 1 : reach;
+  const chew = 0.5 + 0.5 * Math.sin(clock * F.hz * Math.PI * 2 + sig.phase);
+  // the jaw's front drops on −x
+  addX(t, B.jaw, -(F.gape + F.chomp * (chew * r + lunge)));
+  addZ(t, B.brow, sig.brow * 0.3);
+  const s1 = Math.sin(phase);
+  addZ(t, B.head, s1 * po.bobble * moving);
+  addX(t, B.head, Math.sin(2 * phase + 0.7) * po.bobble * 0.5 * moving);
+  if (po.twitch > 0) {
+    // a held jerk now and then, on its own clock: the ease turns each step into a snap
+    const k = Math.floor(clock * 2.3 + sig.phase);
+    const roll = fr(k * 0.6180339887 + sig.phase);
+    if (roll > 0.62) {
+      addY(t, B.head, (fr(k * 0.7548776662) * 2 - 1) * po.twitch);
+      addZ(t, B.head, (fr(k * 0.5698402909) * 2 - 1) * po.twitch * 0.7);
+    }
+  }
+  addZ(t, B.chest, s1 * po.roll * moving);
+  addY(t, B.chest, s1 * po.roll * 0.6 * moving);
+  const side = po.heavy !== 0 ? po.heavy : sig.side;
+  if (sig.lop < po.deadArm) {
+    const arm = side < 0 ? B.armL : B.armR;
+    const fore = side < 0 ? B.foreArmL : B.foreArmR;
+    addX(t, arm, Math.sin(phase + 0.9) * 0.3 * moving + Math.sin(clock * 1.3 + sig.phase) * 0.05);
+    addX(t, fore, Math.max(0, Math.sin(phase + 1.6)) * 0.25 * moving);
+  }
 }
 
 export function addLean(t: Pose, a: number): void {
@@ -553,5 +639,7 @@ export function corpsePose(t: Pose, sig: GaitSig): number {
   addY(t, B.chest, 0.05 * s);
   // fingers barely curled: the highest box on a corpse, and unreadable from this camera
   setFingersX(t, 0.12);
+  // the jaw slack
+  addX(t, B.jaw, -CONFIG.render.character.face.gape * 2);
   return d.roll * (sig.tilt < 0 ? -1 : 1);
 }

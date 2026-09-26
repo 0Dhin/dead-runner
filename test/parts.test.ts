@@ -8,7 +8,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { composeBones } from './bones.ts';
 import { describe, expect, it } from 'vitest';
 import { CONFIG, type ZombieType } from '../src/config.ts';
-import { B, BONES, BONE_NAMES, PARENT, PARTS, PART_BONES_MAX, kindSkeleton, type Skeleton } from '../src/render/body.ts';
+import { B, BONES, BONE_NAMES, LIT, PARENT, PARTS, PART_BONES_MAX, kindSkeleton, type Skeleton } from '../src/render/body.ts';
 import {
   POSTURES, SWING_MAX, armDrift, breakSigOf, corpsePose, flattenCorpse,
   gaitPose, gaitSigOf, idlePose, lungePose, makePose, posturePose, type Pose, type Posture,
@@ -35,7 +35,7 @@ function extents(part: typeof PARTS[number], sk: Skeleton, world: Matrix4[]): [n
   const m = new Matrix4(), box = new Matrix4();
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (const b of part.bones) {
-    if (sk.slot[b] === -2) continue; // an eye is drawn from the other mesh
+    if (sk.slot[b] <= -2) continue; // an eye or the mouth is drawn from the other mesh
     box.makeScale(sk.size[b * 3], sk.size[b * 3 + 1], sk.size[b * 3 + 2]);
     box.setPosition(sk.offset[b * 3], sk.offset[b * 3 + 1], sk.offset[b * 3 + 2]);
     m.multiplyMatrices(world[b], box).premultiply(frame);
@@ -120,9 +120,9 @@ describe('the detachable parts', () => {
     }
   });
 
-  it('the living give up arms; the head, and the eyes with it, is a kill\'s alone', () => {
+  it('the living give up arms; the head, and the eyes and mouth with it, is a kill\'s alone', () => {
     for (const p of PARTS) {
-      const hasEye = p.bones.some((b) => BONES[BONE_NAMES[b]].color === 'eye');
+      const hasEye = p.bones.some((b) => LIT.includes(b));
       if (p.live) expect(hasEye, `${p.key} may leave a living body and carries an eye`).toBe(false);
     }
     const head = PARTS.find((p) => p.key === 'head')!;
@@ -132,12 +132,13 @@ describe('the detachable parts', () => {
     expect(PARTS.filter((p) => p.live).length).toBeGreaterThanOrEqual(2);
   });
 
-  // How a thrown arm lies: `Parts.flatten`'s thin-axis rule. The elbow is
-  // bent in every living pose, so the chain is an L with no single length,
-  // and the face-down rule would stand it on its elbow. A fact about the gait
-  // and the bone table: move `Posture.elbow` or the arm's proportions far
-  // enough and the rule stops firing.
-  it('an arm off a LIVING body is an L — a thin axis and no length', () => {
+  // How a thrown arm lies: by `Parts.flatten`'s thin-axis rule when the elbow
+  // is bent (an L with no single length), or by its length rule when it hangs
+  // straight (a stick, as the brute's big arm and a pressed corpse's are) —
+  // never by neither, where the face-down rule would stand it on its elbow. A
+  // fact about the gait and the bone table: move `Posture.elbow` or the arm's
+  // proportions far enough and neither rule fires.
+  it('an arm off a LIVING body is an L or a stick, never neither', () => {
     const seen: string[] = [];
     for (const t of TYPES) {
       const sk = bodiesOf(t)[0];
@@ -159,8 +160,9 @@ describe('the detachable parts', () => {
             // LENGTH rule is what lays it down
             expect(max, `${where}: no clear length`).toBeGreaterThan(mid * 1.5);
           } else {
-            expect(min * 1.5, `${where}: no clear thickness, so it settles on its elbow`).toBeLessThan(mid);
-            expect(max, `${where}: a bent arm should have no single length`).toBeLessThan(mid * 1.5);
+            const ell = min * 1.5 < mid && max < mid * 1.5;
+            const stick = max > mid * 1.5;
+            expect(ell || stick, `${where}: neither an L nor a stick, so it settles on its elbow`).toBe(true);
           }
         }
       }

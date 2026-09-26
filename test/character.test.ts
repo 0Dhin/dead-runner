@@ -19,7 +19,7 @@ import {
   B, BONES, BONE_COUNT, BONE_NAMES, FOLLOWS, SLOT, SLOTS, WELDS, bearerSkeleton, bearerSlots, bearerSurface, clothesOf, compileSkeleton, kindSkeleton, onBox, weldInto, type Skeleton, type V3,
 } from '../src/render/body.ts';
 import { restPose, showPose } from '../src/render/bearer.ts';
-import { looksOf, rolledHair, rolledLook } from '../src/render/puppet.ts';
+import { looksOf, rolledHair, rolledLook, rolledWear, wornSkin, wornWrap } from '../src/render/puppet.ts';
 import { clothSpring, makePose, swingPiece, type Pose } from '../src/render/gait.ts';
 import { composeBones } from './bones.ts';
 import { shapedBoxGeometry } from '../src/render/shapebox.ts';
@@ -310,7 +310,7 @@ describe('the outfits', () => {
 
   it('every slot a bone names is a slot', () => {
     for (const [name, d] of Object.entries(BONES)) {
-      if (typeof d.color === 'string' && d.color !== 'eye') expect(SLOTS, name).toContain(d.color);
+      if (typeof d.color === 'string' && d.color !== 'eye' && d.color !== 'mouth') expect(SLOTS, name).toContain(d.color);
     }
     expect(SLOT.skin).toBe(0);
   });
@@ -579,5 +579,48 @@ describe('a body\'s look, rolled as it walks on', () => {
     const office = new Set<number>();
     for (let enter = 0; enter < 20_000; enter++) if (rolledLook('walker', 6, enter) === 0) office.add(rolledHair(6, enter));
     expect(office.size).toBe(CONFIG.hair.length);
+  });
+});
+
+describe('the horde\'s faces and wear', () => {
+  it('a face is two eyes over a mouth, under a brow, on the front of the head, for every kind', () => {
+    for (const t of ZOMBIE_TYPES) {
+      const sk = kindSkeleton(CONFIG.zombies[t]);
+      // in the head's frame: an anchored bone's centre is its pivot plus offset
+      const y = (b: number): number => sk.pivot[b * 3 + 1] + sk.offset[b * 3 + 1];
+      const half = (b: number): number => sk.size[b * 3 + 1] / 2;
+      for (const eye of [B.eyeL, B.eyeR]) {
+        expect(y(eye) - half(eye), `${t}: an eye clear of the mouth`).toBeGreaterThan(y(B.maw) + half(B.maw));
+        expect(y(B.brow), `${t}: the brow over the eyes`).toBeGreaterThan(y(eye));
+        expect(sk.slot[eye], t).toBe(-2);
+      }
+      expect(sk.slot[B.maw], `${t}: the mouth is lit`).toBe(-3);
+      expect(Math.sign(sk.pivot[B.eyeL * 3]), t).toBe(-1);
+      expect(Math.sign(sk.pivot[B.eyeR * 3]), t).toBe(1);
+    }
+  });
+
+  it('wear is rolled per body, never on the signature, and tears or wraps only a limb', () => {
+    const limbs = new Set([B.shoulderL, B.shoulderR, B.armL, B.armR, B.foreArmL, B.foreArmR, B.shinL, B.shinR,
+      B.handL, B.handR, B.fingersL, B.fingersR, B.thumbL, B.thumbR]);
+    for (const t of ZOMBIE_TYPES) {
+      expect(rolledWear(t, 5, -1), `${t}'s signature`).toBe(0);
+      const W = CONFIG.zombies[t].wear;
+      let sleeves = 0, shins = 0, wraps = 0;
+      const n = 20_000;
+      for (let enter = 0; enter < n; enter++) {
+        const code = rolledWear(t, enter % 60, enter);
+        const bare = wornSkin(code), wrap = wornWrap(code);
+        expect(bare & wrap, `${t}: a bone bare and wrapped`).toBe(0);
+        for (let b = 0; b < 32; b++) if ((bare | wrap) & (1 << b)) expect(limbs.has(b), `${t}: ${BONE_NAMES[b]}`).toBe(true);
+        if (code & 1) sleeves++;
+        if (code & 8) shins++;
+        if (code & 32) wraps++;
+      }
+      // the rolls land near their chances
+      expect(sleeves / n, `${t}: sleeves`).toBeCloseTo(W.sleeve, 1);
+      expect(shins / n, `${t}: shins`).toBeCloseTo(W.shin, 1);
+      expect(wraps / n, `${t}: wraps`).toBeCloseTo(W.wrap, 1);
+    }
   });
 });

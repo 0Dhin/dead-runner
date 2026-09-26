@@ -74,7 +74,9 @@ export interface BoneDef {
   pivot: V3;
   offset: V3;
   rot?: Q4;
-  color: Slot | number | 'eye';
+  /** a slot, a fixed colour, or LIT: an eye, or the mouth that glows `face.mouth`
+   *  of the eyes' colour, both drawn unlit in the eyes' mesh */
+  color: Slot | number | 'eye' | 'mouth';
   /** how much narrower the box's +Y end is than its −Y, across x and z (negative
    *  narrows −Y); a hanging limb's +Y end is its joint, so a thigh's taper is negative */
   taper?: [number, number];
@@ -109,11 +111,11 @@ export const BONES: Record<string, BoneDef> = {
   neck: { geom: box(0.12, 0.08, 0.13), parent: 'chest', pivot: [0, 0.245, 0], offset: [0, 0.035, 0], color: 0x2e343a, bevel: 0.02 },
   // the head is big — what a body is read by at forty pixels
   head: { geom: box(0.27, 0.265, 0.29), parent: 'neck', pivot: [0, 0.065, 0], offset: [0, 0.13, 0], color: 'skin', bevel: 0.05, taper: [-0.1, -0.04] },
-  eyeL: { geom: box(0.055, 0.06, 0.02), parent: 'head', anchor: [-0.23, -0.07, -0.5], pivot: [0, 0, -0.007], offset: [0, 0, 0], color: 'eye' },
-  eyeR: { geom: box(0.055, 0.06, 0.02), parent: 'head', anchor: [0.23, -0.07, -0.5], pivot: [0, 0, -0.007], offset: [0, 0, 0], color: 'eye' },
-  brow: { geom: box(0.235, 0.045, 0.06), parent: 'head', anchor: [0, 0.1, -0.5], pivot: [0, 0, 0.005], offset: [0, 0, 0], color: 'skin', bevel: 0.014 },
+  eyeL: { geom: box(0.055, 0.06, 0.02), parent: 'head', anchor: [-0.23, 0.02, -0.5], pivot: [0, 0, -0.007], offset: [0, 0, 0], color: 'eye' },
+  eyeR: { geom: box(0.055, 0.06, 0.02), parent: 'head', anchor: [0.23, 0.02, -0.5], pivot: [0, 0, -0.007], offset: [0, 0, 0], color: 'eye' },
+  brow: { geom: box(0.235, 0.045, 0.06), parent: 'head', anchor: [0, 0.2, -0.5], pivot: [0, 0, 0.005], offset: [0, 0, 0], color: 'skin', bevel: 0.014 },
   // a maw and a slack jaw make a head with eyes a zombie's
-  maw: { geom: box(0.12, 0.045, 0.02), parent: 'head', anchor: [0, -0.32, -0.5], pivot: [0, 0, -0.007], offset: [0, 0, 0], color: 0x120606 },
+  maw: { geom: box(0.12, 0.045, 0.02), parent: 'head', anchor: [0, -0.34, -0.5], pivot: [0, 0, -0.007], offset: [0, 0, 0], color: 'mouth' },
   jaw: { geom: box(0.19, 0.06, 0.16), parent: 'head', anchor: [0, -0.45, -0.19], pivot: [0, 0, 0], offset: [0, -0.03, 0], color: 'skin', bevel: 0.018, taper: [-0.2, 0] },
   // hair, a hood, a helmet: sized by whoever wears it (so are `strap`, `tail`, `back`)
   hair: { geom: NONE, parent: 'head', anchor: [0, 0.5, 0], pivot: [0, 0, 0], offset: [0, 0, 0], color: 'hair', bevel: 0.03 },
@@ -212,6 +214,13 @@ export function weldInto(local: Float32Array, up: Float32Array, down: Float32Arr
   }
 }
 
+/** The LIT bones, in table order: the eyes and the mouth, drawn unlit in their
+ *  own mesh, `LIT_N` a body; each one's share of its kind's eye colour. All sit
+ *  on the head, so they leave with it. */
+export const LIT: readonly number[] = BONE_NAMES.flatMap((n, i) => (BONES[n].color === 'eye' || BONES[n].color === 'mouth' ? [i] : []));
+export const LIT_N = LIT.length;
+export const LIT_GLOW: Float32Array = Float32Array.from(LIT, (i) => (BONES[BONE_NAMES[i]].color === 'mouth' ? CONFIG.render.character.face.mouth : 1));
+
 /** parent index per bone, −1 for the root; topological, which every chain walk relies on */
 export const PARENT: Int16Array = (() => {
   const a = new Int16Array(BONE_NAMES.length);
@@ -302,7 +311,7 @@ export interface Skeleton {
   box: Float32Array;
   rot: Float32Array;
   hasRot: Uint8Array;
-  /** colour slot per bone (`SLOTS`), −1 a fixed colour, −2 an eye */
+  /** colour slot per bone (`SLOTS`), −1 a fixed colour, −2 an eye, −3 the mouth (`LIT`) */
   slot: Int8Array;
   fixed: Uint32Array;
   /** taper x, taper z, and bevel in world units at this scale, per bone */
@@ -378,6 +387,7 @@ export function compileSkeleton(
     sk.rot.set(r, i * 4);
     sk.hasRot[i] = d.rot ? 1 : 0;
     if (d.color === 'eye') sk.slot[i] = -2;
+    else if (d.color === 'mouth') sk.slot[i] = -3;
     else if (typeof d.color === 'number') { sk.slot[i] = -1; sk.fixed[i] = d.color; }
     else sk.slot[i] = SLOT[d.color];
   });

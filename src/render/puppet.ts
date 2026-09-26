@@ -14,7 +14,7 @@ import type { Sim } from '../sim/sim.ts';
 import { f32, instanced, uploadFirst } from './instanced.ts';
 import type { Stage } from './stage.ts';
 import {
-  B, BONE_COUNT, FOLLOWS, PARTS, PART_BONES_MAX, SLOT, SLOTS, boxMatrix, clothesOf, kindSkeleton, shapeInto, surfaceOf, weldInto, type Skeleton, type Slot, type Worn,
+  B, BONE_COUNT, FOLLOWS, LIT_GLOW, LIT_N, PARTS, PART_BONES_MAX, SLOT, SLOTS, boxMatrix, clothesOf, kindSkeleton, shapeInto, surfaceOf, weldInto, type Skeleton, type Slot, type Worn,
 } from './body.ts';
 import { type LightAttributes, glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
 import { type WeldAttributes, shapeAttribute, shapedBoxGeometry, shapedDepthMaterial, shareWelds, weldAttributes } from './shapebox.ts';
@@ -23,7 +23,7 @@ import { type Glow, type Lamp, type SceneLight, glowAt, lampAt } from './set/lig
 import type { SkyState } from './sky.ts';
 import {
   CLOTH_STATE, POSTURES, STRIDE_WALK, SWING_MAX, addLean, armDrift, armLag, breakSigOf, coilPose, corpsePose, flattenCorpse,
-  flinchEnv, flinchPose, gaitPose, gaitSigOf, idlePose, lookPose, lungePose, makePose, posturePose, swingPiece,
+  flinchEnv, flinchPose, gaitPose, gaitSigOf, idlePose, lookPose, lungePose, makePose, mannerPose, posturePose, swingPiece,
   type GaitIn, type GaitSig, type Pose,
 } from './gait.ts';
 import { Parts } from './parts.ts';
@@ -35,9 +35,10 @@ const N = BONE_COUNT;
 const DISMEMBER = CONFIG.render.dismember;
 /** the share of an arm's turn its shoulder cap takes (`BoneDef.follow`) */
 const FOLLOW = CONFIG.render.character.joints.follow;
+const FACE = CONFIG.render.character.face;
 /** the thrown parts' pool leads the mesh; the packed bodies follow it */
 const PARTS_N = DISMEMBER.pool * PART_BONES_MAX;
-const PARTS_EYES = DISMEMBER.pool * 2;
+const PARTS_EYES = DISMEMBER.pool * LIT_N;
 const CLOTH = CONFIG.render.cloth;
 /** the breach line's light on the bodies near it, its red taken linear once */
 const BREACH = CONFIG.render.breachLight.bodies;
@@ -200,6 +201,38 @@ export function rolledLook(type: ZombieType, id: number, enter: number): number 
   return w.length - 1;
 }
 
+/** …and what it has been through (`ZombieDef.wear`), off irrationals of its own:
+ *  a code, bit 0 a sleeve torn on the side bit 1 names (set its right), bit 2 to
+ *  the shoulder; bit 3 a trouser leg torn on bit 4's side; bit 5 a hand wrapped on
+ *  bit 6's. The signature walks on whole. */
+export function rolledWear(type: ZombieType, id: number, enter: number): number {
+  if (enter < 0) return 0;
+  const W = CONFIG.zombies[type].wear;
+  const r = (a: number, b: number): number => (id * a + enter * b) % 1;
+  let code = 0;
+  if (r(0.3819660113, 0.7071067812) < W.sleeve) code |= 1 | (r(0.5772156649, 0.1415926535) < 0.5 ? 2 : 0) | (r(0.9189385332, 0.3183098862) < 1 / 3 ? 4 : 0);
+  if (r(0.6931471806, 0.2360679775) < W.shin) code |= 8 | (r(0.4426950409, 0.8414709848) < 0.5 ? 16 : 0);
+  if (r(0.1234567891, 0.5403023059) < W.wrap) code |= 32 | (r(0.8660254038, 0.2718281828) < 0.5 ? 64 : 0);
+  return code;
+}
+
+const bit = (bone: number): number => 1 << bone;
+/** the bones a wear code shows bare, in the kind's skin… */
+export function wornSkin(code: number): number {
+  let m = 0;
+  if (code & 1) {
+    m |= code & 2 ? bit(B.foreArmR) : bit(B.foreArmL);
+    if (code & 4) m |= code & 2 ? bit(B.armR) | bit(B.shoulderR) : bit(B.armL) | bit(B.shoulderL);
+  }
+  if (code & 8) m |= code & 16 ? bit(B.shinR) : bit(B.shinL);
+  return m;
+}
+/** …and wraps */
+export function wornWrap(code: number): number {
+  if (!(code & 32)) return 0;
+  return code & 64 ? bit(B.handR) | bit(B.fingersR) | bit(B.thumbR) : bit(B.handL) | bit(B.fingersL) | bit(B.thumbL);
+}
+
 /** …and its hair's colour (`CONFIG.hair`), off other irrationals than the
  *  look's, so the two rolls are apart */
 export const rolledHair = (id: number, enter: number): number =>
@@ -214,6 +247,8 @@ interface Args {
   dark: number; redden: number; flash: number; fade: number; heat: number; cold: number;
   pace: number; fwd: number; lat: number; moving: number; phase: number; turn: number;
   hitFwd: number; hitRight: number; dt: number;
+  /** each eye's scale as `write` draws it */
+  eyeL: number; eyeR: number;
 }
 
 interface Flinch { fwd: number; right: number; t: number; mag: number; span: number }
@@ -282,6 +317,10 @@ export class Puppets {
   private readonly lookOf = new Uint8Array(LIVE + CORPSES);
   /** …and its hair where the look says 'natural' (an index into `CONFIG.hair`) */
   private readonly hairOf = new Uint8Array(LIVE + CORPSES);
+  /** …and its wear (`rolledWear`) */
+  private readonly wearOf = new Uint8Array(LIVE + CORPSES);
+  private readonly bandage = new Color(CONFIG.render.character.bandage);
+  private readonly bandageLit = new Color(CONFIG.render.character.bandage);
   private readonly hairLit: Color[] = CONFIG.hair.map((c) => new Color(c));
   private readonly shapeAttr: InstancedBufferAttribute;
   private readonly weldAttr: WeldAttributes;
@@ -313,6 +352,7 @@ export class Puppets {
   /** …and who it was; `killDressed` says the body was drawn, so dressed */
   private readonly killLook = new Uint8Array(LIVE);
   private readonly killHair = new Uint8Array(LIVE);
+  private readonly killWear = new Uint8Array(LIVE);
   private readonly killDressed = new Uint8Array(LIVE);
   private readonly parts: Parts;
   private readonly ticks = new Float64Array(CORPSES);
@@ -349,6 +389,7 @@ export class Puppets {
     x: 0.5, y: 0.5, burn: 0.5, shock: 0.5, swayX: 0.5, lift: 0.5,
     dark: 0.5, redden: 0.5, flash: 0.5, fade: 0.5, heat: 0.5, cold: 0.5,
     pace: 0.5, fwd: 0.5, lat: 0.5, moving: 0.5, phase: 0.5, turn: 0.5, hitFwd: 0.5, hitRight: 0.5, dt: 0.5,
+    eyeL: 0.5, eyeR: 0.5,
   };
   private readonly gaitIn: GaitIn = { phase: 0.5, swing: 0.5, swingN: 0.5, fwdFrac: 0.5, latFrac: 0.5, kneeBase: 0.5, thighBias: 0.5, lean: 0.5, limp: 0.5 };
   private readonly pA = makePose();
@@ -401,7 +442,7 @@ export class Puppets {
     stage.scene.add(caster);
     // named: harnesses find the mesh by name and read blocks through `__zb.bodyAt`
     this.boxes.name = 'bodies';
-    this.eyes = instanced(stage.scene, new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), (LIVE + CORPSES + DISMEMBER.pool) * 2);
+    this.eyes = instanced(stage.scene, new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), (LIVE + CORPSES + DISMEMBER.pool) * LIT_N);
     this.eyes.name = 'bodyEyes';
 
     const built = buildLooks();
@@ -462,6 +503,7 @@ export class Puppets {
       for (let i = 0; i < look.base.length; i++) look.lit[i].copy(look.base[i]).multiply(c);
     }
     for (let i = 0; i < this.hairLit.length; i++) this.hairLit[i].set(CONFIG.hair[i]).multiply(c);
+    this.bandageLit.copy(this.bandage).multiply(c);
   }
 
   /** the lamp light a body at sim (x, y) stands in, onto all its bones; a burning
@@ -685,6 +727,7 @@ export class Puppets {
         if (z.fallen && this.fallenOn) {
           this.lookOf[z.id] = this.fallenLook;
           this.hairOf[z.id] = 0;
+          this.wearOf[z.id] = 0;
           this.setShape(z.id);
         } else this.dress(z.id, z.type, z.id, z.enterTick);
         this.cloth.fill(0, z.id * CLOTH_STATE, (z.id + 1) * CLOTH_STATE);
@@ -763,6 +806,7 @@ export class Puppets {
       armLag(t, l.turn, clamp(l.accel, -2, 2) / def.speed * 0.25);
       coilPose(t, coil);
       lungePose(t, lunge);
+      mannerPose(t, po, l.sig, l.idle, l.phase, moving, l.reach, lunge);
 
       const dxp = paddleX - x;
       const dzp = paddleZ - zz;
@@ -805,6 +849,7 @@ export class Puppets {
       A.swayX = ride * (1 - moving);
       this.compose(sk, a, this.mRoot, this.lost[z.id]);
       A.lift = 0;
+      this.eyesOf(l.sig, 1 + FACE.pop * lunge);
       this.write(z.id, this.lost[z.id]);
       const burn = sim.tick < z.burnUntil ? this.flick(z.id) : 0;
       let shock = 0;
@@ -902,6 +947,7 @@ export class Puppets {
         if (this.killDressed[c.id]) {
           this.lookOf[block] = this.killLook[c.id];
           this.hairOf[block] = this.killHair[c.id];
+          this.wearOf[block] = this.killWear[c.id];
           this.setShape(block);
         } else {
           this.dress(block, c.type, c.id, -1);
@@ -1011,6 +1057,7 @@ export class Puppets {
       // a body over the edge drops the terrace's depth, after the ground lift
       const lift = this.groundLift(block, this.lost[block]) - (c.fell ? this.dropDepth * e : 0);
       A.lift = lift;
+      this.eyesOf(d.sig, 1);
       this.write(block, this.lost[block]);
       if (d.fly) {
         this.throwParts(block, d.fly, c.type, lift, c.dx, c.dy, CONFIG.zombies[c.type].knock, sim.ball.knock, c.id, c.gen);
@@ -1037,7 +1084,7 @@ export class Puppets {
 
     // draw and upload only the parts' pool and the packed bodies
     const boxes = PARTS_N + this.used * N;
-    const eyes = PARTS_EYES + this.used * 2;
+    const eyes = PARTS_EYES + this.used * LIT_N;
     this.boxes.count = boxes;
     this.eyes.count = eyes;
     uploadFirst(this.boxes.instanceMatrix, boxes);
@@ -1115,6 +1162,7 @@ export class Puppets {
     A.swayX = 0;
     this.compose(sk, a, this.mRoot, this.lost[block]);
     A.lift = 0;
+    this.eyesOf(d.sig, 1);
     this.write(block, this.lost[block]);
     this.abyssPos[j * 3] = this.mRoot.elements[12];
     this.abyssPos[j * 3 + 1] = this.mRoot.elements[13];
@@ -1220,13 +1268,16 @@ export class Puppets {
     for (let i = 0; i < N; i++) {
       const gone = (hide & (1 << i)) !== 0;
       if (gone) {
-        if (sk.slot[i] === -2) this.eyes.setMatrixAt(eyeAt + eye++, this.zero.matrix);
+        if (sk.slot[i] <= -2) this.eyes.setMatrixAt(eyeAt + eye++, this.zero.matrix);
         this.boxes.setMatrixAt(at + i, this.zero.matrix);
         continue;
       }
       this.mDraw.multiplyMatrices(this.world[i], locals[i]);
       if (lift !== 0) this.mDraw.elements[13] += lift;
-      if (sk.slot[i] === -2) {
+      if (sk.slot[i] <= -2) {
+        // an eye mismatched with its pair, both popping as it lunges
+        if (i === B.eyeL) this.mDraw.scale(this.v.set(this.arg.eyeL, this.arg.eyeL, 1));
+        else if (i === B.eyeR) this.mDraw.scale(this.v.set(this.arg.eyeR, this.arg.eyeR, 1));
         this.eyes.setMatrixAt(eyeAt + eye++, this.mDraw);
         this.boxes.setMatrixAt(at + i, this.zero.matrix);
       } else {
@@ -1234,6 +1285,13 @@ export class Puppets {
       }
     }
     weldInto(this.localQ, f32(this.weldAttr.up), f32(this.weldAttr.down), at);
+  }
+
+  /** a body's eyes as `write` draws them: mismatched by its signature, × `pop` */
+  private eyesOf(sig: GaitSig, pop: number): void {
+    const m = FACE.mismatch * sig.eyes;
+    this.arg.eyeL = (1 + m) * pop;
+    this.arg.eyeR = (1 - m * 0.8) * pop;
   }
 
   /** set the tint `paint` reads, for the rare paths */
@@ -1250,10 +1308,14 @@ export class Puppets {
     const pal = look.lit;
     const type = look.type;
     const at = this.base(block);
+    const bare = wornSkin(this.wearOf[block]);
+    const wrap = wornWrap(this.wearOf[block]);
     for (let i = 0; i < N; i++) {
       const slot = sk.slot[i];
-      if (slot === -2) continue;
-      if (slot === -1) this.color.set(sk.fixed[i]);
+      if (slot <= -2) continue;
+      if (bare & bit(i)) this.color.copy(pal[SLOT.skin]).multiplyScalar(this.tone[block]);
+      else if (wrap & bit(i)) this.color.copy(this.bandageLit);
+      else if (slot === -1) this.color.set(sk.fixed[i]);
       else {
         this.color.copy(slot === SLOT.hair && look.natural ? this.hairLit[this.hairOf[block]] : pal[slot]).multiplyScalar(this.tone[block]);
         this.color.r *= 1 + this.warm[block];
@@ -1270,11 +1332,13 @@ export class Puppets {
       if (flash > 0) this.color.lerp(this.white, flash);
       this.boxes.setColorAt(at + i, this.color);
     }
-    this.color.copy(this.eyeColor[type]);
-    if (heat > 0) this.color.lerp(this.white, heat);
-    if (corpse) this.color.multiplyScalar(0.25 * (1 - fade));
-    this.eyes.setColorAt(this.eyeBase(block), this.color);
-    this.eyes.setColorAt(this.eyeBase(block) + 1, this.color);
+    const eyeAt = this.eyeBase(block);
+    for (let k = 0; k < LIT_N; k++) {
+      this.color.copy(this.eyeColor[type]).multiplyScalar(LIT_GLOW[k]);
+      if (heat > 0) this.color.lerp(this.white, heat);
+      if (corpse) this.color.multiplyScalar(0.25 * (1 - fade));
+      this.eyes.setColorAt(eyeAt + k, this.color);
+    }
   }
 
   /** a body has died or gone over an edge: stash its wear, unspent throw and look on
@@ -1285,6 +1349,7 @@ export class Puppets {
     this.flyLive[id] = 0;
     this.killLook[id] = this.lookOf[id];
     this.killHair[id] = this.hairOf[id];
+    this.killWear[id] = this.wearOf[id];
     this.killDressed[id] = this.live[id].active ? 1 : 0;
   }
 
@@ -1293,6 +1358,7 @@ export class Puppets {
   private dress(block: number, type: ZombieType, id: number, enter: number): void {
     this.lookOf[block] = this.lookFirst[type] + rolledLook(type, id, enter);
     this.hairOf[block] = rolledHair(id, enter);
+    this.wearOf[block] = rolledWear(type, id, enter);
     this.setShape(block);
   }
 
@@ -1300,7 +1366,9 @@ export class Puppets {
     const look = this.looks[this.lookOf[block]];
     const a = f32(this.shapeAttr);
     const at = this.base(block);
-    for (let i = 0; i < N; i++) shapeInto(look.sk, i, look.kind[i], a, at + i);
+    const bare = wornSkin(this.wearOf[block]);
+    const wrap = wornWrap(this.wearOf[block]);
+    for (let i = 0; i < N; i++) shapeInto(look.sk, i, bare & bit(i) ? 2 : wrap & bit(i) ? 1 : look.kind[i], a, at + i);
     this.shapeDirty = true;
   }
 
@@ -1337,8 +1405,7 @@ export class Puppets {
     for (let i = 0; i < N; i++) a[(at + i) * 16 + 13] += dy;
     const e = f32(this.eyes.instanceMatrix);
     const ea = this.eyeBase(block);
-    e[ea * 16 + 13] += dy;
-    e[(ea + 1) * 16 + 13] += dy;
+    for (let k = 0; k < LIT_N; k++) e[(ea + k) * 16 + 13] += dy;
   }
 
   private base(block: number): number {
@@ -1346,7 +1413,7 @@ export class Puppets {
   }
 
   private eyeBase(block: number): number {
-    return PARTS_EYES + this.slotOf[block] * 2;
+    return PARTS_EYES + this.slotOf[block] * LIT_N;
   }
 
   /** a block's first box instance, or −1 while it is dark (`__zb.bodyAt`) */
@@ -1381,10 +1448,10 @@ export class Puppets {
     each(f32(this.shapeAttr), 4);
     each(f32(this.weldAttr.up), 4);
     each(f32(this.weldAttr.down), 4);
-    const et = PARTS_EYES + slot * 2;
-    const ef = PARTS_EYES + last * 2;
-    f32(this.eyes.instanceMatrix).copyWithin(et * 16, ef * 16, (ef + 2) * 16);
-    f32(this.eyes.instanceColor!).copyWithin(et * 3, ef * 3, (ef + 2) * 3);
+    const et = PARTS_EYES + slot * LIT_N;
+    const ef = PARTS_EYES + last * LIT_N;
+    f32(this.eyes.instanceMatrix).copyWithin(et * 16, ef * 16, (ef + LIT_N) * 16);
+    f32(this.eyes.instanceColor!).copyWithin(et * 3, ef * 3, (ef + LIT_N) * 3);
     this.slotOf[moved] = slot;
     this.blockAt[slot] = moved;
     this.shapeDirty = true;

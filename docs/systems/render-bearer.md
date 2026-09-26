@@ -3,7 +3,7 @@ kind: system
 title: The bearer — the paddle rig
 status: current
 updated: 2026-09-26
-verified: 86fb0cce94
+verified: 6d4cbe3961
 source:
   - src/render/paddle.ts
   - src/render/bearer.ts

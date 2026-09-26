@@ -3,7 +3,7 @@ kind: system
 title: Bodies — the puppets
 status: current
 updated: 2026-09-26
-verified: c3a3f48089
+verified: 727d4d2f0d
 source:
   - src/render/body.ts
   - src/render/puppet.ts
@@ -15,7 +15,7 @@ source:
 # Bodies — the puppets
 
 Every zombie and every corpse is boxes on one bone table, drawn from one
-InstancedMesh (plus one for the eyes, and a third that casts the shadow),
+InstancedMesh (plus one for the eyes and the mouth, and a third that casts the shadow),
 posed on the CPU every frame from what the sim says. A kind is a body
 PLAN, a body is a LOOK, a hit costs an arm through a MASK, a death throws a
 part from a POOL in the same meshes, a corpse comes to rest by a table of
@@ -92,20 +92,44 @@ that limbs, looks or sprawls exist; nothing here writes back.
   object stays square. The weld and the round are one uniform
   (`setShapeLook`), and at zero a body is the rigid flat boxes it was: the
   dev key `j` and the line-up's *Joined* compare the two.
-- **Plans, outfits, looks**: `ZombieDef.plan` is a morph per bone (the
-  walker's hung head, the runner's legs, the brute's shoulders);
-  `ZombieDef.outfits` are Halloway Street's evacuees, muted so the kind
-  reads first. A LOOK — an outfit in one of its colourways (`looksOf`) — is
-  rolled per body off its slot and entry tick, weighted, and its hair apart
-  from it (`rolledLook`, `rolledHair`: pure, so [the line-up](../instruments/lineup.md)
+- **The horde is a CARTOON** ([decision](../decisions/2026-09-26-the-horde-is-a-cartoon.md)),
+  read at forty pixels by its silhouette, its lit face and its manner.
+  `ZombieDef.plan` is a morph per bone: the walker a big head with an
+  underbite on a thin neck, a paunch, skinny arms to big mitts, clown feet;
+  the runner a gremlin, a wedge of a head with huge eyes on a wiry body;
+  the brute a small head sunk under a heavy brow and one arm half again the
+  other. Each kind is one skin family (green, pale lavender, bruise-purple)
+  its hands a step lighter; `ZombieDef.outfits` are Halloway Street's
+  evacuees under it. A LOOK — an outfit in one of its colourways
+  (`looksOf`) — is rolled per body off its slot and entry tick, weighted,
+  its hair apart from it and its WEAR apart again (`rolledLook`,
+  `rolledHair`, `rolledWear`: pure, so [the line-up](../instruments/lineup.md)
   asks them which tick dresses a slot as it wants), and carried to its
-  corpse; a negative entry tick is the kind's signature. Hair RECEDES: a full head of it read as a crowd in top
-  hats. The horde is LIT BY THE HOUR, never repainted per place
+  corpse; a negative entry tick is the kind's signature, which walks on
+  whole. WEAR (`ZombieDef.wear`) tears a sleeve off one arm (a third of
+  them to the shoulder) or a trouser leg to the knee, showing the kind's
+  skin, or bandages a hand (`render.character.bandage`). Hair RECEDES: a
+  full head of it read as a crowd in top hats. The horde is LIT BY THE
+  HOUR, never repainted per place
   ([decision](../decisions/2026-09-13-bodies-are-boxes-in-two-draws.md)).
+- **The face** (`render.character.face`): two eyes over a MOUTH, under a
+  brow, anchored to the head so a plan sizes them and never places them.
+  The eyes and the mouth are LIT (`LIT`, `LIT_N` a body), drawn unlit in
+  the eyes' mesh — the mouth at `face.mouth` of the eyes' colour, a
+  cartoon's dark open mouth by day and a glow by night. A body's eyes are
+  mismatched off its signature and pop as it lunges; its jaw hangs and
+  CHOMPS while it comes on and gapes on the lunge and in death; a brow is
+  cocked.
+- **The manner** (`Posture`, `mannerPose`): each kind carries itself its
+  own way and each body its own side — a lolling head, a dropped shoulder,
+  a share of walkers with that side's arm hanging DEAD and swinging loose,
+  knees in or bowed over turned-out feet, the walker's head wobbling on the
+  stride, the runner's twitching, the brute's shoulders rolling and its big
+  arm dragged low and near straight (`heavy`, `heavyReach`).
 - **Gait** (`render/gait.ts`): a BASE generator clears the pose array and
   an OVERLAY adds — the alternative is unbounded accumulation in bones no
-  base generator mentions. Each body's phase and quirks come off
-  `gaitSigOf(id)`, pure. Cloth swings on damped springs toward PLUMB, which
+  base generator mentions. Each body's phase and quirks — its limp, tilt,
+  arms, eyes, brow and side — come off `gaitSigOf(id)`, pure. Cloth swings on damped springs toward PLUMB, which
   is the NEGATIVE of the summed fold above, because rotations add down a
   chain.
 - **Rest**: a table of `SPRAWLS` drawn by the corpse's signature — keyed off
@@ -117,8 +141,8 @@ that limbs, looks or sprawls exist; nothing here writes back.
   SUBTREE of the table — an arm from the SHOULDER (the cap is a sibling and
   stays as the stump), or the head. A hit costs a whole arm and the living
   body wears it, the mask derived from `def.hp − hp` so a missed event
-  self-heals; the head only ever on a kill, because lit eyes are the tell a
-  body is running. Flying parts are a ring pool in the SAME meshes, thrown
+  self-heals; the head only ever on a kill, because a lit face is the tell
+  a body is running. Flying parts are a ring pool in the SAME meshes, thrown
   by the ball's knock, landing by `Parts.flatten`'s three rules IN ORDER:
   a thin axis down, else a long axis horizontal, else the most-downward
   face flat ([decision, the shoulder](../decisions/2026-09-17-dismemberment-is-masks-and-a-pool.md)).
@@ -144,9 +168,12 @@ that limbs, looks or sprawls exist; nothing here writes back.
 ## The rules it keeps
 
 - `test/parts.test.ts`: every part a closed subtree; an arm leaves at the
-  shoulder; the head is a kill's alone; an arm is an L the thin rule lands
-  in every pose; the break rolls pure.
-- `test/character.test.ts`: the shaped box's counts; every joint of every
+  shoulder; the head is a kill's alone; a thrown arm lands by a rule in
+  every pose, an L by its thin axis and a straight one (the brute's big
+  arm) by its length; the break rolls pure.
+- `test/character.test.ts`: every kind's face is two eyes over a lit mouth
+  under a brow; wear is rolled near its chances, never on the signature,
+  and only ever a limb; the shaped box's counts; every joint of every
   kind and build closes as drawn, a `both` weld's two ends one width, and
   a bent joint's ends land on one ring or halfway after it; the box gear
   is laid on is untouched;
@@ -162,8 +189,10 @@ that limbs, looks or sprawls exist; nothing here writes back.
 
 - Decisions: [the ragdoll, never built](../decisions/2026-09-14-ragdoll-not-built.md) ·
   [every joint closes](../decisions/2026-09-26-every-joint-closes.md) ·
+  [the horde is a cartoon](../decisions/2026-09-26-the-horde-is-a-cartoon.md) ·
   [a crowd is bodies on the board](../decisions/2026-09-18-a-difficulty-is-zombies.md)
 - Measurements: [lift](../measurements/lift.md)
 - Log: [the character pass](../log/2026-09-23-character-pass.md) ·
   [the joints](../log/2026-09-26-the-joints.md) ·
+  [the cartoon horde](../log/2026-09-26-the-cartoon-horde.md) ·
   [bare hands, the marks and the packs](../log/2026-09-24-bare-hands-the-marks-and-the-packs.md)

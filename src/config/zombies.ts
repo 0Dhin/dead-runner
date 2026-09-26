@@ -125,87 +125,110 @@ export interface ZombieDef {
   plan: Record<string, BoneMorph>;
   /** the first outfit's first colourway is the kind's signature, the portrait's */
   outfits: Outfit[];
+  /** the chance a body walks on in a sleeve torn off one arm (and, a third of
+   *  those, to the shoulder), a trouser leg torn to the knee, a hand bandaged */
+  wear: { sleeve: number; shin: number; wrap: number };
 }
 
 // ── the body plans; the face is anchored to the head, so a plan never restates it
 
-// a big hung head, a paunch, hands that reach the knee, thin legs
+// Cartoon bodies, each read by its silhouette at forty pixels. The face is
+// anchored to the head, so a plan sizes it and never places it.
+
+// a big head on a thin neck with an underbite and a wide mouth, sloped shoulders
+// over a paunch, long skinny arms ending in big mitts, and clown feet
 const WALKER_PLAN: Record<string, BoneMorph> = {
-  head: { size: [0.3, 0.29, 0.31], offset: [0, 0.14, 0], taper: [-0.12, -0.05], bevel: 0.055 },
-  brow: { size: [0.26, 0.05, 0.065] },
-  maw: { size: [0.13, 0.05, 0.02] },
-  jaw: { size: [0.21, 0.07, 0.17], offset: [0, -0.04, 0] },
-  chest: { size: [0.36, 0.25, 0.23], taper: [-0.1, -0.05] },
-  belly: { size: [0.33, 0.2, 0.27], offset: [0, 0.095, -0.025], bevel: 0.06 },
-  shoulderL: { size: [0.14, 0.11, 0.14], pivot: [-0.2, 0.18, 0] },
-  shoulderR: { size: [0.14, 0.11, 0.14], pivot: [0.2, 0.18, 0] },
-  armL: { size: [0.1, 0.38, 0.11], pivot: [-0.2, 0.18, 0], offset: [0, -0.19, 0] },
-  armR: { size: [0.1, 0.38, 0.11], pivot: [0.2, 0.18, 0], offset: [0, -0.19, 0] },
-  foreArmL: { size: [0.09, 0.3, 0.1], pivot: [0, -0.38, 0], offset: [0, -0.15, 0] },
-  foreArmR: { size: [0.09, 0.3, 0.1], pivot: [0, -0.38, 0], offset: [0, -0.15, 0] },
-  handL: { size: [0.11, 0.11, 0.065], pivot: [0, -0.305, 0], offset: [0, -0.055, 0] },
-  handR: { size: [0.11, 0.11, 0.065], pivot: [0, -0.305, 0], offset: [0, -0.055, 0] },
-  fingersL: { size: [0.1, 0.095, 0.055], pivot: [0, -0.11, 0.003], offset: [0, -0.0475, 0] },
-  fingersR: { size: [0.1, 0.095, 0.055], pivot: [0, -0.11, 0.003], offset: [0, -0.0475, 0] },
-  thighL: { size: [0.13, 0.43, 0.15] },
-  thighR: { size: [0.13, 0.43, 0.15] },
-  shinL: { size: [0.105, 0.4, 0.125] },
-  shinR: { size: [0.105, 0.4, 0.125] },
+  head: { size: [0.34, 0.31, 0.32], offset: [0, 0.145, 0], taper: [-0.06, -0.03], bevel: 0.07 },
+  eyeL: { size: [0.085, 0.09, 0.02] },
+  eyeR: { size: [0.085, 0.09, 0.02] },
+  brow: { size: [0.27, 0.04, 0.06] },
+  maw: { size: [0.19, 0.07, 0.02] },
+  jaw: { size: [0.26, 0.085, 0.2], offset: [0, -0.04, -0.035], bevel: 0.03 },
+  neck: { size: [0.09, 0.1, 0.1] },
+  chest: { size: [0.33, 0.25, 0.22], taper: [0.1, 0.02] },
+  belly: { size: [0.37, 0.21, 0.3], offset: [0, 0.1, -0.035], bevel: 0.07 },
+  shoulderL: { size: [0.12, 0.1, 0.12], pivot: [-0.185, 0.17, 0] },
+  shoulderR: { size: [0.12, 0.1, 0.12], pivot: [0.185, 0.17, 0] },
+  armL: { size: [0.085, 0.39, 0.095], pivot: [-0.185, 0.17, 0], offset: [0, -0.195, 0] },
+  armR: { size: [0.085, 0.39, 0.095], pivot: [0.185, 0.17, 0], offset: [0, -0.195, 0] },
+  foreArmL: { size: [0.08, 0.31, 0.085], pivot: [0, -0.39, 0], offset: [0, -0.155, 0] },
+  foreArmR: { size: [0.08, 0.31, 0.085], pivot: [0, -0.39, 0], offset: [0, -0.155, 0] },
+  handL: { size: [0.135, 0.13, 0.075], pivot: [0, -0.31, 0], offset: [0, -0.065, 0], bevel: 0.03 },
+  handR: { size: [0.135, 0.13, 0.075], pivot: [0, -0.31, 0], offset: [0, -0.065, 0], bevel: 0.03 },
+  fingersL: { size: [0.125, 0.1, 0.065], pivot: [0, -0.13, 0.003], offset: [0, -0.05, 0], bevel: 0.025 },
+  fingersR: { size: [0.125, 0.1, 0.065], pivot: [0, -0.13, 0.003], offset: [0, -0.05, 0], bevel: 0.025 },
+  thighL: { size: [0.12, 0.43, 0.135] },
+  thighR: { size: [0.12, 0.43, 0.135] },
+  shinL: { size: [0.095, 0.4, 0.11] },
+  shinR: { size: [0.095, 0.4, 0.11] },
+  footL: { size: [0.15, 0.1, 0.34], offset: [0, -0.04, -0.08], bevel: 0.04 },
+  footR: { size: [0.15, 0.1, 0.34], offset: [0, -0.04, -0.08], bevel: 0.04 },
 };
 
-// long legs under a short trunk, a V of a chest, a small head craned forward
+// a gremlin: a big wedge of a head with huge eyes and a pointed chin on a long neck,
+// a V of a trunk, long wiry arms with claws, long legs and long feet
 const RUNNER_PLAN: Record<string, BoneMorph> = {
-  pelvis: { size: [0.29, 0.15, 0.2] },
-  belly: { size: [0.25, 0.17, 0.19], pivot: [0, 0.13, 0], offset: [0, 0.085, 0] },
-  chest: { size: [0.37, 0.23, 0.22], pivot: [0, 0.17, 0], offset: [0, 0.115, 0], taper: [-0.22, -0.1] },
-  neck: { size: [0.095, 0.13, 0.1], pivot: [0, 0.215, -0.01], offset: [0, 0.055, 0] },
-  head: { size: [0.24, 0.24, 0.27], pivot: [0, 0.1, -0.02], offset: [0, 0.12, 0], taper: [-0.12, -0.05], bevel: 0.045 },
-  brow: { size: [0.21, 0.04, 0.05] },
-  jaw: { size: [0.17, 0.05, 0.14] },
-  shoulderL: { size: [0.14, 0.12, 0.14], pivot: [-0.21, 0.175, 0] },
-  shoulderR: { size: [0.14, 0.12, 0.14], pivot: [0.21, 0.175, 0] },
-  armL: { size: [0.105, 0.34, 0.11], pivot: [-0.21, 0.175, 0], offset: [0, -0.17, 0] },
-  armR: { size: [0.105, 0.34, 0.11], pivot: [0.21, 0.175, 0], offset: [0, -0.17, 0] },
-  foreArmL: { size: [0.095, 0.27, 0.1], pivot: [0, -0.34, 0], offset: [0, -0.135, 0] },
-  foreArmR: { size: [0.095, 0.27, 0.1], pivot: [0, -0.34, 0], offset: [0, -0.135, 0] },
-  handL: { pivot: [0, -0.275, 0] },
-  handR: { pivot: [0, -0.275, 0] },
-  thighL: { size: [0.165, 0.5, 0.175], pivot: [-0.09, 0.02, 0], offset: [0, -0.25, 0] },
-  thighR: { size: [0.165, 0.5, 0.175], pivot: [0.09, 0.02, 0], offset: [0, -0.25, 0] },
-  shinL: { size: [0.14, 0.47, 0.15], pivot: [0, -0.5, 0], offset: [0, -0.235, 0] },
-  shinR: { size: [0.14, 0.47, 0.15], pivot: [0, -0.5, 0], offset: [0, -0.235, 0] },
-  footL: { pivot: [0, -0.5, 0.02] },
-  footR: { pivot: [0, -0.5, 0.02] },
+  pelvis: { size: [0.26, 0.14, 0.18] },
+  belly: { size: [0.22, 0.16, 0.17], pivot: [0, 0.13, 0], offset: [0, 0.08, 0] },
+  chest: { size: [0.36, 0.23, 0.22], pivot: [0, 0.16, 0], offset: [0, 0.115, 0], taper: [-0.25, -0.1] },
+  neck: { size: [0.08, 0.13, 0.09], pivot: [0, 0.205, -0.01], offset: [0, 0.055, 0] },
+  head: { size: [0.32, 0.29, 0.32], pivot: [0, 0.1, -0.03], offset: [0, 0.14, 0], taper: [-0.24, -0.1], bevel: 0.065 },
+  eyeL: { size: [0.1, 0.1, 0.02] },
+  eyeR: { size: [0.1, 0.1, 0.02] },
+  brow: { size: [0.26, 0.035, 0.05], anchor: [0, 0.26, -0.5] },
+  maw: { size: [0.14, 0.05, 0.02] },
+  jaw: { size: [0.14, 0.05, 0.13], offset: [0, -0.025, -0.02] },
+  shoulderL: { size: [0.12, 0.11, 0.12], pivot: [-0.2, 0.165, 0] },
+  shoulderR: { size: [0.12, 0.11, 0.12], pivot: [0.2, 0.165, 0] },
+  armL: { size: [0.1, 0.36, 0.105], pivot: [-0.2, 0.165, 0], offset: [0, -0.18, 0] },
+  armR: { size: [0.1, 0.36, 0.105], pivot: [0.2, 0.165, 0], offset: [0, -0.18, 0] },
+  foreArmL: { size: [0.09, 0.3, 0.095], pivot: [0, -0.36, 0], offset: [0, -0.15, 0] },
+  foreArmR: { size: [0.09, 0.3, 0.095], pivot: [0, -0.36, 0], offset: [0, -0.15, 0] },
+  handL: { size: [0.12, 0.11, 0.07], pivot: [0, -0.3, 0], offset: [0, -0.05, 0] },
+  handR: { size: [0.12, 0.11, 0.07], pivot: [0, -0.3, 0], offset: [0, -0.05, 0] },
+  fingersL: { size: [0.1, 0.115, 0.055], pivot: [0, -0.1, 0.003], offset: [0, -0.0575, 0], taper: [0.35, 0.3] },
+  fingersR: { size: [0.1, 0.115, 0.055], pivot: [0, -0.1, 0.003], offset: [0, -0.0575, 0], taper: [0.35, 0.3] },
+  thighL: { size: [0.16, 0.5, 0.17], pivot: [-0.09, 0.02, 0], offset: [0, -0.25, 0] },
+  thighR: { size: [0.16, 0.5, 0.17], pivot: [0.09, 0.02, 0], offset: [0, -0.25, 0] },
+  shinL: { size: [0.125, 0.48, 0.135], pivot: [0, -0.5, 0], offset: [0, -0.24, 0] },
+  shinR: { size: [0.125, 0.48, 0.135], pivot: [0, -0.5, 0], offset: [0, -0.24, 0] },
+  footL: { size: [0.12, 0.08, 0.33], pivot: [0, -0.5, 0.02], offset: [0, -0.035, -0.085] },
+  footR: { size: [0.12, 0.08, 0.33], pivot: [0, -0.5, 0.02], offset: [0, -0.035, -0.085] },
 };
 
-// a gorilla: traps to the ears, forearms wider at the wrist, short thick legs
+// a hulk: a small head sunk forward between the shoulders under a heavy brow, a
+// jutting jaw, a barrel of a chest, and the left arm half again the right, dragged
+// low; short thick legs on big feet
 const BRUTE_PLAN: Record<string, BoneMorph> = {
-  pelvis: { size: [0.34, 0.17, 0.25] },
-  belly: { size: [0.36, 0.2, 0.28], bevel: 0.05 },
-  chest: { size: [0.46, 0.33, 0.31], offset: [0, 0.165, 0], taper: [-0.28, -0.15], bevel: 0.05 },
-  neck: { size: [0.2, 0.06, 0.18], pivot: [0, 0.3, 0.02], offset: [0, 0.03, 0] },
-  head: { size: [0.25, 0.245, 0.27], pivot: [0, 0.045, -0.05], offset: [0, 0.12, 0], taper: [-0.08, -0.04], bevel: 0.045 },
-  brow: { size: [0.25, 0.065, 0.075] },
-  jaw: { size: [0.23, 0.085, 0.18] },
-  shoulderL: { size: [0.22, 0.16, 0.22], pivot: [-0.25, 0.26, 0], offset: [0, 0.01, 0], bevel: 0.06 },
-  shoulderR: { size: [0.22, 0.16, 0.22], pivot: [0.25, 0.26, 0], offset: [0, 0.01, 0], bevel: 0.06 },
-  armL: { size: [0.14, 0.34, 0.15], pivot: [-0.275, 0.25, 0], offset: [0, -0.17, 0] },
-  armR: { size: [0.14, 0.34, 0.15], pivot: [0.275, 0.25, 0], offset: [0, -0.17, 0] },
+  pelvis: { size: [0.36, 0.18, 0.26] },
+  belly: { size: [0.38, 0.21, 0.3], bevel: 0.06 },
+  chest: { size: [0.52, 0.36, 0.34], offset: [0, 0.18, 0], taper: [-0.3, -0.15], bevel: 0.06 },
+  neck: { size: [0.22, 0.05, 0.2], pivot: [0, 0.3, 0.02], offset: [0, 0.025, 0] },
+  head: { size: [0.24, 0.22, 0.26], pivot: [0, 0.05, -0.08], offset: [0, 0.11, 0], taper: [0.06, 0.02], bevel: 0.05 },
+  eyeL: { size: [0.065, 0.045, 0.02] },
+  eyeR: { size: [0.065, 0.045, 0.02] },
+  brow: { size: [0.27, 0.07, 0.07], anchor: [0, 0.24, -0.5] },
+  maw: { size: [0.17, 0.06, 0.02] },
+  jaw: { size: [0.27, 0.11, 0.22], offset: [0, -0.05, -0.045], bevel: 0.035 },
+  shoulderL: { size: [0.26, 0.2, 0.25], pivot: [-0.29, 0.27, 0], offset: [0, 0.02, 0], bevel: 0.07 },
+  shoulderR: { size: [0.2, 0.15, 0.2], pivot: [0.27, 0.27, 0], offset: [0, 0.01, 0], bevel: 0.06 },
+  armL: { size: [0.18, 0.38, 0.19], pivot: [-0.3, 0.26, 0], offset: [0, -0.19, 0] },
+  armR: { size: [0.13, 0.32, 0.14], pivot: [0.28, 0.26, 0], offset: [0, -0.16, 0] },
   // wider at the wrist: a positive taper on a hanging limb
-  foreArmL: { size: [0.16, 0.3, 0.17], pivot: [0, -0.34, 0], offset: [0, -0.15, 0], taper: [0.28, 0.22] },
-  foreArmR: { size: [0.16, 0.3, 0.17], pivot: [0, -0.34, 0], offset: [0, -0.15, 0], taper: [0.28, 0.22] },
-  handL: { size: [0.14, 0.13, 0.095], pivot: [0, -0.3, 0], offset: [0, -0.065, 0], bevel: 0.03 },
-  handR: { size: [0.14, 0.13, 0.095], pivot: [0, -0.3, 0], offset: [0, -0.065, 0], bevel: 0.03 },
-  fingersL: { size: [0.13, 0.09, 0.085], pivot: [0, -0.13, 0.004], offset: [0, -0.045, 0], bevel: 0.025 },
-  fingersR: { size: [0.13, 0.09, 0.085], pivot: [0, -0.13, 0.004], offset: [0, -0.045, 0], bevel: 0.025 },
-  thumbL: { size: [0.05, 0.08, 0.06], pivot: [-0.075, -0.06, -0.012], offset: [0, -0.04, 0] },
-  thumbR: { size: [0.05, 0.08, 0.06], pivot: [0.075, -0.06, -0.012], offset: [0, -0.04, 0] },
-  thighL: { size: [0.2, 0.36, 0.22], pivot: [-0.11, 0.023, 0], offset: [0, -0.18, 0], taper: [-0.1, -0.08] },
-  thighR: { size: [0.2, 0.36, 0.22], pivot: [0.11, 0.023, 0], offset: [0, -0.18, 0], taper: [-0.1, -0.08] },
-  shinL: { size: [0.17, 0.34, 0.19], pivot: [0, -0.36, 0], offset: [0, -0.17, 0], taper: [-0.06, -0.06] },
-  shinR: { size: [0.17, 0.34, 0.19], pivot: [0, -0.36, 0], offset: [0, -0.17, 0], taper: [-0.06, -0.06] },
-  footL: { size: [0.15, 0.1, 0.3], pivot: [0, -0.36, 0.02], offset: [0, -0.04, -0.07] },
-  footR: { size: [0.15, 0.1, 0.3], pivot: [0, -0.36, 0.02], offset: [0, -0.04, -0.07] },
+  foreArmL: { size: [0.21, 0.34, 0.22], pivot: [0, -0.38, 0], offset: [0, -0.17, 0], taper: [0.28, 0.22] },
+  foreArmR: { size: [0.14, 0.28, 0.15], pivot: [0, -0.32, 0], offset: [0, -0.14, 0], taper: [0.22, 0.18] },
+  handL: { size: [0.2, 0.17, 0.14], pivot: [0, -0.34, 0], offset: [0, -0.085, 0], bevel: 0.045 },
+  handR: { size: [0.13, 0.12, 0.09], pivot: [0, -0.28, 0], offset: [0, -0.06, 0], bevel: 0.03 },
+  fingersL: { size: [0.18, 0.12, 0.12], pivot: [0, -0.17, 0.006], offset: [0, -0.06, 0], bevel: 0.035 },
+  fingersR: { size: [0.12, 0.085, 0.08], pivot: [0, -0.12, 0.004], offset: [0, -0.0425, 0], bevel: 0.025 },
+  thumbL: { size: [0.07, 0.11, 0.085], pivot: [-0.105, -0.08, -0.018], offset: [0, -0.055, 0] },
+  thumbR: { size: [0.045, 0.075, 0.055], pivot: [0.07, -0.055, -0.012], offset: [0, -0.037, 0] },
+  thighL: { size: [0.21, 0.32, 0.23], pivot: [-0.115, 0.023, 0], offset: [0, -0.16, 0], taper: [-0.1, -0.08] },
+  thighR: { size: [0.21, 0.32, 0.23], pivot: [0.115, 0.023, 0], offset: [0, -0.16, 0], taper: [-0.1, -0.08] },
+  shinL: { size: [0.18, 0.3, 0.2], pivot: [0, -0.32, 0], offset: [0, -0.15, 0], taper: [-0.06, -0.06] },
+  shinR: { size: [0.18, 0.3, 0.2], pivot: [0, -0.32, 0], offset: [0, -0.15, 0], taper: [-0.06, -0.06] },
+  footL: { size: [0.17, 0.11, 0.34], pivot: [0, -0.32, 0.02], offset: [0, -0.045, -0.08], bevel: 0.04 },
+  footR: { size: [0.17, 0.11, 0.34], pivot: [0, -0.32, 0.02], offset: [0, -0.045, -0.08], bevel: 0.04 },
 };
 
 // ── the outfits: muted, and no red (red is the breach line's and the eyes')
@@ -262,11 +285,11 @@ const WALKER_OUTFITS: Outfit[] = [
 ];
 
 const RUNNER_OUTFITS: Outfit[] = [
-  // the signature: the hood up over the back and top of the head, the face open
+  // the signature: the hood up over the back and top of the head, the face open, in mustard
   {
-    name: 'hood up', weight: 2, top: [0x6a6d74, 0x3a3c42, 0x4a3f36], bottom: 0x383b44, shin: 'bottom', sleeve: 'top', shoes: 0x2a2a2a,
+    name: 'hood up', weight: 2, top: [0x9a7a34, 0x4f6d73, 0x5a4a66], bottom: 0x383b44, shin: 'bottom', sleeve: 'top', shoes: 0x2a2a2a,
     hair: 'top',
-    morph: { hair: { size: [0.27, 0.22, 0.28], anchor: [0, 0.08, 0.13], bevel: 0.06 } },
+    morph: { hair: { size: [0.35, 0.27, 0.34], anchor: [0, 0.1, 0.12], bevel: 0.075 } },
   },
   {
     name: 'jogger', weight: 3, top: [0x4a5d80, 0x684a63, 0x5c6949], bottom: 0x2a2b31, shin: 'skin', sleeve: 'skin',
@@ -288,9 +311,9 @@ const RUNNER_OUTFITS: Outfit[] = [
 ];
 
 const BRUTE_OUTFITS: Outfit[] = [
-  // the signature: a doorman's vest over bare grey arms and a bald head
+  // the signature: a doorman's vest, teal, over bare bruised arms and a bald head
   {
-    name: 'door', weight: 2, top: [0x222328, 0x2f2a26], bottom: 0x1e1f24, shin: 'bottom', sleeve: 'skin', arm: 'skin', shoes: 0x151517,
+    name: 'door', weight: 2, top: [0x2c5256, 0x4a3b2c], bottom: 0x23262d, shin: 'bottom', sleeve: 'skin', arm: 'skin', shoes: 0x151517,
   },
   {
     // the cordon that fell: the Sentry's own riot line, turned
@@ -328,7 +351,7 @@ export const ZOMBIES: Record<ZombieType, ZombieDef> = {
     name: 'Walker',
     role: 'The mass of the horde',
     line: 'Slow, and in no hurry. Hangs back in the crowd, then comes on when it decides to.',
-    tell: 'Sallow and stooped, with red eyes. It stops more than it walks, and most of any crowd is these.',
+    tell: 'Green and stooped, with red eyes and a head that lolls. It stops more than it walks, and most of any crowd is these.',
     counter: 'Let it come. It stands more than it walks, so aim where it is rather than where it is going. Two hits, and the first one takes an arm off it.',
     counters: [
       { kind: 'drop', id: 'pierce', why: 'Threads a whole rank of them in one flight.' },
@@ -338,15 +361,15 @@ export const ZOMBIES: Record<ZombieType, ZombieDef> = {
     r: 0.42, hp: 2, speed: 0.51, drift: 0.22, idleFrac: 0.3, decideMin: 1.8, decideMax: 4.6,
     spread: 1.5, track: 0.12, paceVary: 0.18, stagger: 0.45, knock: 2.2, score: 50,
     mass: 1, orbit: 0.05, orbitFlip: 0.4, holdNear: 5.2, holdFar: 9.8, pressChance: 0.24, holdSeconds: 12,
-    height: 1.6, girth: 1, skin: 0x7c8a5a, hands: 0x93a56f, eyes: 0xff2a2a,
-    plan: WALKER_PLAN, outfits: WALKER_OUTFITS,
+    height: 1.6, girth: 1, skin: 0x86ad68, hands: 0x9cc27e, eyes: 0xff2a2a,
+    plan: WALKER_PLAN, outfits: WALKER_OUTFITS, wear: { sleeve: 0.4, shin: 0.3, wrap: 0.2 },
   },
   // rarely stops, comes in on a curve, and actually comes for you
   runner: {
     name: 'Runner',
     role: 'The fast one',
     line: 'Fast, and comes in on a curve. Flinches away from a ball that nearly hits it.',
-    tell: 'Lighter and quicker than the rest, with amber eyes. It cuts across the lane and rarely stands still.',
+    tell: 'Small, pale and quick, with big amber eyes. It cuts across the lane and rarely stands still.',
     counter: 'It gives up waiting early and curves in. Catch it wide and early; a near miss startles it, which buys a moment.',
     counters: [
       { kind: 'ball', id: 'frost', why: 'What it puts down shatters and chills the runners round it.' },
@@ -356,15 +379,15 @@ export const ZOMBIES: Record<ZombieType, ZombieDef> = {
     r: 0.32, hp: 1, speed: 1.23, drift: 1.17, idleFrac: 0.1, decideMin: 0.9, decideMax: 2.2,
     spread: 2.6, track: 0.42, paceVary: 0.22, stagger: 0.3, knock: 3.0, score: 80,
     mass: 0.7, orbit: 0.9, orbitFlip: 0.55, holdNear: 4.0, holdFar: 7.0, pressChance: 0.55, holdSeconds: 5,
-    height: 1.35, girth: 0.85, skin: 0x8b7355, hands: 0xb8956a, eyes: 0xffb02a,
-    plan: RUNNER_PLAN, outfits: RUNNER_OUTFITS,
+    height: 1.35, girth: 0.85, skin: 0xa3a6c9, hands: 0xb9bcdc, eyes: 0xffb02a,
+    plan: RUNNER_PLAN, outfits: RUNNER_OUTFITS, wear: { sleeve: 0.3, shin: 0.35, wrap: 0.12 },
   },
   // never stops, never swerves, goes to the front; the crowd queues behind it
   brute: {
     name: 'Brute',
     role: 'The heavy',
     line: 'Heavy. Holds near the front and takes four hits; the crowd parts around it.',
-    tell: 'A head taller and broader, grey, with orange eyes. It never swerves, and everything queues behind it.',
+    tell: 'A head taller and broader, bruise-purple, one arm far bigger than the other, with orange eyes. It never swerves, and everything queues behind it.',
     counter: 'Four hits, or one that hits for four. Do not let it reach the shield: it leans, and the crowd behind it follows.',
     counters: [
       { kind: 'ball', id: 'ember', why: 'Hits for a whole brute. One in one.' },
@@ -375,8 +398,8 @@ export const ZOMBIES: Record<ZombieType, ZombieDef> = {
     r: 0.6, hp: 4, speed: 0.33, drift: 0.15, idleFrac: 0.04, decideMin: 3.5, decideMax: 7,
     spread: 0.9, track: 0, paceVary: 0.1, stagger: 0.6, knock: 1.1, score: 200,
     mass: 3.4, orbit: 0, orbitFlip: 0, holdNear: 3.4, holdFar: 5.2, pressChance: 0.8, holdSeconds: 3,
-    height: 2.05, girth: 1.4, skin: 0x5c5d63, hands: 0x7c7d84, eyes: 0xff5a2a,
-    plan: BRUTE_PLAN, outfits: BRUTE_OUTFITS,
+    height: 2.05, girth: 1.4, skin: 0x75668b, hands: 0x8e80a4, eyes: 0xff5a2a,
+    plan: BRUTE_PLAN, outfits: BRUTE_OUTFITS, wear: { sleeve: 0.2, shin: 0.3, wrap: 0.3 },
   },
 };
 

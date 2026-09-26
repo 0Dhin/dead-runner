@@ -424,6 +424,13 @@ export const RENDER = {
      *  reach into the limb, metres at scale 1; `follow` the share of an arm's
      *  turn its shoulder cap takes. */
     joints: { weld: 1, round: { cloth: 0.45, skin: 0.6 }, overlap: 0.012, follow: 0.45 },
+    /** The horde's face (`render/puppet.ts`): the mouth glows `mouth` of the
+     *  eyes' colour; a body's eyes are mismatched by up to `mismatch` (one
+     *  bigger, one smaller) and pop by `pop` as it lunges; the jaw hangs open
+     *  `gape` (rad) and chomps `chomp` deeper at `hz` while it comes on. */
+    face: { mouth: 0.35, mismatch: 0.3, pop: 0.35, gape: 0.14, chomp: 0.34, hz: 2.4 },
+    /** a bandaged hand's wrap (`ZombieDef.wear`), lit by the hour as the looks are */
+    bandage: 0xc9bea2,
   },
   /** The shield-bearer (`render/paddle.ts`, `render/bearer.ts`), still the
    *  HUD (docs/screens/hud.md): the rim's segments are the pips, the pack's

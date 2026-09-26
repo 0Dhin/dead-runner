@@ -2,8 +2,8 @@
 kind: system
 title: The horde
 status: current
-updated: 2026-09-25
-verified: 137e38ad1b
+updated: 2026-09-26
+verified: f3532e0e82
 source:
   - src/config/zombies.ts#ZOMBIES
   - src/config/zombies.ts#HORDE
@@ -29,8 +29,9 @@ line, COMMIT and drive across it.
 - **Three kinds, one table** (`CONFIG.zombies`, `ZombieDef`, keyed by
   `ZOMBIE_TYPES`): the walker (the mass), the runner (fast, arcs in,
   flinches), the brute (heavy, holds near the front, the crowd parts round
-  it). A row is the sim's numbers plus the bestiary's words and the body
-  plan the [renderer](render-bodies.md) reads. A new body is a new row.
+  it). A row is the sim's numbers plus the bestiary's words and the look —
+  plan, skin, outfits and wear — the [renderer](render-bodies.md) reads; the
+  sim never reads the look. A new body is a new row.
 - **One body** (`Zombie` in `types.ts`): `pending`, `alive`, `breached`,
   `fallen`; position, `hp`, forward `vy` and lateral `vx`; `tx` (the x it
   drifts to) and `lane`; its own `pace`; the hold state; the shove `kx/ky`
