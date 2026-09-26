@@ -82,11 +82,12 @@ describe('a name that is not a row is not a switch', () => {
   });
 });
 
-describe('?unlock is the dev server\'s alone', () => {
-  it('is refused, and shapes nothing, in a deploy build', () => {
+describe('?unlock', () => {
+  it('opens in a deploy build too, and shapes the run there: it banks nothing', () => {
     const q = readParams('?unlock', false);
-    expect(q.unlock).toBe(false);
-    expect(q.shaped()).toBe(false);
+    expect(q.unlock).toBe(true);
+    expect(q.shaped()).toBe(true);
+    expect(q.kept()).toBe(false);
   });
 });
 

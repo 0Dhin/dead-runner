@@ -74,3 +74,9 @@ two copies of a shove, three of the pay rule for a bare bearer's shelter and of
 
 **Measured.** The economy now visits the trader and spends in the sim's
 order; the numbers are [economy](../measurements/economy.md).
+
+**Then, `?unlock` on the live site.** The user asked for it "to test
+something live". It was compiled out of a deploy; it ships now, because it
+was always safe to: the profile is sealed (`sandbox`), the run shaped, and
+the standings take no write from a sealed profile, so it writes, banks and
+posts nothing. The web is the full game, so it opens no purchase either.

@@ -38,8 +38,8 @@ export interface Params {
   special: SpecialKind | null;
   sky: SkyVariantKind | null;
   shape: string | null;
-  /** `?unlock` opens everything on a profile that stops at `app/save.ts`.
-   *  Dev server only, compiled out (`app/unlock.ts`). */
+  /** `?unlock` opens everything on a profile that stops at `app/save.ts`
+   *  (`app/unlock.ts`), on the dev server and the live site alike */
   unlock: boolean;
   /** the reference player drives, and the frame clock boots frozen so a
    *  harness can take control before a tick has run */
@@ -127,9 +127,8 @@ export function readParams(search: string, dev = false): Params {
     special: row<SpecialKind>(CONFIG.specials, 'special'),
     sky: row<SkyVariantKind>(CONFIG.sky.variants, 'sky'),
     shape: text('shape', SHAPES),
-    // `dev &&` first: in a deploy build `?unlock` does nothing and must not
-    // be recorded as if it had
-    unlock: dev && flag('unlock', SHAPES),
+    // on the live site too: a sealed profile that writes and banks nothing
+    unlock: flag('unlock', SHAPES),
     auto: flag('auto', SHAPES),
     hold: flag('hold', SHAPES),
     play: flag('play', SHAPES),

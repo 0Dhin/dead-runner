@@ -1,8 +1,7 @@
 // `?unlock`: everything open, for looking at the half of the app that is about
 // owning things (docs/systems/params-and-dev.md). The profile lives in memory
-// and `app/save.ts` stops every write, so the player's save is untouched. Dev
-// server only: the one call site folds out of a deploy build, and this module
-// with it.
+// and `app/save.ts` stops every write, so the player's save is untouched, on
+// the dev server and the live site alike.
 
 import { BALL_KINDS, CONFIG, PACK_KINDS, PADDLE_KINDS, PLACES, ROLE_KINDS, TIERS, type SceneKind, type BallKind, type PackKind, type PaddleKind } from '../config.ts';
 import { dayIndex } from '../meta/daily.ts';
