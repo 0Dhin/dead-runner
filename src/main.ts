@@ -99,7 +99,7 @@ scenery.onSay((key, x, y) => audio.say(key, x, y));
 if (P.sky) scenery.cast(P.sky);
 
 // `?unlock`: an unlocked profile in memory, every write stopped (`app/save.ts`)
-if (P.unlock) sandbox(unlockedProfile());
+if (import.meta.env.DEV && P.unlock) sandbox(unlockedProfile());
 // `?free` (dev only): the player's own profile, read once and sealed
 else if (P.free) sandbox(load(false));
 // One tab at a time: this tab takes the save before it reads it, so another

@@ -39,8 +39,8 @@ and the argument is a [decision](docs/decisions/).
     `npm run icons`, `npm run lift`.
   - `npm run api:dev` / `api:smoke` / `api:deploy` — the standings' Worker.
 - Under `npm run dev` only: the dev keys and `window.__zb` (`src/app/dev.ts`),
-  and the URL switches — `?place`, `?tier`, `?paddle`, `?ball`, `?free`,
-  `?keep` and the rest; `?unlock` opens on the live site too. Every switch says whether it SHAPES the run
+  and the URL switches — `?place`, `?tier`, `?paddle`, `?ball`, `?unlock`,
+  `?free`, `?keep` and the rest. Every switch says whether it SHAPES the run
   as it is read, and a shaped run banks nothing
   ([params-and-dev](docs/systems/params-and-dev.md)).
 

@@ -3,7 +3,7 @@ kind: system
 title: The URL switches and the dev doors
 status: current
 updated: 2026-09-25
-verified: cc35982494
+verified: 1300ba44bb
 source:
   - src/app/params.ts
   - src/app/unlock.ts
@@ -16,10 +16,9 @@ Every switch the game reads off the URL is `app/params.ts`, and each says
 whether it SHAPES the run AS IT IS READ. A shaped run is not written down,
 not read back, and BANKS NOTHING — no scrap, no stats, nothing unlocked,
 nothing sent to the standings — so no URL can write progress into a
-player's save. `?free` and `window.__zb` are the dev server's alone;
-`?unlock` opens on the live site too, sealed as everywhere. The list is
-recorded, never restated: `shaped()` is the answer to "did any of them
-fire".
+player's save. `?unlock`, `?free` and `window.__zb` are the dev server's
+alone. The list is recorded, never restated: `shaped()` is the answer to
+"did any of them fire".
 
 ## The switches
 
@@ -40,7 +39,7 @@ row is no switch at all.
 | `?place=` `?tier=` | plays that campaign, earned or not | yes |
 | `?special=` `?shape=` `?sky=` | a special, an arrangement, a cast on every board | yes |
 | `?auto` `?hold` `?play` | the reference drives; the clock boots frozen; the title is skipped | yes |
-| `?unlock` | everything owned, on a sealed profile | yes |
+| `?unlock` | everything owned, on a sealed profile | yes, dev only |
 | `?hour=` `?pitch=` `?far=` `?quality=` | the renderer's clock, the camera, the tier | no |
 | `?keep` | writes a shaped run down anyway — the smoke's way to prove a reload | no |
 | `?free` | the free game on the player's own profile, sealed | no, dev only |
@@ -55,10 +54,9 @@ honours any place on the dev server and only an entitled one in a deploy.
 
 ## The dev doors
 
-- **`?unlock`** (`app/unlock.ts`; it ships, since the profile is sealed
-  and the run shaped, so it writes, banks and posts nothing — the standings
-  take no write from a sealed profile): `unlockedProfile()` owns
-  everything, has every place beaten at every tier and every contract done and NONE claimed
+- **`?unlock`** (`app/unlock.ts`, behind `import.meta.env.DEV`, so it
+  tree-shakes out of a deploy): `unlockedProfile()` owns everything, has
+  every place beaten at every tier and every contract done and NONE claimed
   (claiming is the thing to look at), and a roster of one of everything —
   each kind, both bodies, every role, a recruit, a veteran and a legend,
   someone wounded and a machine damaged, each in a kit of their own — with
@@ -79,8 +77,8 @@ honours any place on the dev server and only an entitled one in a deploy.
 ## The rules it keeps
 
 - A plain URL shapes nothing; every run switch shapes; `?keep` writes a
-  shaped run down; `?unlock` opens in a deploy build and shapes the run;
-  the pinned board is the calibration row in the place with its rule (`test/params.test.ts`).
+  shaped run down; `?unlock` is refused in a deploy build; the pinned board
+  is the calibration row in the place with its rule (`test/params.test.ts`).
 - `?unlock` affords every priced row, opens every place and tier, and its
   roster survives a save (`test/unlock.test.ts`).
 - A shaped run never banks, a reload brings a kept night back:

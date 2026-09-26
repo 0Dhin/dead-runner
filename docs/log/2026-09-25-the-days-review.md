@@ -80,3 +80,4 @@ something live". It was compiled out of a deploy; it ships now, because it
 was always safe to: the profile is sealed (`sandbox`), the run shaped, and
 the standings take no write from a sealed profile, so it writes, banks and
 posts nothing. The web is the full game, so it opens no purchase either.
+The test done, it went back to being the dev server's alone.
