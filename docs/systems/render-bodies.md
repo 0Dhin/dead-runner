@@ -2,8 +2,8 @@
 kind: system
 title: Bodies — the puppets
 status: current
-updated: 2026-09-25
-verified: f62576614b
+updated: 2026-09-26
+verified: 04e4368a83
 source:
   - src/render/body.ts
   - src/render/puppet.ts
@@ -58,8 +58,27 @@ that limbs, looks or sprawls exist; nothing here writes back.
 - **Shaped boxes** (`render/shapebox.ts`): a per-instance `shape` TAPERS a
   box and BEVELS its edges in the vertex shader — the box's own 24 vertices
   and stitch triangles that open into chamfers, still one geometry. A
-  character program has no foliage, so it stays at 13 of the 16 vertex
+  character program has no foliage, so it stays at 15 of the 16 vertex
   attributes WebGL2 promises.
+- **Welded joints** (`BoneDef.weld`, `WELDS`, `weldInto`): the knees, the
+  elbows and the spine's two joints are WELDED. Each end of the two boxes
+  that meet there turns about its own centre by HALF the bend, the parent's
+  one way and the child's back, so both land on one plane — a mitre — and
+  the joint closes as it bends. The CPU writes two quaternions an instance
+  (`weldUp`, `weldDown`) off the local rotations FK just composed, NEGATED
+  where an end is welded, which is the shader's mark; a welded end is
+  square (its sides run to the joint) and its round is across the limb
+  only, so both sides of a joint shade alike. A pivot is welded only where
+  it is the centre of both boxes' ends: the wrist, ankle, hip, shoulder and
+  neck are not ([decision](../decisions/2026-09-26-a-joint-is-welded.md)).
+  The welds ride the packed block and a thrown part keeps the ones it had.
+- **The round** (`render.character.joints.round`): a cloth or skin box
+  shades as the ellipsoid inside it — its normals leaned toward that
+  ellipsoid's, which in the unit box is the sphere's — so the ramp's band
+  wraps round a head or a torso while the silhouette stays a box; an
+  object stays square. The weld and the round are one uniform
+  (`setShapeLook`), and at zero a body is the rigid flat boxes it was: the
+  dev key `j` and the line-up's *Joined* compare the two.
 - **Plans, outfits, looks**: `ZombieDef.plan` is a morph per bone (the
   walker's hung head, the runner's legs, the brute's shoulders);
   `ZombieDef.outfits` are Halloway Street's evacuees, muted so the kind
@@ -114,7 +133,9 @@ that limbs, looks or sprawls exist; nothing here writes back.
 - `test/parts.test.ts`: every part a closed subtree; an arm leaves at the
   shoulder; the head is a kill's alone; an arm is an L the thin rule lands
   in every pose; the break rolls pure.
-- `test/character.test.ts`: the shaped box's counts; plans name real bones;
+- `test/character.test.ts`: the shaped box's counts; every weld sits at the
+  centre of both boxes' ends, and a bent joint's two ends land on one ring;
+  plans name real bones;
   every look's soles at zero; the face rides the head; the masks fit 32
   bits; the spring hangs plumb; every look and hair colour is rolled.
 - `test/corpse.test.ts`: a chain never rises over its clamp.
@@ -125,7 +146,9 @@ that limbs, looks or sprawls exist; nothing here writes back.
 ## See also
 
 - Decisions: [the ragdoll, never built](../decisions/2026-09-14-ragdoll-not-built.md) ·
+  [a joint is welded](../decisions/2026-09-26-a-joint-is-welded.md) ·
   [a crowd is bodies on the board](../decisions/2026-09-18-a-difficulty-is-zombies.md)
 - Measurements: [lift](../measurements/lift.md)
 - Log: [the character pass](../log/2026-09-23-character-pass.md) ·
+  [the joints](../log/2026-09-26-the-joints.md) ·
   [bare hands, the marks and the packs](../log/2026-09-24-bare-hands-the-marks-and-the-packs.md)

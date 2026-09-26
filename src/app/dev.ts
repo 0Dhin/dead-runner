@@ -22,9 +22,11 @@ export interface Dev {
   audition(dir: number): string;
   /** the next music track */
   skip(): void;
+  /** the bodies joined and rounded, or the rigid boxes (`render.character.joints`) */
+  joints(): void;
 }
 
-const HELP = '[ ] or 1-9 · board of the night    , . · hour (with shift, six)    - = · camera pitch (with shift, the far end\'s scale)    f · frame cost    n N · the next or previous sound    m · the next track';
+const HELP = '[ ] or 1-9 · board of the night    , . · hour (with shift, six)    - = · camera pitch (with shift, the far end\'s scale)    f · frame cost    n N · the next or previous sound    m · the next track    j · joined bodies or boxes';
 
 export function installDev(dev: Dev): void {
   // eslint-disable-next-line no-console -- the point of it is to be seen
@@ -52,6 +54,7 @@ export function installDev(dev: Dev): void {
       case 'n': dev.audition(1); return;
       case 'N': dev.audition(-1); return;
       case 'm': dev.skip(); return;
+      case 'j': dev.joints(); return;
       default:
     }
     // 1-9 open a board directly; anything else is the game's or the page's

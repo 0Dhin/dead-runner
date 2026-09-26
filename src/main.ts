@@ -31,6 +31,7 @@ import { approach, clamp, smoothstep } from './math.ts';
 import { createStage, type Stage, tierFor } from './render/stage.ts';
 import { createHero } from './render/hero.ts';
 import { BONE_COUNT } from './render/body.ts';
+import { toggleJoints } from './render/shapebox.ts';
 import { createView } from './render/view.ts';
 import { createFx } from './render/fx.ts';
 import { createSprites } from './render/vfx.ts';
@@ -1144,6 +1145,7 @@ if (import.meta.env.DEV) {
     },
     audition(dir) { const name = audio.audition(dir); hud.toast(`sound · ${name}`); return name; },
     skip() { audio.skip(); hud.toast(`music · ${audio.music() ?? 'nothing playing'}`); },
+    joints() { hud.toast(`bodies · ${toggleJoints() ? 'joined' : 'boxes'}`); },
     perf: () => `${Math.round(perf.fps)} fps of ${Math.round(perf.hz)} Hz · render ${perf.renderMs.toFixed(2)} ms · step ${perf.stepMs.toFixed(2)} ms · ${perf.drawCalls} draws · ${(perf.triangles / 1000).toFixed(0)} k tris · ${stage.tier} tier · ${stage.renderer.getPixelRatio()} of ${window.devicePixelRatio}× dpr · ${hhmm(scenery.hour())}`,
   });
 }

@@ -83,6 +83,9 @@ export interface BoneDef {
   /** anchored: the pivot is stated from the parent box's centre plus `anchor` × its
    *  size, so the face and a tie ride a resized head or chest */
   anchor?: V3;
+  /** WELDED to its parent: the pivot is the centre of an end of the parent's box
+   *  and of its own, and the two ends share the bend (`WELDS`) */
+  weld?: true;
 }
 
 const BODY_HEIGHT = 1.75;
@@ -95,8 +98,8 @@ export const BONES: Record<string, BoneDef> = {
   pelvis: { geom: box(0.34, 0.17, 0.23), pivot: [0, 0.03, 0], offset: [0, 0.055, 0], color: 'bottom', bevel: 0.03 },
   tail: { geom: NONE, parent: 'pelvis', anchor: [0, 0.38, 0.5], pivot: [0, 0, -0.015], offset: [0, -0.2, 0.02], color: 'coat', bevel: 0.015 },
   // a two-part spine: one hinge reads stiff, two read alive
-  belly: { geom: box(0.31, 0.19, 0.22), parent: 'pelvis', pivot: [0, 0.145, 0], offset: [0, 0.095, 0], color: 'top', bevel: 0.035 },
-  chest: { geom: box(0.39, 0.26, 0.245), parent: 'belly', pivot: [0, 0.19, 0], offset: [0, 0.13, 0], color: 'top', bevel: 0.04, taper: [-0.14, -0.06] },
+  belly: { geom: box(0.31, 0.19, 0.22), parent: 'pelvis', pivot: [0, 0.145, 0], offset: [0, 0.095, 0], color: 'top', bevel: 0.035, weld: true },
+  chest: { geom: box(0.39, 0.26, 0.245), parent: 'belly', pivot: [0, 0.19, 0], offset: [0, 0.13, 0], color: 'top', bevel: 0.04, taper: [-0.14, -0.06], weld: true },
   strap: { geom: NONE, parent: 'chest', anchor: [0, 0.35, -0.5], pivot: [0, 0, -0.008], offset: [0, -0.1, -0.01], color: 'accent', bevel: 0.008 },
   neck: { geom: box(0.12, 0.08, 0.13), parent: 'chest', pivot: [0, 0.245, 0], offset: [0, 0.035, 0], color: 0x2e343a, bevel: 0.02 },
   // the head is big — what a body is read by at forty pixels
@@ -113,8 +116,8 @@ export const BONES: Record<string, BoneDef> = {
   shoulderR: { geom: box(0.16, 0.13, 0.16), parent: 'chest', pivot: [0.225, 0.195, 0], offset: [0, 0.01, 0], color: 'arm', bevel: 0.05 },
   armL: { geom: box(0.115, 0.33, 0.125), parent: 'chest', pivot: [-0.225, 0.195, 0], offset: [0, -0.165, 0], color: 'arm', bevel: 0.03, taper: [-0.12, -0.1] },
   armR: { geom: box(0.115, 0.33, 0.125), parent: 'chest', pivot: [0.225, 0.195, 0], offset: [0, -0.165, 0], color: 'arm', bevel: 0.03, taper: [-0.12, -0.1] },
-  foreArmL: { geom: box(0.105, 0.25, 0.11), parent: 'armL', pivot: [0, -0.33, 0], offset: [0, -0.125, 0], color: 'sleeve', bevel: 0.025, taper: [-0.1, -0.1] },
-  foreArmR: { geom: box(0.105, 0.25, 0.11), parent: 'armR', pivot: [0, -0.33, 0], offset: [0, -0.125, 0], color: 'sleeve', bevel: 0.025, taper: [-0.1, -0.1] },
+  foreArmL: { geom: box(0.105, 0.25, 0.11), parent: 'armL', pivot: [0, -0.33, 0], offset: [0, -0.125, 0], color: 'sleeve', bevel: 0.025, taper: [-0.1, -0.1], weld: true },
+  foreArmR: { geom: box(0.105, 0.25, 0.11), parent: 'armR', pivot: [0, -0.33, 0], offset: [0, -0.125, 0], color: 'sleeve', bevel: 0.025, taper: [-0.1, -0.1], weld: true },
   // a mitt: the palm faces −z, thumb outward; the base rot turns each hand a quarter
   // in, so hanging arms rest palms-to-thighs
   handL: {
@@ -138,8 +141,8 @@ export const BONES: Record<string, BoneDef> = {
   // the shin takes a cloth slot: near-black legs had no silhouette on a dark road
   thighL: { geom: box(0.155, 0.43, 0.175), parent: 'pelvis', pivot: [-0.095, 0.023, 0], offset: [0, -0.215, 0], color: 'bottom', bevel: 0.035, taper: [-0.18, -0.12] },
   thighR: { geom: box(0.155, 0.43, 0.175), parent: 'pelvis', pivot: [0.095, 0.023, 0], offset: [0, -0.215, 0], color: 'bottom', bevel: 0.035, taper: [-0.18, -0.12] },
-  shinL: { geom: box(0.125, 0.4, 0.145), parent: 'thighL', pivot: [0, -0.43, 0], offset: [0, -0.2, 0], color: 'shin', bevel: 0.03, taper: [-0.15, -0.12] },
-  shinR: { geom: box(0.125, 0.4, 0.145), parent: 'thighR', pivot: [0, -0.43, 0], offset: [0, -0.2, 0], color: 'shin', bevel: 0.03, taper: [-0.15, -0.12] },
+  shinL: { geom: box(0.125, 0.4, 0.145), parent: 'thighL', pivot: [0, -0.43, 0], offset: [0, -0.2, 0], color: 'shin', bevel: 0.03, taper: [-0.15, -0.12], weld: true },
+  shinR: { geom: box(0.125, 0.4, 0.145), parent: 'thighR', pivot: [0, -0.43, 0], offset: [0, -0.2, 0], color: 'shin', bevel: 0.03, taper: [-0.15, -0.12], weld: true },
   footL: { geom: box(0.115, 0.08, 0.27), parent: 'shinL', pivot: [0, -0.43, 0.02], offset: [0, -0.035, -0.065], color: 'shoes', bevel: 0.028 },
   footR: { geom: box(0.115, 0.08, 0.27), parent: 'shinR', pivot: [0, -0.43, 0.02], offset: [0, -0.035, -0.065], color: 'shoes', bevel: 0.028 },
   // a slung thing on the back (the fallen's shield), rigid, never swung
@@ -151,6 +154,43 @@ export const BONE_COUNT = BONE_NAMES.length;
 // a dismemberment mask is one 32-bit word: a thirty-third bone is a second word first
 if (BONE_COUNT > 32) throw new Error(`body.ts: ${BONE_COUNT} bones, and a part's mask holds 32`);
 export const B: Record<string, number> = Object.fromEntries(BONE_NAMES.map((n, i) => [n, i]));
+
+/** A joint whose two box ends are welded (`BoneDef.weld`): which end of each box
+ *  meets at the child's pivot, +Y (`up`) or −Y, read off the table — a limb hangs
+ *  its box below its pivot, a spine stands its box on it. */
+export interface Weld { parent: number; child: number; parentUp: boolean; childUp: boolean }
+
+export const WELDS: readonly Weld[] = BONE_NAMES.flatMap((name, child) => {
+  const d = BONES[name];
+  if (!d.weld || d.parent === undefined) return [];
+  const up = BONES[d.parent];
+  return [{ parent: BONE_NAMES.indexOf(d.parent), child, parentUp: d.pivot[1] > up.offset[1], childUp: d.offset[1] < 0 }];
+});
+
+/** Each weld's turn into the ends it joins, for a body whose bones' local
+ *  rotations (base × pose, as FK composed them) are `local`, four floats a bone:
+ *  the parent's end turns by H, half the child's rotation, and the child's end by
+ *  H⁻¹ in its own frame, which is H in the parent's, so both land on one plane.
+ *  Stored negated, the mark of a welded end (`shapebox.ts`), into the instance
+ *  arrays at block `at`. */
+export function weldInto(local: Float32Array, up: Float32Array, down: Float32Array, at: number): void {
+  for (let k = 0; k < WELDS.length; k++) {
+    const w = WELDS[k];
+    const o = w.child * 4;
+    let x = local[o], y = local[o + 1], z = local[o + 2], s = local[o + 3];
+    // the short way round, then halfway to none: H = normalize(q + 1)
+    if (s < 0) { x = -x; y = -y; z = -z; s = -s; }
+    s += 1;
+    const n = 1 / Math.sqrt(x * x + y * y + z * z + s * s);
+    x *= n; y *= n; z *= n; s *= n;
+    const p = (at + w.parent) * 4;
+    const pa = w.parentUp ? up : down;
+    pa[p] = -x; pa[p + 1] = -y; pa[p + 2] = -z; pa[p + 3] = -s;
+    const c = (at + w.child) * 4;
+    const ca = w.childUp ? up : down;
+    ca[c] = x; ca[c + 1] = y; ca[c + 2] = z; ca[c + 3] = -s;
+  }
+}
 
 /** parent index per bone, −1 for the root; topological, which every chain walk relies on */
 export const PARENT: Int16Array = (() => {

@@ -117,8 +117,9 @@ the reason.
 - A lamp is not a GPU light and there will be none; the key has the one
   shadow map; the tone map is neutral, never filmic; no post-processing.
 - The murk is stated up the lane, in two colours; nothing in play is fogged.
-- Bodies are boxes in two draw calls; dismemberment is masks and a pool;
-  the floor has a budget.
+- Bodies are boxes in two draw calls, welded at the knees, elbows and
+  spine and never skinned; dismemberment is masks and a pool; the floor
+  has a budget.
 - The paddle is a shield-bearer and the shield is an object; the back is
   the pack's, fitted to whoever wears it; a survivor wears their own face
   and no hat, and the fallen wears your shield and the horde's face.

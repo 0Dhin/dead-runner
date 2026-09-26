@@ -16,6 +16,7 @@ import { featuresOf, lookOf, type Pin, type Sitter } from '../meta/look.ts';
 import { fullName, mix, person } from '../meta/people.ts';
 import { HERO_LAYER, createHero } from '../render/hero.ts';
 import { looksOf, rolledHair, rolledLook } from '../render/puppet.ts';
+import { toggleJoints } from '../render/shapebox.ts';
 import { createSkyState, skyAt, type SkyState } from '../render/sky.ts';
 import { el, fill } from '../ui/el.ts';
 import { createRoom } from './studio.ts';
@@ -73,6 +74,9 @@ interface Ref { body: Body; kind: Kind; role: RoleKind; augment: Augment; seed: 
 let ref: Ref = { body: 'masc', kind: 'human', role: 'sentry', augment: 'arm', seed: Number(q.get('seed')) || 1 };
 /** …and the body of the horde's: a kind */
 let kin: ZombieType = 'walker';
+/** the bodies joined and rounded (the table's), or the rigid boxes; `?boxes` opens on those */
+let joined = true;
+if (q.has('boxes')) joined = toggleJoints();
 let mode: 'people' | 'horde' = q.has('horde') ? 'horde' : 'people';
 let wall = Number(q.get('wall')) || 1;
 const kindOfBody = (b: Body): Kind => (P.bodies[b].chassis ? 'robot' : ref.kind);
@@ -413,6 +417,7 @@ function controls(): HTMLElement {
   const modeRow = el('div', 'lu-modes',
     button('Survivors', () => { mode = 'people'; draw(); }, mode === 'people'),
     button('The horde', () => { mode = 'horde'; draw(); }, mode === 'horde'),
+    button(joined ? 'Joined' : 'Boxes', () => { joined = toggleJoints(); draw(); }, joined),
   );
   if (mode === 'horde') {
     return el('div', 'lu-controls', modeRow,

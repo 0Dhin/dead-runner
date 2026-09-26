@@ -3,7 +3,7 @@ kind: system
 title: The bearer — the paddle rig
 status: current
 updated: 2026-09-26
-verified: 4d18b8ee2d
+verified: 87a0a6d20a
 source:
   - src/render/paddle.ts
   - src/render/bearer.ts
@@ -25,7 +25,10 @@ takes a light of its own at night.
   (the bones, the survivor's gear, the pack, then the shield's parts), and
   `paddleLights`, unlit (the rim, the canisters, the caps, the visor, any
   `lit` part). Built once at the kit's capacity: `people.gearMax` gear
-  boxes, the largest pack, the widest shield's parts.
+  boxes, the largest pack, the widest shield's parts. The bones weld and
+  shade round as the horde's do ([bodies](render-bodies.md)), the solved
+  elbows among them; gear, the pack and the shield's parts keep their
+  ends, and the shield, an object, stays square.
 - **Posed, not animated** ([decision](../decisions/2026-09-15-the-paddle-is-a-shield-bearer.md)):
   three BASE poses blended by the phase — braced (sagging as the pips run
   out), rested on a cleared board, down on an overrun — and OVERLAYS that

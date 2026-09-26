@@ -2,8 +2,8 @@
 kind: instrument
 title: the line-up — every way a survivor and a body of the horde varies, to look at
 status: current
-updated: 2026-09-25
-verified: c85b96a385
+updated: 2026-09-26
+verified: 6e259dc7bf
 command: npm run dev, then /people.html
 source:
   - src/studio/lineup.ts
@@ -17,7 +17,9 @@ app's own rig, and the horde by its own puppets, through the live hero's
 lens (`render/hero.ts`) in the studio's room (`createRoom`), so each looks
 here exactly as in the game ([survivors](../systems/survivors.md),
 [bodies](../systems/render-bodies.md), [studio and art](../systems/studio-and-art.md#people)).
-*Survivors* and *The horde* switch between the two (`?horde` opens on it).
+*Survivors* and *The horde* switch between the two (`?horde` opens on it);
+*Joined* redraws every card with the bodies welded and round, or as the
+rigid boxes (`?boxes` opens on those).
 - BY AXIS: a REFERENCE person (the controls: body, kind, role, augment and
   a seed, or *Another*) and one strip per thing that varies — body or
   chassis, role, kit, build, head, skin, hair, facial hair, the marks (a

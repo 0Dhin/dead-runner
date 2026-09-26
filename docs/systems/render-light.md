@@ -2,8 +2,8 @@
 kind: system
 title: Light — the hour, the shadows, the lamps, the murk
 status: current
-updated: 2026-09-25
-verified: 69bdfa5d0b
+updated: 2026-09-26
+verified: d81c58bb56
 source:
   - src/render/sky.ts
   - src/render/shadowmap.ts
@@ -143,7 +143,8 @@ lamp); a rim of sky lights faces edge-on to the camera; everything cel-lit
 GROUNDS over its last half-unit. THE CHARACTER LIGHT (`CEL_CHARACTER`) is
 the horde's and the bearer's: a rim, a warmed terminator, a leg ramp
 painted after the tone curve, and the kind's hue through the moon in linear
-light on the reflected light alone ([bodies](render-bodies.md)).
+light on the reflected light alone; its cloth and skin shade round, its
+knees and elbows welded ([bodies](render-bodies.md)).
 
 ## Special skies (`sky.variants`, `castSky`)
 

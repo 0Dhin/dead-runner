@@ -2,8 +2,8 @@
 kind: system
 title: Performance — the phone budget
 status: current
-updated: 2026-09-25
-verified: bdf74c073b
+updated: 2026-09-26
+verified: b65d0a2864
 source:
   - src/app/pace.ts
   - src/app/governor.ts

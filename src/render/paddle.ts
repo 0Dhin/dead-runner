@@ -13,7 +13,7 @@ import { CONFIG, type Look, type Motion, type PaddleKind, type PackKind } from '
 import type { Sim } from '../sim/sim.ts';
 import { approach, clamp, lerp, smoothstep } from '../math.ts';
 import {
-  B, BONES, BONE_COUNT, BONE_NAMES, SLOT, SLOTS, bearerSkeleton, bearerSlots, bearerSurface, boxMatrix, gearOn, onBox, shapeInto, type Skeleton, type V3,
+  B, BONES, BONE_COUNT, BONE_NAMES, SLOT, SLOTS, bearerSkeleton, bearerSlots, bearerSurface, boxMatrix, gearOn, onBox, shapeInto, weldInto, type Skeleton, type V3,
 } from './body.ts';
 import { bodyLight } from './bodylight.ts';
 import {
@@ -22,7 +22,7 @@ import {
 } from './bearer.ts';
 import { glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
 import { lookPose, makePose, swingPiece, type Pose } from './gait.ts';
-import { shapeAttribute, shapedBoxGeometry, shapedDepthMaterial } from './shapebox.ts';
+import { shapeAttribute, shapedBoxGeometry, shapedDepthMaterial, weldAttributes } from './shapebox.ts';
 import { type Glow, type Lamp, type SceneLight, type Shadow, createCasters, createGlows, glowAt, lampAt, shadowAt } from './set/light.ts';
 import { studioSky } from './sky.ts';
 import { shadowMaterial, shadowSprite } from './shadow.ts';
@@ -161,6 +161,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   const lampAttr = lampAttribute(geo, N_CEL);
   const glowAttr = glowAttribute(geo, N_CEL);
   const shapeAttr = shapeAttribute(geo, N_CEL);
+  const weldAttr = weldAttributes(geo, N_CEL);
   const boxes = new InstancedMesh(geo, makeCelMaterial({ character: true }), N_CEL);
   boxes.frustumCulled = false;
   boxes.castShadow = boxes.receiveShadow = true;
@@ -211,6 +212,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   const gearTravel = new Float32Array(N_GEAR);
   const world: Matrix4[] = [];
   for (let i = 0; i < N; i++) world.push(new Matrix4());
+  /** each bone's local rotation as `compose` left it, for the welds */
+  const localQ = new Float32Array(N * 4);
   const base = SLOTS.map(() => new Color());
   const palette = base.map((c) => c.clone());
   /** the cloth springs, four numbers a bone, and how the look swings and hangs each */
@@ -510,6 +513,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       v.set(sk.pivot[i * 3], sk.pivot[i * 3 + 1], sk.pivot[i * 3 + 2]);
       const aim = i === B.handL ? aimL : i === B.handR ? aimR : null;
       if (aim && p >= 0) palmAt(world[p], v, aim, q);
+      q.toArray(localQ, i * 4);
       mLocal.compose(v, q, vScale.set(1, 1, 1));
       world[i].multiplyMatrices(p < 0 ? root : world[p], mLocal);
     }
@@ -871,6 +875,9 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       mDraw.multiplyMatrices(world[i], boxLocal[i]);
       boxes.setMatrixAt(i, mDraw);
     }
+    weldInto(localQ, f32(weldAttr.up), f32(weldAttr.down), 0);
+    weldAttr.up.needsUpdate = true;
+    weldAttr.down.needsUpdate = true;
     for (let j = 0; j < N_GEAR; j++) {
       const role = gearRole[j];
       if (role === 0) {

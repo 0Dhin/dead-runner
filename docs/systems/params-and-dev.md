@@ -2,8 +2,8 @@
 kind: system
 title: The URL switches and the dev doors
 status: current
-updated: 2026-09-25
-verified: 1300ba44bb
+updated: 2026-09-26
+verified: f3ac253e9a
 source:
   - src/app/params.ts
   - src/app/unlock.ts
@@ -70,7 +70,8 @@ honours any place on the dev server and only an entitled one in a deploy.
 - **The dev keys** (`app/dev.ts`, the help printed at boot): `[` `]` or
   1–9 the board of the night, `,` `.` the hour, `-` `=` the camera, `f`
   the frame-cost readout, `n` `N` the next or previous sound row, `m` the
-  next track. A key typed into a field is ignored, and none of them is one
+  next track, `j` the bodies joined or the rigid boxes
+  ([bodies](render-bodies.md)). A key typed into a field is ignored, and none of them is one
   of the game's (`input/input.ts`: arrows or A/D, the launch, S or ↓ the
   switch).
 

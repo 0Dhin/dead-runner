@@ -11,7 +11,7 @@ import {
 } from 'three';
 import { CONFIG } from '../config.ts';
 import { bindHaze } from './fog.ts';
-import { SHAPE_NORMAL, SHAPE_PARS, SHAPE_POSITION } from './shapebox.ts';
+import { SHAPE_NORMAL, SHAPE_PARS, SHAPE_POSITION, bindShape } from './shapebox.ts';
 
 /** each band as a fraction of the way from the shade floor to full light */
 const BANDS = [
@@ -179,8 +179,9 @@ uniform vec2 uCharRampK;
 uniform float uCharHue;
 const vec3 CEL_LUMA = vec3( 0.2126, 0.7152, 0.0722 );`;
 
-/** a `character` (the horde, the bearer) takes the shaped box and the character
- *  light and no foliage, keeping its vertex attributes at 13 of WebGL2's 16 */
+/** a `character` (the horde, the bearer) takes the shaped box and its welds and
+ *  the character light and no foliage, keeping its vertex attributes at 15 of
+ *  WebGL2's 16 */
 export interface CelOptions {
   character?: boolean;
 }
@@ -226,6 +227,7 @@ export function makeCelMaterial(opts: CelOptions = {}): MeshToonMaterial {
     shader.uniforms.uCharRamp = CHAR_RAMP;
     shader.uniforms.uCharRampK = CHAR_RAMP_K;
     shader.uniforms.uCharHue = CHAR_HUE;
+    if (character) bindShape(shader.uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float lampLight;\nattribute vec3 lampDir;\nattribute vec3 glowLight;\nattribute vec3 glowDir;\nuniform vec2 uWind;\nvarying float vLampLight;\nvarying vec3 vLampDir;\nvarying vec3 vGlowLight;\nvarying vec3 vGlowDir;\nvarying float vWorldY;\nvarying float vCelKind;\n#ifdef CEL_CHARACTER\n' + SHAPE_PARS + '\n#else\n' + FOLIAGE_PARS + '\n#endif')
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n#ifdef CEL_CHARACTER\n' + SHAPE_NORMAL + '\n#endif')

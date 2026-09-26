@@ -14,10 +14,10 @@ import type { Sim } from '../sim/sim.ts';
 import { f32, instanced, uploadFirst } from './instanced.ts';
 import type { Stage } from './stage.ts';
 import {
-  B, BONE_COUNT, PARTS, PART_BONES_MAX, SLOT, SLOTS, boxMatrix, clothesOf, kindSkeleton, shapeInto, surfaceOf, type Skeleton, type Slot, type Worn,
+  B, BONE_COUNT, PARTS, PART_BONES_MAX, SLOT, SLOTS, boxMatrix, clothesOf, kindSkeleton, shapeInto, surfaceOf, weldInto, type Skeleton, type Slot, type Worn,
 } from './body.ts';
 import { type LightAttributes, glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
-import { shapeAttribute, shapedBoxGeometry, shapedDepthMaterial } from './shapebox.ts';
+import { type WeldAttributes, shapeAttribute, shapedBoxGeometry, shapedDepthMaterial, shareWelds, weldAttributes } from './shapebox.ts';
 import { bodyLight } from './bodylight.ts';
 import { type Glow, type Lamp, type SceneLight, glowAt, lampAt } from './set/light.ts';
 import type { SkyState } from './sky.ts';
@@ -282,6 +282,9 @@ export class Puppets {
   private readonly hairOf = new Uint8Array(LIVE + CORPSES);
   private readonly hairLit: Color[] = CONFIG.hair.map((c) => new Color(c));
   private readonly shapeAttr: InstancedBufferAttribute;
+  private readonly weldAttr: WeldAttributes;
+  /** each bone's local rotation as `compose` left it, for `write`'s welds */
+  private readonly localQ = new Float32Array(N * 4);
   /** each live slot's cloth springs, `CLOTH_STATE` numbers a body */
   private readonly cloth = new Float32Array(LIVE * CLOTH_STATE);
   private readonly live: Live[] = [];
@@ -369,6 +372,7 @@ export class Puppets {
     this.lampAttr = lampAttribute(geo, cap);
     this.glowAttr = glowAttribute(geo, cap);
     this.shapeAttr = shapeAttribute(geo, cap);
+    this.weldAttr = weldAttributes(geo, cap);
     this.boxes = instanced(stage.scene, geo, makeCelMaterial({ character: true }), cap);
     this.boxes.receiveShadow = true;
     // The shadow's own boxes: plain (a bevel is invisible at a shadow texel), sharing
@@ -378,6 +382,7 @@ export class Puppets {
     const casterGeo = new BoxGeometry(1, 1, 1);
     casterGeo.setAttribute('inset', new Float32BufferAttribute(new Float32Array(casterGeo.attributes.position.count * 3), 3));
     casterGeo.setAttribute('shape', this.shapeAttr);
+    shareWelds(casterGeo, this.weldAttr);
     // on the bodies' own buffers; the colours are shared only so three builds this
     // and the bearer's depth pass as one program, at boot
     const caster = new InstancedMesh(casterGeo, new MeshBasicMaterial({ colorWrite: false, depthWrite: false }), 0);
@@ -415,7 +420,7 @@ export class Puppets {
     }
     this.zero.scale.setScalar(0);
     this.zero.updateMatrix();
-    this.parts = new Parts(this.boxes, this.eyes, 0, 0, this.lampAttr, this.glowAttr, this.shapeAttr, this.zero.matrix, () => { this.shapeDirty = true; });
+    this.parts = new Parts(this.boxes, this.eyes, 0, 0, this.lampAttr, this.glowAttr, this.shapeAttr, this.weldAttr, this.zero.matrix, () => { this.shapeDirty = true; });
     this.reset();
   }
 
@@ -1038,6 +1043,8 @@ export class Puppets {
     uploadFirst(this.lampAttr.dir, boxes);
     uploadFirst(this.glowAttr.light, boxes);
     uploadFirst(this.glowAttr.dir, boxes);
+    uploadFirst(this.weldAttr.up, boxes);
+    uploadFirst(this.weldAttr.down, boxes);
     uploadFirst(this.eyes.instanceMatrix, eyes);
     uploadFirst(this.eyes.instanceColor!, eyes);
     if (this.shapeDirty) {
@@ -1150,6 +1157,7 @@ export class Puppets {
         this.qBase.set(sk.rot[i * 4], sk.rot[i * 4 + 1], sk.rot[i * 4 + 2], sk.rot[i * 4 + 3]);
         this.q.premultiply(this.qBase);
       }
+      this.q.toArray(this.localQ, i * 4);
       const p = sk.parent[i];
       this.v.set(
         sk.pivot[i * 3] + (p < 0 ? swayX * sk.scale : 0),
@@ -1179,8 +1187,8 @@ export class Puppets {
     return min < 0 ? -min : 0;
   }
 
-  /** write a block's boxes and eyes, raised rigidly by `lift`; a bone in `lost` is
-   *  zeroed here, in the one place */
+  /** write a block's boxes, welds and eyes, raised rigidly by `lift`, off the bones
+   *  `compose` just left; a bone in `lost` is zeroed here, in the one place */
   private write(block: number, lost: number): void {
     const lift = this.arg.lift;
     const look = this.looks[this.lookOf[block]];
@@ -1207,6 +1215,7 @@ export class Puppets {
         this.boxes.setMatrixAt(at + i, this.mDraw);
       }
     }
+    weldInto(this.localQ, f32(this.weldAttr.up), f32(this.weldAttr.down), at);
   }
 
   /** set the tint `paint` reads, for the rare paths */
@@ -1352,6 +1361,8 @@ export class Puppets {
     each(f32(this.glowAttr.light), 3);
     each(f32(this.glowAttr.dir), 3);
     each(f32(this.shapeAttr), 4);
+    each(f32(this.weldAttr.up), 4);
+    each(f32(this.weldAttr.down), 4);
     const et = PARTS_EYES + slot * 2;
     const ef = PARTS_EYES + last * 2;
     f32(this.eyes.instanceMatrix).copyWithin(et * 16, ef * 16, (ef + 2) * 16);

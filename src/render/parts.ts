@@ -9,6 +9,7 @@ import { smoothstep } from '../math.ts';
 import { PART_BONES_MAX, type PartDef, type Skeleton } from './body.ts';
 import type { BreakSig } from './gait.ts';
 import type { LightAttributes } from './cel.ts';
+import type { WeldAttributes } from './shapebox.ts';
 import { type Glow, type Lamp, type SceneLight, glowAt, lampAt } from './set/light.ts';
 import { f32 } from './instanced.ts';
 
@@ -82,6 +83,7 @@ export class Parts {
     private readonly lampAttr: LightAttributes,
     private readonly glowAttr: LightAttributes,
     private readonly shapeAttr: InstancedBufferAttribute,
+    private readonly weldAttr: WeldAttributes,
     private readonly zero: Matrix4,
     private readonly markShape: () => void,
   ) {
@@ -126,6 +128,9 @@ export class Parts {
     this.mFrame.invert();
     const srcColors = f32(this.boxes.instanceColor!);
     const shapes = f32(this.shapeAttr);
+    // the chain flies as it was posed, so its elbow keeps the weld it had
+    const up = f32(this.weldAttr.up);
+    const down = f32(this.weldAttr.down);
     s.bones = def.bones.length;
     for (let k = 0; k < s.bones; k++) {
       const b = def.bones[k];
@@ -138,7 +143,11 @@ export class Parts {
       s.colors[k * 3 + 2] = srcColors[src + 2];
       const from = (srcBase + b) * 4;
       const to = (this.box0 + i * K + k) * 4;
-      for (let c = 0; c < 4; c++) shapes[to + c] = shapes[from + c];
+      for (let c = 0; c < 4; c++) {
+        shapes[to + c] = shapes[from + c];
+        up[to + c] = up[from + c];
+        down[to + c] = down[from + c];
+      }
     }
     this.markShape();
     s.pos.y += lift;

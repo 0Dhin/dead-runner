@@ -2,11 +2,17 @@
 // shader, still one draw. Its 24 vertices plus 32 stitch triangles have no area
 // until a bevel pulls each face in (`inset`) and opens the edges into chamfers.
 // The bevel is in world units (over the instance's scale), the taper a fraction,
-// > 0 narrowing +Y. A shaped box never exceeds its unit box, so matrix bounds hold.
+// > 0 narrowing +Y. A WELDED end (`weldUp`, `weldDown`) turns about its own centre
+// by half its joint's bend, and its neighbour's end back by the same half, so the
+// two meet on one plane and a knee or an elbow closes; a weld may carry an end's
+// corners past the unit box, which no mesh here culls by. A cloth or skin box
+// shades as the rounded thing inside it (`uShapeK`). Only the unit box's corners
+// move: a box is still 24 vertices.
 
 import {
-  BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, MeshDepthMaterial,
+  BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, MeshDepthMaterial, Vector3,
 } from 'three';
+import { CONFIG } from '../config.ts';
 
 /** the cap on a bevel's inset, as a fraction of the unit box's side */
 const INSET_MAX = 0.35;
@@ -105,9 +111,67 @@ export function shapeAttribute(geometry: BufferGeometry, count: number): Instanc
   return a;
 }
 
+/** An instance's two ends, the +Y's and the −Y's: a quaternion each, NEGATED
+ *  where the end is welded (the same turn; `w < 0` is the mark), identity where
+ *  it is not. Written each frame by `weldInto` (`body.ts`). */
+export interface WeldAttributes {
+  up: InstancedBufferAttribute;
+  down: InstancedBufferAttribute;
+}
+
+export function weldAttributes(geometry: BufferGeometry, count: number): WeldAttributes {
+  const end = (name: string): InstancedBufferAttribute => {
+    const data = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) data[i * 4 + 3] = 1;
+    const a = new InstancedBufferAttribute(data, 4);
+    a.setUsage(DynamicDrawUsage);
+    geometry.setAttribute(name, a);
+    return a;
+  };
+  return { up: end('weldUp'), down: end('weldDown') };
+}
+
+/** …and another geometry drawing the same instances (a caster) on the same buffers */
+export function shareWelds(geometry: BufferGeometry, w: WeldAttributes): void {
+  geometry.setAttribute('weldUp', w.up);
+  geometry.setAttribute('weldDown', w.down);
+}
+
+/** how much of a joint's bend the welded ends take (0 the rigid boxes), and how
+ *  far a cloth and a skin box lean to the rounded thing inside them (0 flat faces):
+ *  one uniform, every character program and its depth pass */
+const J = CONFIG.render.character.joints;
+const SHAPE_K = { value: new Vector3(J.weld, J.round.cloth, J.round.skin) };
+
+export function setShapeLook(weld: number, cloth: number, skin: number): void {
+  SHAPE_K.value.set(weld, cloth, skin);
+}
+
+export function shapeLook(): { weld: number; cloth: number; skin: number } {
+  const v = SHAPE_K.value;
+  return { weld: v.x, cloth: v.y, skin: v.z };
+}
+
+/** the dev server's comparison: the table's joined bodies, or the rigid flat
+ *  boxes; says which it is now */
+export function toggleJoints(): boolean {
+  const on = SHAPE_K.value.lengthSq() === 0;
+  if (on) setShapeLook(J.weld, J.round.cloth, J.round.skin);
+  else setShapeLook(0, 0, 0);
+  return on;
+}
+
+/** into a program's uniforms, from its `onBeforeCompile` */
+export function bindShape(uniforms: Record<string, { value: unknown }>): void {
+  uniforms.uShapeK = SHAPE_K;
+}
+
 export const SHAPE_PARS = /* glsl */ `
 attribute vec4 shape;
 attribute vec3 inset;
+attribute vec4 weldUp;
+attribute vec4 weldDown;
+uniform vec3 uShapeK;
 // the instance's scale per axis: the box's size, which a world-unit bevel
 // is divided by. A shaped box is only ever instanced; a mesh that is not
 // has no scale here to divide by, and no bevel
@@ -127,25 +191,55 @@ vec3 shapeInset() {
 vec2 shapeTaper( float u ) {
 	return max( vec2( 1.0 ) + min( shape.xy, vec2( 0.0 ) ) - shape.xy * u, vec2( 0.05 ) );
 }
+// the weld on this vertex's end of the box, × the weld's amount (0 unwelded)
+float shapeWelded() {
+	return ( position.y > 0.0 ? weldUp.w : weldDown.w ) < 0.0 ? uShapeK.x : 0.0;
+}
+// …and the turn it gives: the stored quaternion un-negated, eased from none
+vec4 shapeWeld() {
+	vec4 q = position.y > 0.0 ? weldUp : weldDown;
+	if ( q.w >= 0.0 ) return vec4( 0.0, 0.0, 0.0, 1.0 );
+	return normalize( mix( vec4( 0.0, 0.0, 0.0, 1.0 ), -q, uShapeK.x ) );
+}
+vec3 shapeTurn( vec4 q, vec3 v ) {
+	return v + 2.0 * cross( q.xyz, cross( q.xyz, v ) + q.w * v );
+}
+// the inset, square along a welded end: its sides run to the joint's plane
+vec3 shapeInsetAt() {
+	vec3 ins = inset * shapeInset();
+	ins.y *= 1.0 - shapeWelded();
+	return ins;
+}
 `;
 
-/** after `begin_vertex`: pull the faces in and taper the box */
+/** after `begin_vertex`: pull the faces in, taper the box, and turn a welded end
+ *  about its centre — in the box's own metres, the unit box times its scale */
 export const SHAPE_POSITION = /* glsl */ `
 #ifdef USE_INSTANCING
 {
-	transformed -= inset * shapeInset();
+	transformed -= shapeInsetAt();
 	transformed.xz *= shapeTaper( transformed.y + 0.5 );
+	vec3 sc = shapeScale();
+	vec3 joint = vec3( 0.0, sign( position.y ) * 0.5 * sc.y, 0.0 );
+	transformed = ( shapeTurn( shapeWeld(), transformed * sc - joint ) + joint ) / sc;
 }
 #endif
 `;
 
-/** after `beginnormal_vertex`: the taper's normals through F(p) = (p.x·sx(y), p.y,
- *  p.z·sz(y)) inverse-transposed, scaled by sx·sz:
- *  n' = (n.x/sx, n.y + t.x·p.x·n.x/sx + t.z·p.z·n.z/sz, n.z/sz) */
+/** after `beginnormal_vertex`. The round first: a cloth (1) or skin (2) face leans
+ *  toward the normal of the ellipsoid inside the box, which in the unit box is
+ *  the sphere's (three's instanced normal carries it through the scale), and
+ *  square along a welded end so both sides of a joint shade alike. Then the
+ *  taper's normals through F(p) = (p.x·sx(y), p.y, p.z·sz(y)) inverse-transposed,
+ *  scaled by sx·sz: n' = (n.x/sx, n.y + t.x·p.x·n.x/sx + t.z·p.z·n.z/sz, n.z/sz).
+ *  Then the weld's turn, in metres: the normal over the scale, turned, times it. */
 export const SHAPE_NORMAL = /* glsl */ `
 #ifdef USE_INSTANCING
 {
-	vec3 p0 = position - inset * shapeInset();
+	vec3 p0 = position - shapeInsetAt();
+	float roundK = shape.w > 1.5 ? uShapeK.z : shape.w > 0.5 ? uShapeK.y : 0.0;
+	vec3 toward = vec3( p0.x, p0.y * ( 1.0 - shapeWelded() ), p0.z );
+	objectNormal = normalize( mix( objectNormal, normalize( toward ), roundK ) );
 	vec2 st = shapeTaper( p0.y + 0.5 );
 	vec3 n0 = objectNormal;
 	objectNormal = vec3(
@@ -153,16 +247,19 @@ export const SHAPE_NORMAL = /* glsl */ `
 		n0.y + shape.x * p0.x * n0.x / st.x + shape.y * p0.z * n0.z / st.y,
 		n0.z / st.y
 	);
+	vec3 sc = shapeScale();
+	objectNormal = shapeTurn( shapeWeld(), objectNormal / sc ) * sc;
 }
 #endif
 `;
 
-/** the depth pass through the same deformation, or a tapered thigh throws a brick's shadow */
+/** the depth pass through the same deformation and welds, or a tapered thigh throws a brick's shadow */
 let shapedDepth: MeshDepthMaterial | null = null;
 export function shapedDepthMaterial(): MeshDepthMaterial {
   if (shapedDepth) return shapedDepth;
   const m = new MeshDepthMaterial();
   m.onBeforeCompile = (shader) => {
+    bindShape(shader.uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${SHAPE_PARS}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${SHAPE_POSITION}`);
