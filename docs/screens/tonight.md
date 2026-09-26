@@ -35,7 +35,8 @@ never a cut ([stage](../systems/render-stage-and-camera.md)).
   day's person, the ball, the shield); a shut
   place's way in and *Go to …*; *Unlock the full game*; *Coming soon*. WITH
   A NIGHT WAITING the deck is that night's one card, the difficulty shown
-  disabled, **Continue** and *Give up the night*.
+  disabled (a siege's, the day's kit), **Continue** and *Give up the night*
+  (a siege's, *End the run*).
 - UNDER THE DOCK: *Today*, the day's three contracts — or, while the Lodge
   is in the middle, YESTERDAY'S STANDINGS. The space never shrinks as the
   deck is swiped, or a scrolled page would clamp and jump.

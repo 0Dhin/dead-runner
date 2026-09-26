@@ -3,7 +3,7 @@ kind: instrument
 title: shots — the game photographed at pinned moments, on a real GPU
 status: current
 updated: 2026-09-25
-verified: d6cb8364df
+verified: d36abd144e
 command: npm run shots
 source:
   - scripts/shots.mjs
@@ -22,15 +22,27 @@ list of taps; the PNGs land in `./shots` at 430 × 932 @2 and the other
 viewports a case names. It reports what the renderer spent and fails a page
 that raised an error.
 
+Two things are pinned so a run is the one before it. A case with no profile
+of its own is a NEW GAME ON A FIXED SEED (7), as [the smoke's](smoke.md)
+contexts are, so the crew and whoever goes out are the same every run; a
+case that needs a state is handed a save, written before the boot and read
+like any (`survivor-sheet` and `person-relief` share a Camp of four at the
+save's version).
+And every page's CLOCK reads local noon of one fixed day and runs on from
+there, since the calendar draws the gate's recruits, the dailies, the day's
+kit and siege and the title's eye field; a fade or a countdown still moves.
+
 **How to run it.** `npm run shots`; `--only fight,cleared`; `--headless`
 (the same GPU, no window —
 [run it that way](../decisions/2026-09-15-the-smoke-proves-time-passing.md));
 `--url` reuses a server; `--out`, `--width`, `--height`, `--dpr`, `--chrome`.
 
 **What it claims** — four measured checks, each on the cases that name it:
-- BALL_TEST: the brightest pixel of the rig and of the ball at 22:00 and
-  noon on every ball, shield and role row; a rig that out-shouts the ball
-  fails ([ball test](../measurements/ball-test.md)).
+- BALL_TEST: the brightest pixel of the rig and of the ball, at 22:00 and
+  noon, on every ball and shield row and every role but the Sentry (whom
+  every other board case sends out), and on the weather, the balls' own
+  moments, the places' night boards, the skies and the specials; a rig that
+  out-shouts the ball fails ([ball test](../measurements/ball-test.md)).
 - GROUNDED: every settled corpse on the floor, a sinking body skipped.
 - SIGHT: the ball parked on every side of every hazard, its brightest pixel
   read — it must never vanish behind one.

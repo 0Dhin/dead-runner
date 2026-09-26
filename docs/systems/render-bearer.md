@@ -3,7 +3,7 @@ kind: system
 title: The bearer — the paddle rig
 status: current
 updated: 2026-09-25
-verified: 42e2b9df3c
+verified: 02bb99db90
 source:
   - src/render/paddle.ts
   - src/render/bearer.ts
@@ -24,7 +24,8 @@ takes a light of its own at night.
 - **Two meshes**: `paddle` under the cel material with the character light
   (the bones, the survivor's gear, the pack, then the shield's parts), and
   `paddleLights`, unlit (the rim, the canisters, the caps, the visor, any
-  `lit` part). Built once at the widest row's capacity.
+  `lit` part). Built once at the kit's capacity: `people.gearMax` gear
+  boxes, the largest pack, the widest shield's parts.
 - **Posed, not animated** ([decision](../decisions/2026-09-15-the-paddle-is-a-shield-bearer.md)):
   three BASE poses blended by the phase — braced (sagging as the pips run
   out), rested on a cleared board, down on an overrun — and OVERLAYS that
@@ -66,9 +67,9 @@ takes a light of its own at night.
   whichever is worn. So THE BACK IS THE PACK'S, and a survivor's identity is
   off it ([decision](../decisions/2026-09-24-the-pack-is-the-rigs.md)). A
   pack is laid out round the table's torso and FITTED to the wearer's
-  (`onWearer`): each box's offset from its bone's box is stretched by the
-  wearer's size over the table's, so a strap lies on a deep chest and a
-  slim one alike. A pack is a few boxes in its cloth, its panels a shade
+  (`onWearer`, through `onBox`): each box's offset from its bone's box is
+  stretched by the wearer's size over the table's, so a strap lies on a
+  deep chest and a slim one alike. A pack is a few boxes in its cloth, its panels a shade
   down (`PANEL`), the straps the only dark, one piece of metal; the two
   back packs share one harness (`HARNESS`). Shot alone, a pack drops what
   lies on his front, which would hang in the air.
@@ -77,7 +78,15 @@ takes a light of its own at night.
   light, gone by day ([decision](../decisions/2026-09-22-night-is-a-colour.md)).
 - **A person on the rig** ([survivors](survivors.md)): the rig wears a
   `Look` (`config/look.ts`, drawn by `lookOf` off the person's seed) and
-  compares it by identity, so the same person dresses once: a build,
+  compares it by identity, so the same person dresses once. It compiles the
+  wearer's own skeleton (`bearerSkeleton`: the size, the morph, the bevel
+  and the build's `frame`, [bodies](render-bodies.md)) and lays each gear
+  box onto it (`gearOn`, the maths the packs use): stated round the box its
+  garment was cut on (`Look.cut`, the masc body's), so a garment lies on any
+  body and a build carries it. The slots are dressed by `bearerSlots`
+  (`clothesOf`, the rule the fallen dress by too), and a bone is lit as
+  skin where its colour is the skin's — the face, bare arms, and the nape
+  where `Look.flesh` says. A look is a build,
   palette (jacket, trousers, gloves: the sleeves run to the wrist unless
   the gloves run to the elbow, `gauntlets`, or the arms are bare to the
   shoulder, `bareArms`), skin, `gear` on named bones
@@ -128,10 +137,14 @@ takes a light of its own at night.
   change, and the held point turns with the rig
   ([decision](../decisions/2026-09-24-the-hero-faces-the-lens.md)).
 - **A sitting** (`sit`): the display pose for a portrait's one frame
-  (`Hero.still`) — empty hands, no shield, eyes open, snapped
-  ([studio and art](studio-and-art.md#people)).
+  (`Hero.still`) — empty hands and nothing tossed, the head level, no shield
+  drawn (but the one they would go out with and its paint are dressed, so
+  gear coloured `'row'` takes their own accent), eyes open, snapped
+  ([studio and art](studio-and-art.md#people)). On show — the plate or a
+  sitting — a visor never goes dark for what the board under the screen
+  did.
 - **Overrides**: `View.shield(kind)` draws a page's row over the sim's for
-  the live hero ([stage](render-stage-and-camera.md)); the studio's `bare`,
+  the live hero ([stage](render-stage-and-camera.md)); the studio's
   `alone`, `packOnly` and `reset`, the plate's `showcase` and a portrait's
   `sit`, are never on while the board is seen.
 

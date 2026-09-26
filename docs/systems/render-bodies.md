@@ -3,7 +3,7 @@ kind: system
 title: Bodies — the puppets
 status: current
 updated: 2026-09-25
-verified: ae81f252e5
+verified: a27679a55a
 source:
   - src/render/body.ts
   - src/render/puppet.ts
@@ -31,10 +31,23 @@ that limbs, looks or sprawls exist; nothing here writes back.
   MASK WORD'S LIMIT: a thirty-third bone is a second mask word first. A
   bone may be ANCHORED (`BoneDef.anchor`) to a point of its parent's box,
   so a plan that resizes the head carries the face along. `onBox` moves a
-  point laid out round the table's box onto a reshaped one (the packs' fit,
-  [the bearer](render-bearer.md)). `SLOTS` are the
+  point laid out round a box — the table's, or a reference box it is handed
+  — onto this skeleton's, axis by axis: the one maths the packs' fit and
+  `gearOn` (a look's gear, stated round the box its garment was cut on,
+  `Look.cut`) share ([the bearer](render-bearer.md)). `SLOTS` are the
   named colours a look fills. `compileSkeleton` reads the root's height off
-  the legs and scales the stride with them.
+  the legs and scales the stride with them, and lays a build's `frame`
+  (`Look.build.frame`) on: each named bone scaled about its own pivot, its
+  box and the pivots of what hangs from it, so a shorter limb keeps its
+  joints and the shoulders and arms follow the chest's width, the thighs
+  the pelvis's.
+- **Clothes** (`clothesOf`): the one rule a person's clothes fill the slots
+  by — the jacket's top and sleeves (bare arms, or the gloves from the
+  elbow), the trousers to the ankle, the gloves, and `BOOTS`, one dark
+  leather. The bearer (`bearerSlots`, their own skin) and the fallen (the
+  horde's skin) both dress from it. A bone's surface is skin (2) or cloth
+  (1) off its slot (`surfaceOf`); on the bearer a bone of a colour of its
+  own is skin only where `Look.flesh` says.
 - **The meshes** (`render/puppet.ts`): `bodies` under the cel material with
   the character light, `bodyEyes` unlit, and `bodyCasters` — PLAIN boxes
   sharing the bodies' matrices, drawing nothing in the main pass and the
@@ -82,9 +95,11 @@ that limbs, looks or sprawls exist; nothing here writes back.
   `corpseKeep` the oldest sink early. The sim's corpse ring is untouched
   ([decision](../decisions/2026-09-18-the-floor-has-a-budget.md)).
 - **The turned fallen and their slung shield**: `Puppets.fallen(look,
-  shield)` dresses the one marked body in the fallen person's clothes (their
-  look's palette over the horde's skin, one look slot recoloured, relit the
-  next frame) and sizes the rigid `back` bone into a slab of the lost
+  shield)` dresses the one marked body in the clothes the bearer wore
+  (`clothesOf` in the walker's grey skin and face: boots, and a vest's bare
+  arms in the horde's skin), written over the one look built for it —
+  colours and surfaces into arrays made once, relit the next frame — and
+  sizes the rigid `back` bone into a slab of the lost
   shield, the strap re-anchored beside it, both rigid on the chest so they
   never part ([decision](../decisions/2026-09-25-a-fallen-survivor-is-missing-then-turned.md)).
 - **The void** (`render.abyss`, `Puppets.intoTheVoid`): a body shoved over

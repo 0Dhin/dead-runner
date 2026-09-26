@@ -9,7 +9,7 @@ import { portrait, portraitPlate, standColour } from '../art.ts';
 import { el } from '../el.ts';
 import { count, num } from '../format.ts';
 import { chip, group, row, sectionHeader } from '../kit/index.ts';
-import { ballPage, dropsPage, itemScreen, paddlePage, perkPage, trade, type Stat } from './item.ts';
+import { ballPage, dropsPage, itemScreen, paddlePage, perkPage, trade, type From, type Stat } from './item.ts';
 import { betweenPage, openPage, type Between, type Page } from './between-shell.ts';
 
 /** the walker: the body every other is measured against */
@@ -80,24 +80,25 @@ const BODY_STATS: Stat<ZombieDef>[] = [
   { key: 'track', label: 'Comes for you', fmt: 'mult' },
 ];
 
-/** a counter's row: the thing named, opening its own page */
-function counterRow(c: Between, here: Page[], k: Counter): HTMLElement | null {
+/** a counter's row: the thing named, opening its own page, whose back names
+ *  the body it was opened from */
+function counterRow(c: Between, here: Page[], k: Counter, from: From): HTMLElement | null {
   const open = (page: Page): (() => void) => () => openPage(c, here, page);
   let title: string | undefined;
   let onTap: (() => void) | undefined;
   let kind = '';
   if (k.kind === 'ball' && Object.hasOwn(CONFIG.balls, k.id)) {
     title = CONFIG.balls[k.id as keyof typeof CONFIG.balls].name; kind = 'Ball';
-    onTap = open(ballPage(k.id as keyof typeof CONFIG.balls));
+    onTap = open(ballPage(k.id as keyof typeof CONFIG.balls, from));
   } else if (k.kind === 'paddle' && Object.hasOwn(CONFIG.paddles, k.id)) {
     title = CONFIG.paddles[k.id as keyof typeof CONFIG.paddles].name; kind = 'Shield';
-    onTap = open(paddlePage(k.id as keyof typeof CONFIG.paddles));
+    onTap = open(paddlePage(k.id as keyof typeof CONFIG.paddles, from));
   } else if (k.kind === 'drop' && Object.hasOwn(CONFIG.drops.kinds, k.id)) {
     title = CONFIG.drops.kinds[k.id as keyof typeof CONFIG.drops.kinds].name; kind = 'Drop';
-    onTap = open(dropsPage);
+    onTap = open(dropsPage(from));
   } else if (k.kind === 'perk' && Object.hasOwn(CONFIG.perks, k.id)) {
     title = CONFIG.perks[k.id].name; kind = 'Perk';
-    onTap = open(perkPage(k.id));
+    onTap = open(perkPage(k.id, from));
   }
   if (!title) return null; // a row the table no longer has: the page says less, never wrong
   return row({ kind: 'navigation', title, subtitle: k.why, chip: chip(kind, 'neutral'), onTap });
@@ -129,7 +130,7 @@ const bodyPage = (type: ZombieType): Page => (c, here) => {
         row({ kind: 'plain', title: 'What to do', subtitle: def.counter }),
       ),
       sectionHeader({ title: 'What works against it' }),
-      group(...def.counters.map((k) => counterRow(c, here, k)).filter((r): r is HTMLElement => r !== null)),
+      group(...def.counters.map((k) => counterRow(c, here, k, { back: def.name, tab: 'camp' })).filter((r): r is HTMLElement => r !== null)),
       sectionHeader({ title: 'Your record' }),
       group(
         row({ kind: 'value', title: 'Put down', detail: seen ? `${num(kills)} · ${Math.round((kills / all) * 100)} % of everything` : 'None yet' }),

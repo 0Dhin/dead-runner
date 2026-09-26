@@ -72,7 +72,7 @@ const JOINED: Record<Joined, string> = {
   rebuilt: 'Rebuilt from its core',
 };
 
-/** how a story ended, in a line: "Lost on board 3 of the Park, 01:30" */
+/** how a story ended, in a line: "Lost · The Park, 01:30" */
 function endLine(m: Remembered): string {
   const where = `${CONFIG.scenes[m.place].name}, ${hhmm(m.hour)}`;
   return m.end === 'rest' ? `Laid to rest · ${where}` : m.end === 'scrapped' ? `Scrapped · ${where}` : `Lost · ${where}`;
@@ -137,8 +137,11 @@ function fallenCard(c: Between, here: Page[], f: Fallen & { who: Person }): Card
   return { el: card.el, plate: null, who: f.who, home: false };
 }
 
-/** go where the fallen is, at the difficulty last chosen there */
-const goTo = (c: Between, f: Fallen): void => c.onPick(f.place, chosenTier(c.profile, f.place));
+/** the way to the fallen: where they are, at the difficulty last chosen
+ *  there; with a night waiting, that night is finished first */
+const goTo = (c: Between, f: Fallen): HTMLElement => (c.suspended
+  ? button({ text: 'Finish tonight first', style: 'filled', role: 'primary', disabled: true })
+  : button({ text: `Go to ${CONFIG.scenes[f.place].name}`, style: 'filled', role: 'primary', onTap: () => c.onPick(f.place, chosenTier(c.profile, f.place)) }));
 
 /** the dock under the card in the middle: their kit strip, or for the one on
  *  the road, the way to them. Playing is Tonight's */
@@ -153,7 +156,7 @@ function dockOf(c: Between, here: Page[], card: Card): Node[] {
           ? `Clear ${boardOf(f)} yourself within ${count(f.nights, 'night')}, and they come home with what they carry.`
           : `Put them down on ${boardOf(f)} to take back what they carry.`,
       })),
-      button({ text: `Go to ${CONFIG.scenes[f.place].name}`, style: 'filled', role: 'primary', onTap: () => goTo(c, f) }),
+      goTo(c, f),
     ];
   }
   return [kitStrip(c, here, card.who.id)];
@@ -227,7 +230,7 @@ function campRows(c: Between, here: Page[]): Node[] {
           ? button({
             ...priced('Build', next.price),
             style: 'tinted', small: true, disabled: p.scrap < next.price,
-            onTap: () => c.shell.push(() => buySheet(c, `Bunks for ${next.to}`, el('span'), next.price, () => c.onProfile(buildBunks(c.profile), stackOf(here)))),
+            onTap: () => c.shell.push(() => buySheet(c, `Bunks for ${next.to}`, null, next.price, () => c.onProfile(buildBunks(c.profile), stackOf(here)), { verb: 'Build', line: 'Room for more, for good.' })),
           })
           : 'All built',
       }),
@@ -361,7 +364,7 @@ const recruitPage = (day: number, i: number, from: From = FROM_CAMP): Page => (c
   const take = (): void => c.onProfile(recruit(c.profile, day, i), stackOf(here.slice(0, -1)));
   const foot = recruitTaken(p, day, i) ? button({ text: 'At the Camp', style: 'gray', disabled: true })
     : !room ? button({ text: 'No bunk free', style: 'gray', disabled: true })
-      : buyFoot(c, 'Take in', price, fullName(who), () => faceOf(who), take);
+      : buyFoot(c, { verb: 'Take in', line: 'They join the Camp.' }, price, fullName(who), () => faceOf(who), take);
   return itemScreen(c, {
     id: `recruit-${who.id}`, back: from.back, tab: from.tab, name: fullName(who), line: CONFIG.roles[who.role].hook,
     art: liveHero(c.onHero, who, 'hands'), hero: 'live', colour: standOf(who),
@@ -390,7 +393,7 @@ const fallenPage: Page = (c, here) => {
       group(row({ kind: 'plain', title: carried(f), subtitle: f.nights > 0 ? 'Comes home with them.' : 'Taken back when they are put down.' })),
       ...about(c, who),
     ],
-    foot: button({ text: `Go to ${CONFIG.scenes[f.place].name}`, style: 'filled', role: 'primary', onTap: () => goTo(c, f) }),
+    foot: goTo(c, f),
   });
 };
 
@@ -403,7 +406,7 @@ const rememberedPage = (index: number): Page => (c, here) => {
   const price = P.rebuild;
   const foot = m.end !== 'scrapped' ? null
     : !room ? button({ text: 'No bunk free', style: 'gray', disabled: true })
-      : buyFoot(c, 'Rebuild', price, fullName(who), () => faceOf(who), () => c.onProfile(rebuild(c.profile, index), stackOf(here.slice(0, -1))));
+      : buyFoot(c, { verb: 'Rebuild', line: 'Back from its core, into a free bunk.' }, price, fullName(who), () => faceOf(who), () => c.onProfile(rebuild(c.profile, index), stackOf(here.slice(0, -1))));
   return itemScreen(c, {
     id: `remembered-${index}`, back: 'Remembered', tab: 'camp', name: fullName(who), line: endLine(m),
     art: faceOf(who, true), colour: standOf(who),

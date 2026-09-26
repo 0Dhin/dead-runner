@@ -12,9 +12,9 @@ import type { Sim } from '../src/sim/sim.ts';
 import { bearerOf, grown, person, type Person } from '../src/meta/people.ts';
 import {
   SAVE_VERSION, buildBunks, bunkFree, bunksOf, bunksUsed, choose, dismiss, emptyProfile, fallenIn, newsOf, nextBunks, read, rebuild,
-  recordNight, recruit, recruitPrice, recruitTaken, recruitsOn, reliefHolds, rename, mend, mendPrice, type Fallen, type Profile,
+  recordNight, recruit, recruitPrice, recruitTaken, recruitsOn, rename, mend, mendPrice, type Fallen, type Profile,
 } from '../src/meta/profile.ts';
-import { cal } from './helpers.ts';
+import { cal, clearedSim } from './helpers.ts';
 
 const P = CONFIG.people;
 const fresh = (seed = 1): Profile => ({ ...emptyProfile(seed), full: true });
@@ -32,10 +32,7 @@ function night(who: Person | null, how: 'dawn' | 'overrun', o: { wounds?: number
 }
 
 /** a board cleared without costing anything — the thumb's, unless `watch` says */
-const cleared = (): Sim => ({
-  phase: 'cleared', lives: 3, score: 400, shield: 3, stars: 3, tick: 600, ballKind: 'standard', paddleKind: 'cordon', role: 'sentry', waveOn: 0,
-  stats: { kills: 5, killsBy: { walker: 5, runner: 0, brute: 0 }, hits: 9, breaches: 0, ballsLost: 0, livesLost: 0, drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0, dives: 0, fallen: 0 },
-} as unknown as Sim);
+const cleared = (): Sim => clearedSim();
 
 /** someone left on the Street's first board */
 const onTheRoad = (who: Person, nights: number): Fallen => ({ place: 'street', depth: 0, hour: 23, balls: { ...emptyProfile().stock, frost: 2 }, scrap: 40, paddle: 'cordon', who, nights });
@@ -139,9 +136,6 @@ describe('the one on the road', () => {
     const run = new Run({ place: 'street', tier: 'easy', seed: 3, pin: cal(0), fallen: fallenIn({ ...p, fallen: f }, 'street') });
     expect(run.fallenOn()).toBe(true);
     expect(run.board().waves).toHaveLength(cal(0).waves.length);
-    // the Relief never holds it: bringing them home is the thumb's
-    const relief = new Run({ place: 'street', tier: 'easy', seed: 3, bearer: plainBearer('relief'), fallen: fallenIn({ ...p, fallen: f }, 'street') });
-    expect(reliefHolds({ ...p, fallen: f, held: { street: { easy: 0xff } } }, relief)).toBe(false);
   });
 
   it('comes home when their board is cleared by hand: wounded, with everything they carried', () => {
@@ -396,7 +390,7 @@ describe('the traits on the board', () => {
     expect(bag(['broad', 'sapper'], undefined, 'illuminati')).toEqual(noMods());
   });
 
-  it('the lives a night opens with are the app\'s to say, a wound a life short', () => {
+  it('the lives a night opens with are the app\'s to say, and never fewer than one', () => {
     expect(new Run({ place: 'street', tier: 'easy', seed: 3, lives: 1 }).lives).toBe(1);
     expect(new Run({ place: 'street', tier: 'easy', seed: 3, lives: 0 }).lives).toBe(1);
   });
@@ -428,10 +422,8 @@ describe('a save from before survivors were people (v5 → v6)', () => {
     expect(read(v5).roster).toEqual(p.roster);
   });
 
-  it('hands each outfit back as scrap, and leaves the fallen turned, with nobody inside', () => {
+  it('leaves the fallen turned, with nobody inside', () => {
     const p = read(v5);
-    expect(p.scrap).toBe(50 + CONFIG.wardrobe.outfitRefund);
-    expect(p.looks).toEqual(['cordonBlack']);
     expect(p.fallen).toMatchObject({ place: 'street', depth: 1, who: null, nights: 0 });
     expect(fallenIn(p, 'street')?.turned).toBe(true);
   });

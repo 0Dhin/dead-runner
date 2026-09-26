@@ -2,7 +2,7 @@
 kind: measurement
 title: The shields, against the Cordon on the autopilot
 status: current
-updated: 2026-09-24
+updated: 2026-09-25
 instrument: levels
 source:
   - scripts/levels.ts
@@ -16,7 +16,10 @@ npm run levels -- --paddle <row>
 ```
 
 Run 2026-09-22 with weight: every level at every difficulty on the
-Standard, played by the autopilot, the TOTALS read.
+Standard, played by the autopilot, the TOTALS read. **The whole table is
+owed a re-run**: it was read against the Cordon of that day, before the
+boards were made what they are called, and the Cordon's totals now are
+[the levels'](levels-bands.md) baseline.
 
 | Row | lives lost | through | weight |
 |---|---|---|---|
@@ -31,6 +34,7 @@ Standard, played by the autopilot, the TOTALS read.
 | Door | 42 | 210 | 1.3 |
 | Mattress | 35 | 194 | 1.3 |
 
-The autopilot cannot feel width, so the Blade reads easier and the Frame
-harder for that one reason. **Stale**: the Cordon's totals are 28 and 170
-since the boards were made what they are called; every row is owed a re-run.
+The autopilot never misses a ball, so width reaches these totals only as
+the line held — the bodies a bar lets through, not a ball gone by
+([the traits](traits.md) measure what that is worth). A narrow bar's missed
+balls, and a wide one's saved, are the reference that can miss's to feel.

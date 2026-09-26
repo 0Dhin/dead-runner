@@ -16,8 +16,8 @@ export interface PaintLook {
 
 export interface WardrobeDef {
   paints: Record<string, PaintLook>;
-  /** what a survivor outfit bought before people wore their own was worth,
-   *  handed back as scrap by the save that drops it */
+  /** scrap handed to a save for each survivor outfit it holds (an id no
+   *  paint has), as salvage drops it */
   outfitRefund: number;
 }
 

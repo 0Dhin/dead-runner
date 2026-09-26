@@ -3,7 +3,7 @@ kind: screen
 title: Stats — W17
 status: current
 updated: 2026-09-25
-verified: 269fc5781f
+verified: cc5aa3c695
 figma: W17
 source:
   - src/ui/screens/between.ts#statsPage
@@ -18,14 +18,16 @@ sentence, never an empty box.
 **Top to bottom.**
 - Four tiles: nights, best night, boards, perfect boards.
 - YOUR NIGHTS: the last twenty as a spark of bars, the best lit amber.
-- *The bag*: balls lost past the shield, fallen put down, the longest walk.
+- *The bag*: *Balls lost* (balls of the bag lost past the shield),
+  *Fallen put down* (with the balls lost with one), *Longest walk*.
 - *The horde*: THE HORDE LEDGER — one proportional bar split by kind in
   the kinds' ring colours, a legend row per kind.
 - *Drops caught*: the three drawn as themselves.
 - *Where it ends*: overruns by hour band, the worst lit.
 - *The night*: THE NIGHT DIAL — the hours as an arc, each band lit once
   played, the deepest hour in the middle like a watch face.
-- *The long haul*.
+- *The long haul*: time on the boards, hits landed, *Rallies lost* (every
+  rally lost, on any ball), nests cleared.
 
 **Kit.** Row, Group, Section header, Footnote, the stat tiles; the spark,
 the ledger and the dial are the page's own layout.

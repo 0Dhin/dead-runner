@@ -90,7 +90,7 @@ export const lockedCamp: Page = (c) => {
     shelf(ballTiles(p, peek)),
     sectionHeader({ title: `Your survivors · ${p.roster.length}` }),
     shelf(survivorTiles(p, null, peek)),
-    footnote('A row changes the skill being tested, never your strength.'),
+    footnote('Each changes how you play, never how strong you are.'),
   );
 };
 

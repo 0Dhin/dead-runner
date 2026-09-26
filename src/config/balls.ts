@@ -126,7 +126,7 @@ export const BALLS: Record<BallKind, BallDef> = {
   // control against pace: it chills, and is slow and dim
   frost: {
     name: 'Frost',
-    hook: 'Slows the pack.',
+    hook: 'Slows the horde.',
     line: 'What it hits walks at a third of its pace for three seconds, and what it puts down shatters and chills the pack around it. It throws little light.',
     good: ['runners'],
     damage: 1, speed: 9, cap: 13, knock: 0.8, gain: 1, drops: 1,

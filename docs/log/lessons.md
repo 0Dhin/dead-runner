@@ -2,7 +2,7 @@
 kind: log
 title: Lessons — how this repo learned to work
 status: current
-updated: 2026-09-24
+updated: 2026-09-25
 date: 2026-09-24
 source:
   - scripts/lib/server.mjs
@@ -69,11 +69,17 @@ number a [measurement](../measurements/), a choice a [decision](../decisions/).
 - **A scene's background paints over the clear** (09-25): a still matted off
   two clear colours came out the same picture twice until the haze was taken
   away; log each pass's pixels before believing a matte.
-- **A proof that rides on one board flips with any change to the bag**
+- **A proof that rides on one board flips with any change to the mods**
   (09-25): a trait reseeds the crowd, so a harness that must clear a board
   plays it bare, and a new game in a harness is a fixed seed.
 - **Measure a dial alone before pricing with it** (09-25): a harder shove,
   written as a plus, cost the reference ten lives on its own.
+- **A fresh game in a harness is a random person** (09-25): the save's seed
+  is crypto-random, so a context that boots one plays someone new each
+  run. Seed every context, and pin the day.
+- **A check that reads a copy updated only at the end can never fail**
+  (09-25): the run's `carried` mid-board is the bag as the board opened,
+  whatever the sim has spent. Read the live one.
 
 ## The deploy
 
@@ -87,6 +93,15 @@ number a [measurement](../measurements/), a choice a [decision](../decisions/).
   (09-21, [decision](../decisions/2026-09-21-the-redirect-is-a-second-worker.md)),
   and **a save does not move with a site**: `localStorage` is per origin.
 - **Bump `SIM_VERSION` and `api:deploy` in the same breath** (09-23).
+
+## The code
+
+- **Reopen what has not ticked; never compare to decide** (09-25): a check
+  that reopens a board when a few fields differ misses every field added
+  after it. A board that has not ticked is simply opened again.
+- **A migration names what it refunds** (09-25): one that pays back
+  "anything not in today's table" mints value from junk a save happens to
+  hold. Name the old ids.
 
 ## The docs
 

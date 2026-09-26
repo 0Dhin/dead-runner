@@ -3,7 +3,7 @@ kind: screen
 title: A person's page — the character sheet, W13 / W23
 status: current
 updated: 2026-09-25
-verified: 06f90cb57a
+verified: 68e2fcb1e8
 figma: W13, W23
 source:
   - src/ui/screens/people.ts#personPage
@@ -16,6 +16,7 @@ source:
   - src/ui/screens/people.ts#woundRows
   - src/ui/screens/people.ts#renameSheet
   - src/ui/screens/people.ts#dismissSheet
+  - src/ui/screens/item.ts#kitStrip
   - src/render/hero.ts
 ---
 
@@ -27,14 +28,16 @@ Its back chevron names the page it was opened from.
 
 **At the Camp** (`personPage`), with a LIVE HERO: the plate is the rig
 itself drawn every frame in the display pose — the person in their look,
-facing the lens, the pack on their back, the shield planted behind them,
+facing the lens, the bag on their back, the shield planted behind them,
 the ball in hand — over their portrait, which shows until the first frame
 lands ([the live hero](../systems/render-stage-and-camera.md)).
 - The full name, the eyebrow (*Hardened Sentry · Human*), and their story
   in a line (*One of the first. 15 nights, 12 dawns.*).
 - THE ONE ACTION: **Send out next**, or *Going out next* disabled.
-- *Standing in* — THE KIT STRIP (Slots): the shield with its mark, the pack
-  with its size, the pack's slots with what is packed.
+- *Standing in* — THE KIT STRIP (`kitStrip`, the loadout's own slots): the
+  shield with its mark, the bag (*1 of 2*: what it holds beside the ball),
+  and the ball the night opens with (*Ball*). For the one out on the night
+  that waits it is that night's: the bag *1 left*, the ball *In play*.
 - *Wounds* (or *Damage*): how many and the lives they go out with, what
   heals them, and **Mend** (a machine's **Repair**) for scrap.
 - *Traits*: each with its plus and price, and the next slot's rank greyed.
@@ -52,26 +55,28 @@ lands ([the live hero](../systems/render-stage-and-camera.md)).
 
 **A recruit** (`recruitPage`, off the gate): the live hero in bare hands,
 *At the gate*, the role's hook, and **Take in · 120** through the buy sheet
-(*No bunk free*, or the scrap short, Gray and disabled); their traits and
-role, no record.
+(*They join the Camp.*; *No bunk free*, or the scrap short, Gray and
+disabled); their traits and role, no record.
 
 **On the road** (`fallenPage`): their portrait, *Missing* or *Turned*, the
-line where they are, what is with them, and **Go to Halloway Street**.
+line where they are, what is with them, and **Go to Halloway Street** — or,
+while a night waits, *Finish tonight first*, disabled.
 
 **The memorial** (`memorialPage`): the three newest faces, *Remembered*,
 and a Row each, newest first — name, standing, how it ended, where and
 when. **A name on it** (`rememberedPage`): their portrait, *Lost*, *At
 rest* or *Scrapped*, the line of how, and for a machine **Rebuild · 400**
-through the buy sheet.
+through the buy sheet (*Back from its core, into a free bunk.*).
 
 **What a tap does.** Send out → `onSurvivor`. The shield slot →
-[the picker](picker.md); a pack slot → the pack picker (on the road, the
-ball's page); the pack's own slot → [the pack page](item-pack.md). Every
-change rebuilds the stack; taking someone in, sending them away and
-rebuilding leave the page they were on.
+[the picker](picker.md), their own shield marked (for the one out on the
+night that waits, the shield's page); the bag slot → [the bag's
+page](item-pack.md); the ball slot → the ball's picker (for the one out,
+the ball's page). A page a slot opens backs to their first name. Every change
+rebuilds the stack; taking someone in, sending them away and rebuilding
+leave the page they were on.
 
-**Kit.** Slots, Chip, Row, Group, Section header, Button, Field, Footnote,
-Tile.
+**Kit.** Slots, Chip, Row, Group, Section header, Button, Field, Footnote.
 
 **Rules.** [a survivor's page is a character sheet](../decisions/2026-09-24-a-survivors-page-is-a-character-sheet-with-a-live-hero.md) ·
 [the hero faces the lens](../decisions/2026-09-24-the-hero-faces-the-lens.md) ·

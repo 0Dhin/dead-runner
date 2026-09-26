@@ -1,6 +1,6 @@
 /**
  * The marks: two upgrades past every ball and shield row as written, each a
- * permanent share of the run's bag (`RunMods`) folded in for boards played
+ * permanent share of the run's mods (`RunMods`) folded in for boards played
  * on that row alone (`Run.mods`). A mark deepens what the row is for, never a
  * flat stat, and is bought only after `boards` clears on the row; the
  * Lodge's kit carries none, since a mark is strength. `knock`

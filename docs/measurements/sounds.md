@@ -2,7 +2,7 @@
 kind: measurement
 title: The sound sheet's numbers
 status: current
-updated: 2026-09-24
+updated: 2026-09-25
 instrument: npm run sounds
 source:
   - scripts/sounds.mjs
@@ -19,7 +19,8 @@ npm run sounds
 The bands are [the instrument's](../instruments/sounds.md). Last run
 recorded 2026-09-22; these are the numbers the passes wrote down from the
 sheet on 09-21 and 09-22. `recover`, `catchHands` and `holdHands` (09-24)
-have none yet.
+and `bash` and `swap` (09-25) have none yet. What the first render found,
+and what set `mix.voiceBoost` by it, is [the audio log](../log/2026-09-21-audio.md)'s.
 
 **The static number, calibrated** (per-octave spectral flatness, 8192-point
 frames, five octaves from 300 Hz to 9.6 kHz, weighted by energy):
@@ -37,8 +38,6 @@ frames, five octaves from 300 Hz to 9.6 kHz, weighted by energy):
 
 | Row | Measure | dB | Pass |
 |---|---|---|---|
-| `sound:blast`, first render | peak | +3.2, clipped (fixed) | 1 |
-| the throats, first render | level | −28 → `mix.voiceBoost` | 1 |
 | `score:box:*` | peak | −26 | 7 |
 | `score:theremin:*` | RMS | near −41 | 7 |
 | `score:pizz:*` | peak | −28 | 7 |

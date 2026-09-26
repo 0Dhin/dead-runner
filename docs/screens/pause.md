@@ -14,8 +14,9 @@ source:
 
 A sheet over the live board: the game is never gone, and it is the one
 screen under which the board's chrome stays drawn. Reached by the top edge
-(`CONFIG.input.topEdge`), the HUD's menu glyph, `P`, or by the app — a
-hidden tab, a blur with *Pause when you leave* on, a lost WebGL context.
+(`CONFIG.input.topEdge`), the HUD's menu glyph, `P` or Escape, or by the
+app — a hidden tab, a blur with *Pause when you leave* on, a lost WebGL
+context.
 
 **Top to bottom.**
 - *Paused*, and where (the place, tier, board, hour; the wave on a siege).
@@ -26,15 +27,18 @@ hidden tab, a blur with *Pause when you leave* on, a lost WebGL context.
 - **Give up the night** (Destructive), or **End the run** on a siege.
 
 **What a tap does.** Resume → the board uncovered, and so does putting the
-sheet away any other way — a drag, Escape, the system's back — but never a
-tap on the board behind it, where a thumb reaching for the shield would
-land ([decision](../decisions/2026-09-25-every-sheet-is-put-away-the-same-ways.md)). Leave for now →
-`suspend()`: the run is written down and Tonight shows its one card over
-*Continue*. Give up → THE CONFIRM sheet, the one in the game: what banks
-(half the night's scrap), who is left on the road holding out and for how
-many nights, what they keep, what is gone, a
-Destructive *Give up the night* and a Gray *Keep it*; put away, it keeps it. Confirmed →
-`giveUp()` and [the overrun](overrun.md) says *You walked away*.
+sheet away any other way — a drag, its grabber, Escape, the system's back —
+but never a tap on the board behind it, where a thumb reaching for the
+shield would land
+([decision](../decisions/2026-09-25-every-sheet-is-put-away-the-same-ways.md)).
+Leave for now → `suspend()`: the run is written down and Tonight shows its
+one card over *Continue*. Give up → THE CONFIRM sheet, the one in the game:
+what banks (half the night's scrap), who is left on the road holding out
+and for how many nights, what they keep, what is gone, a Destructive *Give
+up the night* and a Gray *Keep it*; put away, it keeps it. On a siege it is
+*End the run?*: the score banked as it stands, a Destructive *End the run*
+and a Gray *Keep going*. Confirmed → `giveUp()` and [the
+overrun](overrun.md) says *You walked away* (a siege, *You stood down*).
 
 **Kit.** Sheet head, Row, Group, Button, Footnote.
 

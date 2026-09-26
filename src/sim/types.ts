@@ -13,17 +13,18 @@ export interface Ledger {
   /** the ball row `serve` hands out first; the rows below are likewise read
    *  at the opening and never looked up by name again */
   ball?: BallKind;
-  /** the balls the bearer brought and still has, by kind, and the bag of
-   *  numbers each plays under (a ball's marks and perks are its own, so each
-   *  kind has its own bag, the Standard's among them). Absent, `ball` is the
+  /** the balls the bearer brought and still has, by kind, and the mods each
+   *  plays under (a ball's marks and perks are its own, so each kind has its
+   *  own, the Standard's among them). Absent, `ball` is the
    *  board's alone and never spent */
   bag?: { carried: Record<BallKind, number>; mods: Partial<Record<BallKind, RunMods>> };
   paddle?: PaddleKind;
-  /** the role whose one verb is copied onto `Sim.survivor` — never the
+  /** the role whose one verb is copied onto `Sim.verb` — never the
    *  person, whose name the sim never learns. The Relief is not here: who
    *  drives is input */
   role?: RoleKind;
-  /** the perks, marks and traits as a bag of numbers; the sim cannot name one */
+  /** the role's price, the perks, marks and traits, as numbers; the sim
+   *  cannot name one */
   mods?: RunMods;
   /** a drop carried in from a find. It falls at the opening rather than being
    *  applied: a multi-ball at serve would launch before the player touched it */
@@ -38,7 +39,8 @@ export interface SimInput {
    *  When both are present the target wins. */
   target: number;
   launch: boolean;
-  /** a tap on the tray: the waiting ball switched for the next the bag holds */
+  /** the switch (the HUD's ball): the waiting ball put away for the next
+   *  the bag holds */
   swap?: boolean;
 }
 

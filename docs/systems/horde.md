@@ -72,8 +72,10 @@ line, COMMIT and drive across it.
 
 ## The fallen
 
-A lost night's bearer is appended to that layer's board as ONE walker,
-LAST (`WaveDef.fallen`), so every other body keeps its stream: tougher by
+A TURNED fallen — a lost night's bearer whose nights holding out have run
+out, never one still holding out and never a machine, which never turns —
+is appended to their layer's board as ONE walker, LAST (`WaveDef.fallen`,
+`Run.board`), so every other body keeps its stream: tougher by
 `stash.fallen.hp`, and its ending is `stats.fallen` — 1 put down or over
 the edge, 2 through the line. Both are in the hash; the rest is
 [stash and fallen](stash-and-fallen.md).

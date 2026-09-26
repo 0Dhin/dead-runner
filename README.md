@@ -65,18 +65,21 @@ gestures on a sheet.
 - **Touch (portrait):** drag anywhere to move the shield (it follows your
   thumb's motion, never jumps under it). Tap to launch — on The Net, to serve
   a ball it is holding, and on The Ram, while the ball is up, to shove the
-  crowd back. Nothing on screen says so. **The paddle is a
-  survivor with a riot shield, and the shield is the HUD:** your shield pips
-  are the lit segments along its top rim, blast charges are the canisters on
-  the bearer's back, and a drop you are carrying colours the rim. The margin keeps
-  the score and the menu glyph and fades back while a ball is in the air;
-  your lives and pips sit in the tray under the breach line. A run of clean
-  catches counts up as a **rally** under the top edge — it climbs in colour
-  as the music climbs, and a lost ball breaks it — and three or more bodies
-  from one throw are marked where the last one fell. A landscape phone gets a
-  prompt to turn upright; nothing is blocked.
+  crowd back. Nothing on screen says so. **The shield-bearer is you, and
+  the shield is the HUD:** your shield pips are the lit segments along its
+  top rim, blast charges are the canisters on the bag on your back, and a
+  drop you are carrying colours the rim. The margin keeps the score and the
+  menu glyph and fades back while a ball is in the air; beside the menu,
+  when your bag holds a ball of its own, is the ball in play and how many
+  of it are left. Your lives and pips sit in the tray under the breach
+  line. A run of clean catches counts up as a **rally** under the top edge
+  — it climbs in colour as the music climbs, and a lost ball breaks it —
+  and three or more bodies from one throw are marked where the last one
+  fell. A landscape phone gets a prompt to turn upright; nothing is
+  blocked.
 - **Mouse:** click once to launch; the shield then tracks the cursor.
-- **Keyboard:** ← → or A D move, Space launches, P / Esc pauses.
+- **Keyboard:** ← → or A D move, Space launches, S or ↓ switches the ball
+  while it waits on the shield, P / Esc pauses.
 - **Pause** is a tap on the **top edge** of the screen, or on the three-bar
   glyph in the top-right corner, which is the same gesture with a label on
   it: nothing up there competes with the ball, and your thumb is never at the
@@ -92,24 +95,30 @@ gestures on a sheet.
   price is the time the horde keeps walking — and every body that gets past
   him costs a life. The first shelter you reach hands you the
   checkpoint's riot shield. Fall, and it stays on the road with whoever
-  fell until you get them back — or buy another. Every shield and ball has
+  fell until you get them back — or buy it back for a quarter of its
+  price. Every shield and ball has
   two **marks** to buy on its page once you have cleared enough boards with
-  it, each making what that row does stronger. Your **pack** is an object
-  too: a satchel of three to begin, a backpack of four, a rucksack of six,
-  worn on the bearer's back and chosen in the Camp.
-- **Balls are spent, and a lost night leaves your fallen behind.** Every
-  ball but the Standard is a count in your STASH: a ball comes with three
-  when it becomes yours, and more are bought in the Camp's shop or on its page.
-  Before a night you PACK it — the loadout is your character sheet: you,
-  live, over a strip of slots (survivor, shield, pack, and the pack's slots);
-  tap any slot to pick, tap a ball's picture to pack it — and every board
-  is played on the Standard — free, and it never runs out — or on a ball
-  from the pack, picked on the board's preview on the map where it says what
-  walks in. A ball is spent by being played, and the board after goes back
-  to the Standard until you pick another. What is left in the pack at dawn
-  comes home. A night that ends early — overrun, or given up — banks half
-  its scrap, and whoever went out is left on the road where they fell,
-  carrying the rest and every ball still in the pack. For two nights they
+  it, each making what that row does stronger. Your **bag** is an object
+  too, worn on your back and chosen in the Camp: a satchel to begin, with
+  room for one ball beside the one you open with; a backpack for two,
+  earned by surviving twelve boards; a rucksack for three, bought.
+- **A ball is spent when it is lost, and a lost night leaves your fallen
+  behind.** Every ball but the Standard is a count in your STASH: a ball
+  comes with three when it becomes yours, and when the stash has none to
+  spare, a tap on it in a picker buys one. A survivor carries three things:
+  a shield, a bag, and the ball the night opens with. The loadout is your
+  character sheet — you, live, over a strip of slots (survivor, shield,
+  bag, ball); tap a slot to change it, tap a picture to take it. A ball is
+  spent only when a rally is lost with it in play: clear a board with it
+  and you keep it. The next serve is another of its kind, then the next
+  kind in the bag, then the Standard, which is free and never runs out.
+  While the ball waits on the shield to be served, tap the ball beside the
+  menu (or S / ↓) to switch to the next, the Standard among them; the
+  board's preview on the map says what the bag holds and which of it suits
+  what walks in. What is left in the bag comes home at dawn. A night that
+  ends early — overrun, or given up — banks half its scrap, and whoever
+  went out is left on the road where they fell, carrying the rest, their
+  shield and every ball still in the bag. For two nights they
   are MISSING, holding out: clear that board yourself and they come home,
   wounded, with all of it. Leave them, and they TURN — they rise with the
   horde on that board, in their own clothes, ringed and lit in the
@@ -119,23 +128,24 @@ gestures on a sheet.
   scrapped, and its core can be rebuilt. Everyone lost is remembered at the
   Camp.
 - **At dawn you can walk on** to the next place, at the same difficulty,
-  with your lives, perks, pack and everything the walk has earned — banked
+  with your lives, perks, bag and everything the walk has earned — banked
   only when you choose to go home, and on your fallen if you do not get
   there. Each place further pays more. Past Hard, a place opens **Dread**: a
   ladder of five rungs, each one more thing the horde does, each paying more
   — chosen on Tonight under Hard. A **Trader** stands on the road before
-  the Street's dawn and halfway down the Park, selling balls for the pack,
+  the Street's dawn and halfway down the Park, selling balls for the bag,
   pips and a drop for what the night has earned so far. Some perks are for
   one ball (the Wildfire's fire, the Frost's chill) and turn up only while
-  your pack holds it. And the Camp sells **paint** for a shield that is
+  your bag holds it. And the Camp sells **paint** for a shield that is
   only ever a look; your survivors wear their own clothes.
-- **Loadout between boards:** the map carries a *Loadout* row, and the
-  Camp's shield pages equip while a night waits. A shield swapped
-  there is the next board's — every row is a sidegrade, so it changes the
-  skill being tested, never your strength; a ball is picked off the pack a
-  board at a time. A night is walked as ONE survivor, so swapping one
-  mid-night is the next night's. The game plays in one tab at a time: open
-  it in a second and the first stops and says so.
+- **Loadout between boards:** the map carries a *Loadout* row, and a
+  shield changed there is the next board's — every row is a sidegrade, so
+  it changes the skill being tested, never your strength. The ball is
+  switched on the shield before a serve, and the bag stays as it went out.
+  A night is walked as ONE survivor, so what you change at the Camp while a
+  night waits — another shield, another survivor — is the next night's; a
+  mark bought there is the next board's. The game plays in one tab at a
+  time: open it in a second and the first stops and says so.
 - **The street answers the ball.** A car it strikes rocks on its springs
   and blinks its indicators, a dumpster bongs and puts out its rats, a lamp
   beside the wall stutters and spits, crows go up off the barricade, the
@@ -147,16 +157,18 @@ gestures on a sheet.
 - **The Camp** is where you get ready, in three parts. **Survivors** is
   your roster: a deck of cards, the one in the middle drawn live in their
   own kit, turned to face you with the ball in hand and the shield stood
-  behind them — every survivor holds their own shield, pack and packed
-  balls, so your Keeper can stand ready with the Net and Frosts while a
-  Sentry holds the Ram and Embers — and swiping to a card picks who goes out.
-  Under the deck is their kit as slots (tap one to pick) and *Play*; under
-  that, today's recruits at the gate, the bunks, and the names remembered.
-  **Gear** is everything that is yours — shields, balls, packs — each with
-  its own page showing the trade against the baseline, what it does, your
-  record with it, its marks and looks; the perks, the horde and the drops
-  are a row each beneath. The **Shop** is everything that is not yet: what
-  is for sale, a restock of every ball you own, and what is still to earn.
+  behind them — every survivor holds their own shield, bag and balls, so
+  your Keeper can stand ready with the Net and Frosts while a Sentry holds
+  the Ram and Embers — and swiping to a card picks who goes out. Under the
+  deck is their kit as slots — shield, bag, ball; tap one to change it —
+  and under that, today's recruits at the gate, the bunks, and the names
+  remembered. You play from Tonight, not from here. **Gear** is everything
+  that is yours — shields, balls, bags — each with its own page showing
+  the trade against the baseline, what it does, your record with it, its
+  marks and looks; the perks, the horde and the drops are a row each
+  beneath. The **Shop** is everything that is not yet: what is for sale,
+  and what is still to earn. A ball you own is bought a tap at a time in
+  the picker.
 - **Shields** are ten things a survivor could have picked up on the street,
   and every one tests a different skill, never a stronger arm: the
   checkpoint's riot shield, a road-works barrier that hurts what leans on
@@ -179,16 +191,22 @@ gestures on a sheet.
   Veteran earns a second trait and a nickname, a Legend a third — and you
   can rename them. A life lost is a WOUND they come home with: they go out
   next with a life fewer, until a night of rest heals it, or the Camp mends
-  it for scrap, so you rotate who goes out. Three wait at the gate every
+  it for scrap, so you rotate who goes out. A robot never heals with rest:
+  its damage is only repaired, for scrap. Three wait at the gate every
   day for a bunk and a price, and a shelter on the road may hold someone
   who comes home with you at dawn. You begin with three and four bunks, and
   build more. *The Sentry* is nerve alone. *The Keeper* dives for a ball
   about to miss the shield's edge when your thumb is already moving hard
   toward it — a save, and then they are down for half a second with the
-  line open. *The Relief*, always a robot, is a unit that takes the watch
-  you have already stood: on a level you have cleared by hand at that
-  difficulty it plays itself and banks nothing — no score, no finds, no draft —
-  and hands over any board you have not. Your hand outranks it at any
+  line open. *The Brawler* shoves whatever leans on the shield back up the
+  lane, at most every second and a half, and the shield crosses the lane
+  slower for the weight behind it. *The Scout* goes ahead: a road says what
+  it holds before it is walked — the find, the cache, the trader's wares,
+  someone sheltering — and the shield is a little narrower. Humans and
+  cyborgs take those four. *The Relief*, always a robot, is a unit that
+  takes the watch you have already stood: on a level you have cleared by
+  hand at that difficulty it plays itself and banks nothing — no score, no
+  finds, no draft — and hands over any board you have not. Your hand outranks it at any
   moment: a finger or a key while it is down and a second after; a mouse
   by clicking in, and for as long as it is over the board and moving —
   park it or take it off the board and the unit has the shield back. The
@@ -278,7 +296,9 @@ down, and what it leaves is a record: your best today, your best ever, the
 wave you reached. You do not choose what you take in: the role, the ball
 and the shield are the DAY'S KIT, drawn by the calendar — the same three for
 everyone, a new three at midnight, played by someone of the day with no
-traits — so a free player tries every role, shield and ball over the weeks;
+traits — so a free player tries, over the weeks, every shield, every ball
+but the hidden ones, and every role that can hold the endless board (the
+Relief and the Scout cannot);
 and the waves are the day's too, the
 same board for everyone today, so the day's best is a fair contest. Its one rule is the void: the balustrade keeps the ball on both
 sides, and a body shoved against it goes over. No perks, no draft, no

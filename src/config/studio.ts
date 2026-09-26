@@ -21,7 +21,8 @@ export interface StudioFrame {
 /** The boxes, keyed by the family they frame. A box moves for its whole
  *  family, so everything in it is re-shot. */
 const FRAMES: Record<StudioFamily, StudioFrame> = {
-  /** the horde and the survivors; the room under the feet is for a brace */
+  /** the horde, and a person's portrait (`render/hero.ts`); the room under
+   *  the feet is for a brace */
   body: { h: 2.54, floor: 0.27, aim: -0.16 },
   /** the balls and the drops, one box so a drop's smaller halo reads as smaller */
   energy: { h: 1.73, floor: 0.40, aim: 0 },
@@ -73,9 +74,12 @@ export const STUDIO = {
   /** a body is shot mid-stride; the gait rides distance, so it walks
    *  `frames` fixed steps of `dt` and arrives on the mark */
   walk: { frames: 150, dt: 1 / 60 },
-  /** frames of `walk.dt` a posed sitter (a survivor) gets to settle into
-   *  its brace before the shutter */
+  /** frames of `walk.dt` a posed sitter (a ball, a drop, a shield, a pack)
+   *  gets to settle before the shutter */
   settle: 40,
+  /** the bearer a pack is shot on: a Sentry in the masc body at the average
+   *  build, this tall and this wide (`Look.build`) */
+  bearer: { height: 1.735, girth: 1.03 },
   /** the speed a ball is shot at, units/s — not 0, because the stretch
    *  needs a direction and a zero vector has none */
   crawl: 0.01,

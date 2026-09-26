@@ -3,7 +3,7 @@ kind: system
 title: The shields
 status: current
 updated: 2026-09-25
-verified: 3d1833edc2
+verified: dc0a1a500e
 source:
   - src/config/paddles.ts#PADDLES
   - src/config/paddles.ts#PADDLE
@@ -36,8 +36,8 @@ player begins with them. Ten shields and the hands.
   `maxSpeed`, the `lag` per unit of weight and the `heaviest` allowed, and
   `maxReturn`, the offset rule's ceiling.
 - **The sim copies the row once**, at `startBoard`, onto `Sim.paddle` and
-  `Sim.active`, each number times its dial in the run's bag; the pips are
-  capped by the row's `pips` before the bag's `shield`.
+  `Sim.active`, each number times its dial in the run's mods (`RunMods`);
+  the pips are capped by the row's `pips` before the mods' `shield`.
 
 ## The verbs
 
@@ -46,8 +46,8 @@ One field each; a second verb on a row is a decision.
 | Row | Verb | In the sim |
 |---|---|---|
 | Barrier | `contact` | damage per second to a body leaning on the bar, a whole point at a time |
-| Net, hands | `sticky` | the catch HOLDS the ball where it landed; a tap serves it at the speed it arrived with — the trade is time, never pace |
-| Ram | `active` | a tap in flight spends a charge to shove and stagger what is within reach of the bar; charges return on `recharge` |
+| Net, hands | `sticky` | the catch HOLDS the ball where it landed; a tap serves it at the speed it arrived with — the trade is time, never pace. A held ball is the rally, not a serve, so it is never switched |
+| Ram | `active` | a tap in flight spends a charge to shove and stagger what is within reach of the bar (the one `shove` the Brawler's bash uses); charges return on `recharge` |
 | Gate | `unfold` | the width follows `Sim.streak`, half to full, folded by a lost ball; in the hash |
 | Frame | `hole` | the middle is open to the ball, swept as two panels; bodies lean on the whole bar |
 | Beacon | `lure` | added to every body's `track`; the row also throws light |
@@ -58,7 +58,7 @@ One field each; a second verb on a row is a decision.
 Cordon's rule; over 1 it is HEAVY — a cap over the root of the weight and
 `lag` to full pace on every reversal, braking early so it never
 overshoots; under 1 it is LIGHT — no lag, a higher cap, the touch drag
-carrying it further. Never over `heaviest`. The bag's `pace` multiplies the
+carrying it further. Never over `heaviest`. The mods' `pace` multiplies the
 cap (the Brawler's price, [survivors](survivors.md)). The carried pace is
 in the hash.
 

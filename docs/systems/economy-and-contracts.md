@@ -3,7 +3,7 @@ kind: system
 title: The economy, the contracts and the dailies
 status: current
 updated: 2026-09-25
-verified: e213877bc2
+verified: 595970ceb2
 source:
   - src/config/economy.ts
   - src/config/stash.ts
@@ -31,9 +31,10 @@ day's kit. The game is free with one purchase, and the purchase is a seam.
 
 - **The bands** (`CONFIG.economy.bands`): 500 · 1,000 · 2,000, about two,
   four and eight nights. Every priced row picks a band, not a number.
-  Everything else priced is upkeep: balls (`stash.price`, about two boards'
-  pay, since a ball lost past the shield is gone — [the stash](stash-and-fallen.md)),
-  marks, paint, a replacement shield (`stash.replace`), and the people's
+  Everything else priced is upkeep: balls (`stash.price`, 20–28 a ball:
+  about two boards' pay on Easy and one on Hard, where a board pays
+  `pay.board` × the tier's `pay` — cheap, since a ball lost is gone and one
+  is lost most boards; [the stash](stash-and-fallen.md)), marks, paint, a replacement shield (`stash.replace`), and the people's
   prices, which are `CONFIG.people`'s.
 - **What a night pays** (`NIGHT.pay`, applied by [the run](run.md)): every
   board survived as it clears, the dawn on top, a siege by the wave, and
@@ -48,7 +49,9 @@ day's kit. The game is free with one purchase, and the purchase is a seam.
   (`statOf`, `contractsAfter`), never incremented, so a row added in a
   build is as far along as the save says at boot. A stat may be QUALIFIED
   (`ContractOf`: a kind, a place and tier, a row, a role — never a
-  person, who can be lost). Rows sit in GROUPS and
+  person, who can be lost). `spent` counts the bag's balls lost (*Lose …
+  balls from your bag*), and `recovered` a TURNED fallen put down, never
+  one brought home alive. Rows sit in GROUPS and
   in CHAINS (`after`: shown only once the one it names is PAID);
   `contractShown` also waits for the place, the row, someone in the role
   at the Camp, and `full`;

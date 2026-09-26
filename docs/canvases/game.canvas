@@ -428,7 +428,7 @@
    "y": 2356,
    "width": 180,
    "height": 180,
-   "text": "#### Satchel\n1 balls\n\n*Everyone starts with one*"
+   "text": "#### Satchel\nOne ball more.\n\n*Everyone starts with one*"
   },
   {
    "id": "pack-backpack-art",
@@ -446,7 +446,7 @@
    "y": 2356,
    "width": 180,
    "height": 180,
-   "text": "#### Backpack\n2 balls\n\n*Survive twelve boards*"
+   "text": "#### Backpack\nTwo balls more.\n\n*Survive twelve boards*"
   },
   {
    "id": "pack-rucksack-art",
@@ -464,7 +464,7 @@
    "y": 2356,
    "width": 180,
    "height": 180,
-   "text": "#### Rucksack\n3 balls\n\n*1,000 scrap*"
+   "text": "#### Rucksack\nThree balls more.\n\n*1,000 scrap*"
   },
   {
    "id": "horde-walker-art",

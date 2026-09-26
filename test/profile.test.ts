@@ -7,7 +7,8 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG, CONTRACT_IDS, DAILY_IDS, PLACES, TIERS, type ContractDef } from '../src/config.ts';
 import { Run, plainBearer } from '../src/meta/run.ts';
-import { SAVE_VERSION, bandOf, beaten, dreadOpen, bestOf, chosenPlace, claim, placeAllowed, clearedFor, contractDone, contractShown, contractsAfter, contractsReady, emptyProfile, noBalls, pastDusk, read, recordNight, spend, statOf, tierOpen, unlockedPlaces, type Profile, kitOf } from '../src/meta/profile.ts';
+import { noBalls } from '../src/meta/record.ts';
+import { SAVE_VERSION, bandOf, beaten, dreadOpen, bestOf, chosenPlace, claim, placeAllowed, clearedFor, contractDone, contractShown, contractsAfter, contractsReady, emptyProfile, pastDusk, read, recordNight, spend, statOf, tierOpen, unlockedPlaces, type Profile, kitOf } from '../src/meta/profile.ts';
 import { levelsOf } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun } from './helpers.ts';
@@ -690,8 +691,7 @@ describe('a record per row', () => {
       if (run.owed === 'perk') run.keep(run.draft()[0]); else if (run.owed) run.bank();
       run.go();
       // after the first board the night swaps to the Blade, and plays every
-      // board after it on an Ember from the pack — picked afresh each time,
-      // since a ball from the pack is spent on purpose
+      // board after it on an Ember from the bag
       if (++boards === 1) run.paddleKind = 'blade';
       run.ballKind = 'ember';
       sim.startBoard(run.board(), run.ledger());

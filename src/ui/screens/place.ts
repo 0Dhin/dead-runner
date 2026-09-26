@@ -9,12 +9,12 @@ import { dayIndex } from '../../meta/daily.ts';
 import { clockOf, isSiege, lengthOf, nightFor, type Night, type NightNode } from '../../meta/night.ts';
 import { el, fill } from '../el.ts';
 import { count, hhmm, num } from '../format.ts';
-import { button, chip, footnote, group, row, sectionHeader, segmented, sheetBody, type TabId } from '../kit/index.ts';
+import { button, footnote, group, row, sectionHeader, segmented, sheetBody, type TabId } from '../kit/index.ts';
 import type { Screen, ScreenFactory } from '../shell.ts';
 import { betweenPage, statTile, type Between } from './between-shell.ts';
 import { lodgeStandings } from './standings.ts';
 import { placeContracts } from './contracts.ts';
-import { PAYS, hordeLine, levelChrome, levelRows } from './level.ts';
+import { levelChrome, levelRows, otherRoadRow } from './level.ts';
 import { IN_FULL_GAME } from './fullgame.ts';
 import { waveOf } from './run.ts';
 import { routeField } from './route.ts';
@@ -240,16 +240,7 @@ export function placePage(c: Between, place: SceneKind, o: PlacePageOpts): Scree
 /** the other road at this level's fork, as a row that opens its sheet */
 function otherLevel(c: Between, place: SceneKind, night: Night, node: NightNode): HTMLElement | null {
   const other = night.layers[node.depth].map((id) => night.nodes[id]).find((n) => n.id !== node.id);
-  if (!other) return null;
-  const def = CONFIG.night.types[other.type];
-  const pay = PAYS[def.pays];
-  return group(row({
-    kind: 'navigation',
-    title: other.hard ? `${def.label} · the hard road` : def.label,
-    subtitle: hordeLine(other, night.seed),
-    chip: other.hard ? chip('Hard', 'danger') : pay ? chip(pay.text, pay.tone) : undefined,
-    onTap: () => { c.shell.pop(); c.shell.push(() => levelSheet(c, place, night, other)); },
-  }));
+  return other ? otherRoadRow(other, night.seed, false, () => { c.shell.pop(); c.shell.push(() => levelSheet(c, place, night, other)); }) : null;
 }
 
 /** A level, as a sheet: W6's shape (`level.ts`), then your record on it. No

@@ -1,19 +1,37 @@
-// The characters, held in four places: the shaped box (a box that bevels and
+// The characters, held in six places: the shaped box (a box that bevels and
 // tapers in the vertex shader is a box when it does neither), the body plans
 // (a reshaped kind still stands on the road with every bone it names), the
-// outfits (every look is a complete set of colours and cloth), and the
-// cloth's spring (it settles, overshoots, and a hitch cannot kick it out of
-// true), and the packs (fitted to whoever wears one). The picture is
-// `npm run studio`'s and `npm run shots`'.
+// outfits (every look is a complete set of colours and cloth), the cloth's
+// spring (it settles, overshoots, and a hitch cannot kick it out of true),
+// the builds (a frame keeps every limb jointed and the arms beside the
+// trunk), and the packs (fitted to whoever wears one, and clear of what a
+// machine stands on its shoulder). The picture is `npm run studio`'s and
+// `npm run shots`'.
 
+import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CONFIG, ZOMBIE_TYPES } from '../src/config.ts';
-import { lookOf } from '../src/meta/look.ts';
+import { BUILD_KINDS, CONFIG, ZOMBIE_TYPES, type Body, type BuildKind } from '../src/config.ts';
+import { featuresOf, lookOf } from '../src/meta/look.ts';
+import { mix, person, type Person } from '../src/meta/people.ts';
 import { SAMPLE_PEOPLE } from './helpers.ts';
-import { B, BONES, BONE_COUNT, SLOT, SLOTS, compileSkeleton, kindSkeleton, onBox, type V3 } from '../src/render/body.ts';
-import { clothSpring, makePose, swingPiece } from '../src/render/gait.ts';
+import {
+  B, BONES, BONE_COUNT, SLOT, SLOTS, bearerSkeleton, bearerSlots, bearerSurface, clothesOf, compileSkeleton, kindSkeleton, onBox, type Skeleton, type V3,
+} from '../src/render/body.ts';
+import { restPose, showPose } from '../src/render/bearer.ts';
+import { clothSpring, makePose, swingPiece, type Pose } from '../src/render/gait.ts';
 import { composeBones } from './bones.ts';
 import { shapedBoxGeometry } from '../src/render/shapebox.ts';
+
+/** someone of every build a body may have, in the role asked for */
+function everyBuild(body: Body, role: Person['role'] = 'sentry'): Person[] {
+  const seen = new Map<BuildKind, Person>();
+  for (let i = 0; i < 2000 && seen.size < BUILD_KINDS.length; i++) {
+    const p = person(mix(0xb0d, i), { kind: body === 'unit' || body === 'endo' ? 'robot' : 'human', body, role });
+    const b = featuresOf(p).build;
+    if (!seen.has(b)) seen.set(b, p);
+  }
+  return [...seen.values()];
+}
 
 describe('the shaped box', () => {
   const g = shapedBoxGeometry();
@@ -200,6 +218,115 @@ describe('the outfits', () => {
   });
 });
 
+describe('the builds', () => {
+  const people = (['masc', 'fem'] as const).flatMap((body) => everyBuild(body));
+
+  it('meets every build a person\'s body may have', () => {
+    for (const body of ['masc', 'fem'] as const) {
+      const builds = new Set(people.filter((p) => p.body === body).map((p) => featuresOf(p).build));
+      for (const [b, w] of Object.entries(CONFIG.people.bodies[body].builds)) if (w) expect(builds.has(b as BuildKind), `${body} ${b}`).toBe(true);
+    }
+  });
+
+  it('keeps every limb jointed: an arm still meets its elbow and a thigh its knee, however the build scales them', () => {
+    for (const p of people) {
+      const sk = bearerSkeleton(lookOf(p));
+      const at = `${p.body} ${featuresOf(p).build}`;
+      for (const [limb, joint] of [[B.armL, B.foreArmL], [B.armR, B.foreArmR], [B.thighL, B.shinL], [B.thighR, B.shinR]]) {
+        const end = sk.offset[limb * 3 + 1] - sk.size[limb * 3 + 1] / 2;
+        expect(Math.abs(end - sk.pivot[joint * 3 + 1]), `${at}: bone ${limb} short of its joint`).toBeLessThan(1e-6);
+      }
+    }
+  });
+
+  it('hangs the arms off the chest\'s sides: a broad or heavy chest carries them out', () => {
+    for (const p of people) {
+      const look = lookOf(p);
+      const sk = bearerSkeleton(look);
+      const kx = look.build.frame?.chest?.[0] ?? 1;
+      const plain = compileSkeleton(look.build.height, look.build.girth, look.morph, look.build.bevel ?? 1);
+      expect(sk.pivot[B.armR * 3] / plain.pivot[B.armR * 3], `${p.body} ${featuresOf(p).build}`).toBeCloseTo(kx, 6);
+      expect(sk.pivot[B.shoulderL * 3] / plain.pivot[B.shoulderL * 3]).toBeCloseTo(kx, 6);
+    }
+  });
+
+  it('an arm hanging easy clears the belly, or meets it no deeper than its own rounded edge', () => {
+    /** how far the arms' inner edges at the elbow stand off the belly's side, in the belly's frame */
+    const clear = (sk: Skeleton, a: Pose): number => {
+      const w = composeBones(sk, a);
+      const inv = new Matrix4().copy(w[B.belly]).invert();
+      const half = sk.size[B.belly * 3] / 2;
+      let min = Infinity;
+      for (const [arm, sgn] of [[B.armL, -1], [B.armR, 1]]) {
+        const p = new Vector3(sk.offset[arm * 3] - sgn * sk.size[arm * 3] / 2, sk.offset[arm * 3 + 1] - sk.size[arm * 3 + 1] / 2, 0)
+          .applyMatrix4(w[arm]).applyMatrix4(inv);
+        min = Math.min(min, Math.abs(p.x) - half);
+      }
+      return min;
+    };
+    for (const p of people) {
+      const look = lookOf(p);
+      const sk = bearerSkeleton(look);
+      for (const [name, pose] of [['show', showPose], ['rest', restPose]] as const) {
+        const a = makePose();
+        pose(a, 0, look.motion);
+        expect(clear(sk, a), `${p.body} ${featuresOf(p).build} (${name})`).toBeGreaterThan(-sk.shape[B.armL * 3 + 2]);
+      }
+    }
+  });
+});
+
+describe('the bearer\'s colours', () => {
+  const role = (r: Person['role'], at = 0): Person => person(mix(0xc01, at), { kind: 'human', role: r });
+
+  it('lights as skin what is skin: the face, bare arms, the nape; a collar and steel as cloth', () => {
+    const surfaces = (who: Person): Record<string, number> => {
+      const look = lookOf(who);
+      const sk = bearerSkeleton(look);
+      const slots = bearerSlots(look);
+      return Object.fromEntries(['head', 'neck', 'armL', 'foreArmL', 'foreArmR', 'chest'].map((b) => [b, bearerSurface(look, sk, slots, B[b])]));
+    };
+    const brawler = surfaces(role('brawler'));
+    expect(brawler.head).toBe(2);
+    expect([brawler.armL, brawler.foreArmL], 'a vest\'s bare arms').toEqual([2, 2]);
+    // the Brawler's vest has a collar; the Keeper's and the Scout's necks are bare
+    expect(brawler.neck).toBe(1);
+    expect(surfaces(role('keeper')).neck, 'the nape').toBe(2);
+    expect(surfaces(role('scout')).neck).toBe(2);
+    expect(surfaces(role('sentry')).neck, 'the vest\'s collar').toBe(1);
+    expect(surfaces(role('sentry')).chest).toBe(1);
+    // a cyborg's steel forearm is no skin, on a bare-armed body or not
+    for (let i = 0; i < 400; i++) {
+      const p = person(mix(0xa7, i), { kind: 'cyborg', role: 'brawler' });
+      if (p.augment !== 'arm') continue;
+      const look = lookOf(p);
+      const steel = look.morph?.foreArmL?.color !== undefined ? 'foreArmL' : 'foreArmR';
+      const flesh = steel === 'foreArmL' ? 'foreArmR' : 'foreArmL';
+      const s = surfaces(p);
+      expect([s[steel], s[flesh]], p.id).toEqual([1, 2]);
+    }
+    // a machine has no skin at all
+    const unit = lookOf(person(3, { kind: 'robot', body: 'unit' }));
+    const sk = bearerSkeleton(unit);
+    const slots = bearerSlots(unit);
+    for (let i = 0; i < BONE_COUNT; i++) expect(bearerSurface(unit, sk, slots, i)).toBe(1);
+  });
+
+  it('the fallen wear what the bearer wore, in the horde\'s skin: boots, and a vest\'s bare arms', () => {
+    const walker = CONFIG.zombies.walker;
+    const horde = { c: walker.skin, skin: true };
+    for (const who of [role('brawler'), role('keeper'), role('sentry'), role('scout')]) {
+      const look = lookOf(who);
+      const bearer = bearerSlots(look);
+      const fallen = clothesOf(look, horde, { c: walker.hands, skin: true });
+      for (const slot of ['top', 'bottom', 'shin', 'hand', 'shoes'] as const) expect(fallen[slot], `${who.role}: ${slot}`).toEqual(bearer[slot]);
+      expect(fallen.arm.skin, `${who.role}: arms`).toBe(bearer.arm.skin);
+      expect(fallen.sleeve.skin, `${who.role}: forearms`).toBe(bearer.sleeve.skin);
+      if (look.bareArms) expect(fallen.arm.c).toBe(walker.skin);
+    }
+  });
+});
+
 describe('the survivors\' cloth', () => {
   it('a look swings only a cloth bone it has sized', () => {
     for (const who of SAMPLE_PEOPLE) {
@@ -282,7 +409,7 @@ describe('the packs', () => {
     for (const who of SAMPLE_PEOPLE) {
       const kind = `${who.kind} ${who.body} ${who.id}`;
       const row = lookOf(who);
-      const sk = compileSkeleton(row.build.height, row.build.girth, row.morph, row.build.bevel ?? 1);
+      const sk = bearerSkeleton(row);
       const g = sk.scale * row.build.girth;
       const front = sk.offset[B.chest * 3 + 2] - sk.size[B.chest * 3 + 2] / 2;
       for (const tier of ['backpack', 'rucksack'] as const) {
@@ -295,6 +422,34 @@ describe('the packs', () => {
         }
       }
     }
+  });
+
+  it('stand clear of a machine\'s antenna, which stands on its shoulder', () => {
+    let seen = 0;
+    for (let i = 0; i < 200; i++) {
+      const who = person(mix(0xa11, i), { kind: 'robot' });
+      const row = lookOf(who);
+      if (!row.morph?.strap) continue;
+      seen++;
+      const sk = bearerSkeleton(row);
+      const g = sk.scale * row.build.girth;
+      // the antenna's box in the chest's frame, standing straight up from its base
+      const s = B.strap;
+      const lo = [0, 1, 2].map((a) => sk.pivot[s * 3 + a] + sk.offset[s * 3 + a] - sk.size[s * 3 + a] / 2);
+      const hi = [0, 1, 2].map((a) => sk.pivot[s * 3 + a] + sk.offset[s * 3 + a] + sk.size[s * 3 + a] / 2);
+      const at: V3 = [0, 0, 0];
+      for (const tier of Object.keys(CONFIG.render.paddle.packs.tiers) as (keyof typeof CONFIG.render.paddle.packs.tiers)[]) {
+        const pack = CONFIG.render.paddle.packs.tiers[tier];
+        for (const box of pack.boxes) {
+          if ((box.bone ?? pack.bone) !== 'chest' || box.rot) continue;
+          onBox(sk, B.chest, box.offset, at);
+          const half = [box.size[0] * g / 2, box.size[1] * sk.scale / 2, box.size[2] * g / 2];
+          const apart = [0, 1, 2].some((a) => hi[a] <= at[a] - half[a] || lo[a] >= at[a] + half[a]);
+          expect(apart, `${who.body} ${who.id} · ${tier}: a box at ${box.offset.join(', ')}`).toBe(true);
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(10);
   });
 
   it('the fit is the table\'s own layout on the table\'s body', () => {

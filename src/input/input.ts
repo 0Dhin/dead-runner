@@ -2,7 +2,8 @@
 // (it tracks the finger's motion and never jumps under it, so the thumb never
 // covers the horde). A mouse tracks absolutely, but only once clicked, and a
 // touch switches it off, so the two never fight. A short press is a launch.
-// Keys: arrows/A-D, space to launch, P/Esc to pause.
+// Keys: arrows/A-D, space to launch, S or down to switch the ball, P/Esc to
+// pause; the game's keys are taken only while a board is played.
 
 import { CONFIG } from '../config.ts';
 import type { SimInput } from '../sim/types.ts';
@@ -22,7 +23,7 @@ export interface Input {
   reset(): void;
 }
 
-export function createInput(canvas: HTMLElement, stage: Stage, getPaddleX: () => number, onPause: () => void, dragFeel: () => number = () => 1): Input {
+export function createInput(canvas: HTMLElement, stage: Stage, getPaddleX: () => number, onPause: () => void, dragFeel: () => number = () => 1, live: () => boolean = () => true): Input {
   let target = NaN;
   let launchQueued = false;
   let swapQueued = false;
@@ -101,12 +102,15 @@ export function createInput(canvas: HTMLElement, stage: Stage, getPaddleX: () =>
 
   window.addEventListener('keydown', (e) => {
     if (e.repeat || typing(e)) return;
+    if (e.code === 'KeyP' || e.code === 'Escape') { onPause(); return; }
+    // under a screen the keys are the page's: nothing queues for the board
+    // to take when it resumes, and an arrow still scrolls
+    if (!live()) return;
     switch (e.code) {
       case 'ArrowLeft': case 'KeyA': left = true; target = NaN; break;
       case 'ArrowRight': case 'KeyD': right = true; target = NaN; break;
       case 'Space': case 'ArrowUp': case 'KeyW': case 'Enter': launchQueued = true; e.preventDefault(); break;
       case 'ArrowDown': case 'KeyS': swapQueued = true; e.preventDefault(); break;
-      case 'KeyP': case 'Escape': onPause(); break;
       default: return;
     }
   });

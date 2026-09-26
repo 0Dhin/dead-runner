@@ -3,7 +3,7 @@ kind: screen
 title: The full game — W24, and the locked tabs
 status: current
 updated: 2026-09-25
-verified: 0e92a287dd
+verified: fd655531c4
 figma: W24
 source:
   - src/ui/screens/fullgame.ts
@@ -30,13 +30,15 @@ side on the dev server ([params](../systems/params-and-dev.md)).
 through `grant`, and the Tonight tab. Restore → `store.restore()`.
 
 **The locked tabs.** A GATE CARD leads each (the title, a line, the scrap
-banked toward it, *Unlock the full game*), over the Camp's rows as REAL
-shelves — every shield and ball in its state and your own survivors, every
-tap the sheet — or the first steps
-of the contracts' chains as dim rows. Neither draws the dailies or the
-scrap action in the nav bar.
+banked toward it, *Unlock the full game*, or *About the full game* with no
+price), over the Camp's rows as REAL shelves — every shield and ball in its
+state and your own survivors, every tap the sheet, and *Each changes how
+you play, never how strong you are.* — or the first steps of the
+contracts' chains as dim rows. Neither draws the dailies or the scrap
+action in the nav bar.
 
-**Kit.** Row, Group, Section header, Shelf, Tile, Button, Footnote.
+**Kit.** Sheet head, Row, Group, Section header, Shelf, Tile, Button,
+Footnote.
 
 **Rules.** [visible chrome is tappable chrome](../decisions/2026-09-17-visible-chrome-is-tappable-chrome.md)
 (a locked tab opens a page, never a dead button) · the shelves are the ad ·

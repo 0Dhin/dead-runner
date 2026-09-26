@@ -1,7 +1,7 @@
 // The half of `npm run engines` that runs inside each engine: no node, no
 // DOM, run as TypeScript by node and Bun and bundled by Bun for WebKit's
 // `jsc`; `scripts/engines.mjs` compares what each prints. It plays the Last
-// Lodge on every ball, shield and survivor row with the scripted player
+// Lodge on every ball and shield row and every role with the scripted player
 // (`follow`, arithmetic only), printing each run's state hash every 25 s of
 // play so a divergence says roughly when. The last lines digest `Math`'s own
 // sin, cos, hypot and pow against `sim/exact.ts`'s: the first may differ

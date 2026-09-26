@@ -64,8 +64,9 @@ sitters and their `ASSETS.md` row, `?survivor=` (now `?role=`).
   whose plus was a harder shove measured as a cost to the reference and was
   taken out ([the traits](../measurements/traits.md)).
 - A rich player had nothing left to buy once the shelf and the looks were
-  bought (the grinder idled 37.8 nights' pay before this pass); the people
-  are the sink now, mending included ([the economy](../measurements/economy.md)).
+  bought (the grinder idled 37.8 nights' pay before this pass). Measured
+  then, the people were the sink: the grinder's idle fell to 13.6 nights'
+  pay, spent on recruits, bunks and mending.
 
 **Owed.** `--human` on the traits; the shield measurement is still stale;
 how often a real player loses someone is the playtest's to say, not the

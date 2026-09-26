@@ -18,7 +18,7 @@ export interface Frame {
   move: number;
   target: number;
   launch: boolean;
-  /** the tray tapped: a waiting ball switched (`SimInput.swap`) */
+  /** the switch pressed: a waiting ball put away for the next (`SimInput.swap`) */
   swap: boolean;
 }
 
@@ -103,7 +103,7 @@ export function replay(seed: number, board: EncounterDef, frames: Frame[], ticks
  *
  *   byte 0             the format (`LOG_FORMAT`)
  *   then per frame     flags: launch (bit 0), move + 1 (bits 1–2; 3 is a
- *                      frame with the tray held, its move + 1 in a byte
+ *                      frame with the switch held, its move + 1 in a byte
  *                      of its own), no target (bit 3), ticks since the
  *                      last frame (bits 4–7, 0 meaning a varint follows)
  *                      [varint ticks]  [move + 1]  [zigzag varint target steps]
@@ -257,10 +257,14 @@ export function hashSim(sim: Sim): number {
   f(sim.paddle.x);
   f(sim.paddle.w); // a gate's, which the rally moves (`PaddleDef.unfold`)
   f(sim.paddle.vx); // a heavy row's, which carries over a tick (`PaddleDef.weight`)
-  // the bag and the ball in play: a loss spends it, a tap switches it
+  // the bag and the ball in play: a loss spends it, the switch changes it
   mix(BALL_KINDS.indexOf(sim.ballKind));
   for (const k of BALL_KINDS) mix(sim.carried[k]);
   mix(sim.swapHeld ? 1 : 0);
+  // the fire's and the chill's numbers, which outlive a switch
+  const fi = sim.fire;
+  f(fi.ticks); f(fi.dps); f(fi.reach); f(fi.every); f(fi.chance); f(fi.decay); f(fi.min); f(fi.cap); f(fi.panic);
+  f(sim.chillPace);
   for (const b of sim.balls) {
     mix(b.alive ? 1 : 0);
     if (!b.alive) continue;

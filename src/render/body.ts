@@ -6,17 +6,65 @@
 // rotation. See docs/systems/render-bodies.md.
 
 import type { Matrix4 } from 'three';
-import { mergeMorph, type BoneMorph, type Outfit, type ZombieDef } from '../config.ts';
+import { mergeMorph, type BoneMorph, type Gear, type Look, type Outfit, type ZombieDef } from '../config.ts';
 import { type Quat, qAxisAngle, qMul } from '../math.ts';
 
 export type V3 = [number, number, number];
 export type Q4 = Quat;
 
 /** the colour slots a bone may name: an outfit fills them, a survivor maps them onto
- *  jacket, trousers and gloves; `arm`, `sleeve` and `shin` go skin or cloth by costume */
+ *  jacket, trousers and gloves (`clothesOf`); `arm`, `sleeve` and `shin` go skin or
+ *  cloth by costume */
 export const SLOTS = ['skin', 'top', 'arm', 'bottom', 'shin', 'sleeve', 'hand', 'shoes', 'hair', 'accent', 'coat'] as const;
 export type Slot = typeof SLOTS[number];
 export const SLOT: Record<Slot, number> = Object.fromEntries(SLOTS.map((n, i) => [n, i])) as Record<Slot, number>;
+
+/** a slot's colour, and whether it is bare skin (the character light warms it) */
+export interface Worn { c: number; skin: boolean }
+
+/** a survivor's boots, one dark leather whatever the kit */
+const BOOTS = 0x3a4046;
+
+/** What a person wears on the slots a survivor's clothes fill: the jacket's top
+ *  and sleeves (bare arms, or the gloves from the elbow), the trousers to the
+ *  ankle, the gloves, boots. `skin` is whose shows on a bare arm, `forearm` on
+ *  a bare forearm: their own, or on their fallen the horde's. The bearer and
+ *  the fallen both dress from it, so the one walking at you wears what he did. */
+export function clothesOf(look: Pick<Look, 'palette' | 'bareArms' | 'gauntlets'>, skin: Worn, forearm: Worn = skin): Pick<Record<Slot, Worn>, 'top' | 'arm' | 'bottom' | 'shin' | 'sleeve' | 'hand' | 'shoes'> {
+  const [jacket, trousers, gloves] = look.palette;
+  const cloth = (c: number): Worn => ({ c, skin: false });
+  return {
+    top: cloth(jacket),
+    arm: look.bareArms ? skin : cloth(jacket),
+    bottom: cloth(trousers),
+    shin: cloth(trousers),
+    sleeve: look.bareArms ? forearm : cloth(look.gauntlets ? gloves : jacket),
+    hand: cloth(gloves),
+    shoes: cloth(BOOTS),
+  };
+}
+
+/** every slot of the bearer: their clothes, their own skin (a machine's plate is
+ *  the jacket's, and no skin), the jacket for the rest; annotated, so a new slot
+ *  is one a survivor has to say */
+export function bearerSlots(look: Look): Record<Slot, Worn> {
+  const jacket = look.palette[0];
+  const skin: Worn = { c: look.skin ?? jacket, skin: look.skin !== undefined };
+  const rest: Worn = { c: jacket, skin: false };
+  return { skin, ...clothesOf(look, skin), hair: rest, accent: rest, coat: rest };
+}
+
+/** a bone's surface (`shapebox.ts`'s fourth number) off its slot: 2 bare skin, 1 cloth */
+export const surfaceOf = (sk: Skeleton, i: number, slots: Record<Slot, Worn>): number =>
+  sk.slot[i] >= 0 && slots[SLOTS[sk.slot[i]]].skin ? 2 : 1;
+
+/** …on the bearer, where a bone of a colour of its own is skin only where the
+ *  look says (`Look.flesh`: the nape); a steel forearm stays cloth */
+export function bearerSurface(look: Look, sk: Skeleton, slots: Record<Slot, Worn>, i: number): number {
+  const name = BONE_NAMES[i];
+  if (look.morph?.[name]?.color === undefined) return surfaceOf(sk, i, slots);
+  return look.flesh?.includes(name) ? 2 : 1;
+}
 
 export interface BoneDef {
   /** full box size (w, h, d) */
@@ -118,6 +166,10 @@ export function kindSkeleton(def: ZombieDef, outfit?: Outfit): Skeleton {
   return compileSkeleton(def.height, def.girth, mergeMorph(def.plan, outfit?.morph));
 }
 
+/** the skeleton a look is worn on: its size, morph, bevel and build's frame */
+export const bearerSkeleton = (look: Look): Skeleton =>
+  compileSkeleton(look.build.height, look.build.girth, look.morph, look.build.bevel ?? 1, look.build.frame);
+
 /** a bone's shape into the shaped box's attribute, with `kind` (1 cloth, 2 skin) */
 export function shapeInto(sk: Skeleton, i: number, kind: number, out: Float32Array, at: number): void {
   out[at * 4] = sk.shape[i * 3];
@@ -131,20 +183,46 @@ export function boxMatrix(sk: Skeleton, i: number, out: Matrix4): Matrix4 {
   return out.setPosition(sk.offset[i * 3], sk.offset[i * 3 + 1], sk.offset[i * 3 + 2]);
 }
 
-/** A point stated round the table's box on `bone`, at scale 1, moved onto this
- *  skeleton's box: its offset from the box's centre stretched by the skeleton's
- *  size over the table's, so what is laid out on the table's chest (a pack's
- *  harness) lies on a deep chest and a slim one alike. A bone with no size of
- *  its own keeps the table's offset at the skeleton's scale. */
-export function onBox(sk: Skeleton, bone: number, at: readonly number[], out: V3): V3 {
+/** a bone's box at scale 1: its centre (from the pivot) and size */
+export interface Box { offset: readonly number[]; size: readonly number[] }
+
+/** A point stated round a box on `bone` at scale 1 — the table's, or `from` —
+ *  moved onto this skeleton's box: its offset from the box's centre stretched by
+ *  the skeleton's size over that one's, axis by axis, so what is laid out on one
+ *  chest (a pack's harness, a garment's patch) lies on a deep chest and a slim
+ *  one alike. An axis with no size on either keeps the point at the scale. */
+export function onBox(sk: Skeleton, bone: number, at: readonly number[], out: V3, from?: Box): V3 {
   const d = BONES[BONE_NAMES[bone]];
+  const centre = from?.offset ?? d.offset;
+  const size = from?.size ?? d.geom;
   for (let a = 0; a < 3; a++) {
-    const size0 = d.geom[a];
-    out[a] = size0 > 0
-      ? sk.offset[bone * 3 + a] + (at[a] - d.offset[a]) * sk.size[bone * 3 + a] / size0
-      : at[a] * sk.scale;
+    const size0 = size[a];
+    const size1 = sk.size[bone * 3 + a];
+    out[a] = size0 > 0 && size1 > 0
+      ? sk.offset[bone * 3 + a] + (at[a] - centre[a]) * size1 / size0
+      : at[a] * axisScale(sk, a);
   }
   return out;
+}
+
+/** a skeleton's scale on axis `a`: its height's up the bone, and its girth's across */
+const axisScale = (sk: Skeleton, a: number): number => (a === 1 ? sk.scale : sk.scale * sk.girth);
+
+/** A gear box laid onto the wearer (`Look.gear`): stated round its bone's box as
+ *  the look cut it (`Look.cut`, else its own morph before the frame), moved onto
+ *  this skeleton's box (`onBox`) and stretched with it, so a patch cut for one
+ *  chest lies on the wearer's and a band round a limb grows with the limb.
+ *  `pos` and `size` in the bone's frame, world units. */
+export function gearOn(sk: Skeleton, look: Look, g: Gear, pos: V3, size: V3): void {
+  const i = B[g.bone];
+  const d = BONES[g.bone];
+  const m = look.morph?.[g.bone];
+  const cut = look.cut?.[g.bone] ?? (m?.hide ? NONE : m?.size ?? d.geom);
+  onBox(sk, i, g.offset, pos, { offset: m?.offset ?? d.offset, size: cut });
+  for (let a = 0; a < 3; a++) {
+    const size1 = sk.size[i * 3 + a];
+    size[a] = g.size[a] * (cut[a] > 0 && size1 > 0 ? size1 / cut[a] : axisScale(sk, a));
+  }
 }
 
 /** hip to knee to ankle: the chain the root's height and the stride are read off */
@@ -164,6 +242,8 @@ export interface Skeleton {
   /** taper x, taper z, and bevel in world units at this scale, per bone */
   shape: Float32Array;
   scale: number;
+  /** the width multiplier on `scale` across a bone (x and z) */
+  girth: number;
   /** the root's height above the soles, off the leg chain so a morph's legs still stand */
   root: number;
   /** the leg against the table's: the stride scales with it, or short legs' feet slide */
@@ -172,8 +252,13 @@ export interface Skeleton {
 
 /** Compile the table at a size: `height` scales every length, `girth` the boxes and
  *  lateral pivots, `morph` reshapes bones by name (metres at scale 1; geometry only)
- *  and `bevel` scales every bevel (a machine is crisp). */
-export function compileSkeleton(height = BODY_HEIGHT, girth = 1, morph?: Record<string, BoneMorph>, bevel = 1): Skeleton {
+ *  and `bevel` scales every bevel (a machine is crisp). `frame` scales bones by name
+ *  (a build's, `Look.build.frame`) about each one's own pivot, its box and the
+ *  pivots of what hangs from it, so a shorter limb keeps its joints and a wider
+ *  chest carries the arms out; an anchored child rides the framed box already. */
+export function compileSkeleton(
+  height = BODY_HEIGHT, girth = 1, morph?: Record<string, BoneMorph>, bevel = 1, frame?: Readonly<Record<string, readonly number[]>>,
+): Skeleton {
   const n = BONE_COUNT;
   const s = height / BODY_HEIGHT;
   const g = s * girth;
@@ -189,6 +274,7 @@ export function compileSkeleton(height = BODY_HEIGHT, girth = 1, morph?: Record<
     fixed: new Uint32Array(n),
     shape: new Float32Array(n * 3),
     scale: s,
+    girth,
     root: 0,
     leg: 1,
   };
@@ -202,19 +288,21 @@ export function compileSkeleton(height = BODY_HEIGHT, girth = 1, morph?: Record<
     const anchor = m?.anchor ?? d.anchor;
     const p = d.parent === undefined ? -1 : B[d.parent];
     sk.parent[i] = p;
-    sk.pivot[i * 3] = pivot[0] * g;
-    sk.pivot[i * 3 + 1] = pivot[1] * s;
-    sk.pivot[i * 3 + 2] = pivot[2] * g;
+    const own = frame?.[name];
+    const hung = !anchor && d.parent !== undefined ? frame?.[d.parent] : undefined;
+    sk.pivot[i * 3] = pivot[0] * g * (hung?.[0] ?? 1);
+    sk.pivot[i * 3 + 1] = pivot[1] * s * (hung?.[1] ?? 1);
+    sk.pivot[i * 3 + 2] = pivot[2] * g * (hung?.[2] ?? 1);
     // an anchored pivot rides its parent's box, compiled already (parents come first)
     if (anchor && p >= 0) {
       for (let k = 0; k < 3; k++) sk.pivot[i * 3 + k] += sk.offset[p * 3 + k] + anchor[k] * sk.size[p * 3 + k];
     }
-    sk.offset[i * 3] = offset[0] * g;
-    sk.offset[i * 3 + 1] = offset[1] * s;
-    sk.offset[i * 3 + 2] = offset[2] * g;
-    sk.size[i * 3] = size[0] * g;
-    sk.size[i * 3 + 1] = size[1] * s;
-    sk.size[i * 3 + 2] = size[2] * g;
+    sk.offset[i * 3] = offset[0] * g * (own?.[0] ?? 1);
+    sk.offset[i * 3 + 1] = offset[1] * s * (own?.[1] ?? 1);
+    sk.offset[i * 3 + 2] = offset[2] * g * (own?.[2] ?? 1);
+    sk.size[i * 3] = size[0] * g * (own?.[0] ?? 1);
+    sk.size[i * 3 + 1] = size[1] * s * (own?.[1] ?? 1);
+    sk.size[i * 3 + 2] = size[2] * g * (own?.[2] ?? 1);
     sk.shape[i * 3] = taper?.[0] ?? 0;
     sk.shape[i * 3 + 1] = taper?.[1] ?? 0;
     sk.shape[i * 3 + 2] = (m?.bevel ?? d.bevel ?? 0) * s * bevel;

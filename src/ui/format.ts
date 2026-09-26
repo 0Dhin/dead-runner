@@ -20,6 +20,6 @@ export const count = (n: number, one: string, many = `${one}s`): string => `${nu
 /** a config colour (0xRRGGBB) as CSS — the one place the pad lives */
 export const cssHex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 
-/** a name without its article, where it follows a word of its own ("your
- *  fallen Keeper") */
+/** a name without its article, where it follows a word of its own ("two
+ *  Void balls") */
 export const bareName = (name: string): string => name.replace(/^The /, '');

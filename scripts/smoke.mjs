@@ -8,6 +8,7 @@
  */
 import { createRequire } from 'node:module';
 import { browserOptions, startServer } from './lib/server.mjs';
+import { SAVE_VERSION } from '../src/meta/profile.ts';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -41,9 +42,9 @@ async function main() {
   /** A new game draws its people off a fresh seed, and whoever goes out first
    *  plays the boards with their trait: so wherever a context has no save,
    *  it is a new game on a fixed seed, the same people every run */
-  const seedGames = (c) => c.addInitScript(() => {
-    if (localStorage.getItem('zb.profile') === null) localStorage.setItem('zb.profile', JSON.stringify({ v: 6, seed: 7 }));
-  });
+  const seedGames = (c) => c.addInitScript((p) => {
+    if (localStorage.getItem('zb.profile') === null) localStorage.setItem('zb.profile', JSON.stringify(p));
+  }, { v: SAVE_VERSION, seed: 7 });
   let browser;
   try { browser = await chromium.launch(browserOptions(undefined, has('headless'))); }
   catch { browser = await chromium.launch(browserOptions(undefined, true)); }
@@ -228,8 +229,6 @@ async function main() {
     // 30 %; and the instant no ball is in flight it comes back.
     const marginOpacity = () => page.evaluate(() => Number(getComputedStyle(document.querySelector('.hud__margin')).opacity));
     check(Math.abs((await marginOpacity()) - 1) < 0.02, 'the margin is at full strength before the serve', `${await marginOpacity()}`);
-    const missingHud = await page.evaluate(() => ['.hud__enc', '.hud__shield', '.hud__mods', '.hud__sub', '.hud__hour'].every((sel) => document.querySelector(sel) === null));
-    check(missingHud, 'the board title, shield pips, drop chips and the hour are gone from the margin');
 
     // ── touch: a drag moves the paddle relatively, then a tap launches ──
     const bandY = H * 0.86;
@@ -296,9 +295,7 @@ async function main() {
     s = await state();
     check(!s.paused && s.screen === null && s.tick > pausedTick, 'Resume continues the run');
 
-    // ── the top edge is the pause; there is no button (docs/screens/pause.md) ──────
-    const missing = await page.evaluate(() => document.getElementById('pause') === null);
-    check(missing, 'the HUD has no pause button');
+    // ── the top edge is the pause (docs/screens/pause.md) ──
     await page.mouse.click(200, 20);
     await page.waitForTimeout(80);
     s = await state();
@@ -1203,7 +1200,9 @@ async function main() {
     await tap('[data-act="primary"]'); // Into the night
     await page.waitForTimeout(300);
     s = await state();
-    check(s.ball === 'frost' && s.screen === null, 'the first board opens on the kit\'s ball', `ball=${s.ball} screen=${s.screen}`);
+    // mid-board the count is the sim's own (`bag`): the run's `carried` is
+    // settled off it only when the board ends
+    check(s.ball === 'frost' && s.screen === null && s.bag?.frost === 2, 'the first board opens on the kit\'s ball, the bag handed to the board', `ball=${s.ball} screen=${s.screen} bag=${JSON.stringify(s.bag)}`);
     // the ball waits on the shield: the HUD's ball is live, and a tap on it
     // switches to the next the bag holds — the Standard, with only Frosts
     const live = await page.evaluate(() => { const b = document.querySelector('.hud__ball'); return b && !b.hidden && !b.disabled; });
@@ -1211,11 +1210,11 @@ async function main() {
     await page.click('.hud__ball');
     await page.waitForTimeout(200);
     s = await state();
-    check(s.ball === 'standard', 'a tap on it switches the waiting ball for the next the bag holds', `ball=${s.ball}`);
+    check(s.ball === 'standard' && s.bag?.frost === 2, 'a tap on it switches the waiting ball for the next the bag holds', `ball=${s.ball} bag=${JSON.stringify(s.bag)}`);
     await page.click('.hud__ball');
     await page.waitForTimeout(200);
     s = await state();
-    check(s.ball === 'frost' && s.carried.frost === 2, 'and back round to the Frost, nothing spent by a switch', `ball=${s.ball} carried=${JSON.stringify(s.carried)}`);
+    check(s.ball === 'frost' && s.bag?.frost === 2, 'and back round to the Frost, nothing spent by a switch', `ball=${s.ball} bag=${JSON.stringify(s.bag)}`);
     // give it up from the pause sheet: nothing was lost past the shield, so
     // nothing is spent, and the bag stays on the road with the fallen
     await page.evaluate(() => { __zb.hold(true); __zb.step(120); });

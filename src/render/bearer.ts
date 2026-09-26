@@ -1,6 +1,6 @@
 // The shield-bearer's poses on the horde's own bone table, and a two-bone arm
-// solve so both hands stay on the shield. The row's numbers come in
-// (`SurvivorDef.motion`). As in `gait.ts`, a base generator clears and an overlay
+// solve so both hands stay on the shield. The role's numbers come in
+// (`Look.motion`). As in `gait.ts`, a base generator clears and an overlay
 // adds. Signs: on a hanging limb +x swings it forward, +z rolls it to the body's
 // right; on an upright bone +x tips it back, +z tips its top left, +y turns it left.
 // See docs/systems/render-bearer.md.

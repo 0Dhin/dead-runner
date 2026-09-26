@@ -1,7 +1,9 @@
 // What a row has done for you: the records the item pages show and a feat,
-// mark or contract is written against. A ball's or a shield's record is
-// tallied per board (a night can change rows between boards); a survivor's
-// per night.
+// mark or contract is written against. A ball's record is what fell to it and
+// the boards it was served on, a shield's the whole board; a survivor's per
+// night. And the count of balls by row that a stash, a bag and a night share.
+
+import { BALL_KINDS, type BallKind } from '../config.ts';
 
 export interface RowRecord {
   boards: number;
@@ -10,7 +12,8 @@ export interface RowRecord {
   hits: number;
   breaches: number;
   ballsLost: number;
-  /** the score at each board's end less at its opening */
+  /** a ball's, the points that fell to it; a shield's, the score at each
+   *  board's end less at its opening */
   points: number;
 }
 
@@ -59,6 +62,21 @@ export function recordsFor<K extends string, R>(keys: readonly K[], empty: () =>
   for (const k of keys) out[k] = empty();
   return out;
 }
+
+/** a count of every ball row, all nothing — the stash's shape, a bag's, a
+ *  night's carried */
+export const noBalls = (): Record<BallKind, number> => recordsFor(BALL_KINDS, () => 0);
+
+/** what the bag holds beside the ball: `balls` carried, one of `ball` (the
+ *  ball slot's, or the one in play) taken out */
+export function besideBall(balls: Record<BallKind, number>, ball: BallKind): Record<BallKind, number> {
+  const out = { ...balls };
+  if (ball !== 'standard' && out[ball] > 0) out[ball]--;
+  return out;
+}
+
+/** the balls a count holds, the Standard (never counted) aside */
+export const ballsIn = (b: Record<BallKind, number>): number => BALL_KINDS.reduce((n, k) => n + (k === 'standard' ? 0 : b[k] ?? 0), 0);
 
 /** a keyed table of records, copied two levels down — arrays too, or a
  *  place's `overruns` would be shared between two profiles */

@@ -27,8 +27,8 @@ and the argument is a [decision](docs/decisions/).
     GPU: the stills, and the real-time proofs. `--headless` opens no window;
     run harnesses one at a time and edit nothing under `src/` while one runs.
   - `npm run levels` — every level of every place at every difficulty on the
-    reference player, PASS/FAIL per band; `--ball`, `--paddle`, `--human`,
-    `--siege`, `--dread`. `npm run counters` — every ball against the
+    reference player, PASS/FAIL per band; `--ball`, `--paddle`, `--role`,
+    `--trait`, `--human`, `--siege`, `--dread`. `npm run counters` — every ball against the
     Standard on the same boards, on the reference that can miss; `--marks`.
   - `npm run economy` — three players walk nine weeks; the pace of the shelf
     and whether scrap keeps a job. `npm run engines` — V8, Bun and
@@ -67,10 +67,11 @@ the reason.
 - A ball and a shield are rows, a survivor a person in a ROLE; every row,
   role and trait is a SIDEGRADE of the Standard, the Cordon, the Sentry and
   none — measured, never reasoned.
-- A row's verb is one number the sim copies at a board's opening; a role's
-  is one verb played where its kind says (`VERBS`) and paid for on the
-  board; a second verb is a decision, not a row. The sim never learns a
-  person's name, and a siege folds no traits.
+- A row's verb is one number the sim copies as the row is put in play (a
+  board's opening, a loss, a switch); a role's is one verb played where its
+  kind says (`VERBS`) and paid for on the board; a second verb is a
+  decision, not a row. The sim never learns a person's name, and a siege
+  folds no traits.
 - Hands are the floor every shield climbs from; a fall loses the shield to
   the fallen; the marks are a row's own upgrades, measured under a third.
 - Paddle is the code's word, shield is the player's; pack the code's, bag
@@ -91,7 +92,8 @@ the reason.
   during one.
 - A contract's progress is derived off a counter, never incremented; the
   dailies are contracts.
-- A perk writes a bag of numbers; the sim never learns its name.
+- A perk writes numbers into the mods (`RunMods`); the sim never learns its
+  name.
 
 **The save** — [profile-and-save](docs/systems/profile-and-save.md)
 - A save is never trusted: salvaged field by field, and the version itself
@@ -131,7 +133,8 @@ the reason.
   outranks content and says so; a replacement is not an arrival; every
   sheet is put away the same ways and goes the way it came.
 - The HUD is the board's chrome, so the shell takes it away; the counting
-  is the tray's; every transient card is a rail.
+  is the tray's but for the ball you switch
+  ([hud](docs/screens/hud.md)); every transient card is a rail.
 - Tonight is a deck and a card at rest is the choice; the Camp is three
   parts and a row has one home; one picker, and slots everywhere.
 - One word per thing, and the game never explains its own design.

@@ -1,11 +1,13 @@
-import { CONFIG, type BallKind, type EncounterDef, type PaddleKind, type RoleKind } from '../src/config.ts';
+import { BALL_KINDS, CONFIG, type BallKind, type EncounterDef, type PaddleKind, type RoleKind } from '../src/config.ts';
 import { LODGE, siegeOpts } from '../src/meta/lodge.ts';
-import { Run, plainBearer } from '../src/meta/run.ts';
+import { Run, noMods, plainBearer } from '../src/meta/run.ts';
+import { noBalls } from '../src/meta/record.ts';
 import { mix, person, type Person } from '../src/meta/people.ts';
 import { Sim } from '../src/sim/sim.ts';
+import { recordsFor } from '../src/meta/record.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
 import { Recorder, type Frame } from '../src/sim/replay.ts';
-import type { Ball, SimInput, Zombie } from '../src/sim/types.ts';
+import type { Ball, Ledger, SimInput, Zombie } from '../src/sim/types.ts';
 
 /** One of the three calibration boards (`CONFIG.run.calibration`) — the fixed
  *  cases every sim test stands on, so a test is never at the mercy of what
@@ -13,7 +15,9 @@ import type { Ball, SimInput, Zombie } from '../src/sim/types.ts';
 export const cal = (i: number): EncounterDef => CONFIG.run.calibration[i];
 
 export const IDLE: SimInput = { move: 0, target: NaN, launch: false };
-export const HZ = CONFIG.sim.hz;
+/** the switch pressed, and nothing else */
+export const SWAP: SimInput = { ...IDLE, swap: true };
+const HZ = CONFIG.sim.hz;
 export const ticks = (seconds: number): number => Math.round(seconds * HZ);
 
 /** The reference, recorded as the app records: `seconds` of the autopilot on
@@ -80,6 +84,35 @@ export function scriptedLodge(
     each?.(sim);
   }
   return sim;
+}
+
+/** A calibration board opened on `ball` with this bag, each kind carried and
+ *  the Standard under no mods, as a night's first board would open */
+export function bagged(ball: BallKind, carried: Partial<Record<BallKind, number>>, seed = 3, paddle?: PaddleKind): Sim {
+  const c = { ...noBalls(), ...carried };
+  const bag: NonNullable<Ledger['bag']> = { carried: c, mods: { standard: noMods() } };
+  for (const k of Object.keys(c) as BallKind[]) if (c[k] > 0) bag.mods[k] = noMods();
+  return new Sim(seed, cal(0), { lives: 3, score: 0, shield: 3, ball, ...(paddle ? { paddle } : {}), mods: noMods(), bag });
+}
+
+/** A board cleared without costing anything, as `Run.finish` reads one: what
+ *  a test of the run's bookkeeping hands in instead of playing a board. The
+ *  ball it opened on was served, and every kill and point is its */
+export function clearedSim(o: { score?: number; shield?: number; kills?: number; hits?: number; role?: RoleKind; ball?: BallKind } = {}): Sim {
+  const kills = o.kills ?? 5;
+  const hits = o.hits ?? 9;
+  const score = o.score ?? 400;
+  const ball = o.ball ?? 'standard';
+  const byBall = recordsFor(BALL_KINDS, () => ({ played: 0, kills: 0, hits: 0, breaches: 0, ballsLost: 0, points: 0 }));
+  byBall[ball] = { played: 1, kills, hits, breaches: 0, ballsLost: 0, points: score };
+  return {
+    phase: 'cleared', lives: 3, score, shield: o.shield ?? 3, stars: 3, tick: 600, waveOn: 0,
+    ballKind: ball, paddleKind: 'cordon', role: o.role ?? 'sentry', bagged: false, carried: noBalls(),
+    stats: {
+      kills, killsBy: { walker: kills, runner: 0, brute: 0 }, hits, breaches: 0, ballsLost: 0, livesLost: 0,
+      drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0, dives: 0, bashes: 0, falls: 0, overEdge: 0, fallen: 0, byBall,
+    },
+  } as unknown as Sim;
 }
 
 export function stepN(sim: Sim, n: number, input: SimInput = IDLE): void {
@@ -160,7 +193,8 @@ export function loseRally(sim: Sim): void {
 export const speedOf = (b: Ball): number => Math.hypot(b.vx, b.vy);
 
 /** people enough to meet every kind and body, the same on every run: what a
- *  test that means "every survivor" iterates, now that a survivor is drawn */
+ *  test that means "every survivor" iterates, since a survivor is drawn from
+ *  a seed */
 export const SAMPLE_PEOPLE: Person[] = [
   person(1, { kind: 'human', body: 'masc' }),
   person(2, { kind: 'human', body: 'fem' }),

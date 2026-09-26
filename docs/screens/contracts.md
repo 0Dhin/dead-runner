@@ -3,9 +3,10 @@ kind: screen
 title: Contracts — W15
 status: current
 updated: 2026-09-25
-verified: 08ba23a284
+verified: 20f6604cf9
 figma: W15
 source:
+  - src/ui/screens/between.ts#contractsPage
   - src/ui/screens/contracts.ts
 ---
 
@@ -22,8 +23,9 @@ tint, a progress bar and *n of m* — in sections. The rules are
 - The open contracts BY GROUP — the night, the horde, a section per open
   place, your kit, the collection — each showing only the next step of its
   chains.
-- *Rows to earn*: every locked row's feat as a task with no pay and a
-  chevron to its page. *No scrap: the row is the pay.*
+- *Gear to earn*: every locked ball's and shield's feat as a task with no
+  pay and a chevron to its page, which backs to *Contracts*. *A feat opens
+  it for good. No scrap: it is the pay.*
 - *Done*: one row, the paid count and total, opening the paid list.
 
 **What a tap does.** *Take* → `claim`, the balance rolling in the nav bar.

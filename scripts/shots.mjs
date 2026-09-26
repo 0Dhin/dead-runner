@@ -17,9 +17,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { browserOptions, startServer } from './lib/server.mjs';
-// every ball and shield row is photographed, read off the config, so a row
-// added to a table is a case here without anyone remembering to add it
-import { BALL_KINDS, PADDLE_KINDS } from '../src/config.ts';
+// every ball, shield and role row is photographed, read off the config, so a
+// row added to a table is a case here without anyone remembering to add it
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, ROLE_KINDS } from '../src/config.ts';
+import { SAVE_VERSION } from '../src/meta/profile.ts';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -33,8 +34,34 @@ const ONLY = arg('only', '').split(',').filter(Boolean);
 const WIDTH = Number(arg('width', '430'));
 const HEIGHT = Number(arg('height', '932'));
 const DPR = Number(arg('dpr', '2'));
-const HZ = 120;
+const HZ = CONFIG.sim.hz;
 const s = (sec) => Math.round(sec * HZ);
+
+/** A boot with no save draws its people off a random seed (`freshSeed`), and
+ *  whoever goes out plays every board in their trait and their look: so a
+ *  case with no profile of its own is a new game on a fixed seed, the same
+ *  people every run. `scripts/smoke.mjs` seeds its contexts the same way. */
+const NEW_GAME = { v: SAVE_VERSION, seed: 7 };
+const newGame = (p) => {
+  if (localStorage.getItem('zb.profile') === null) localStorage.setItem('zb.profile', JSON.stringify(p));
+};
+
+/** The calendar draws the gate's recruits, the dailies, the day's kit and
+ *  siege and the title's eye field (`meta/daily.ts`), so every page reads the
+ *  same local day: its clock is shifted to local noon of `DAY` and runs on
+ *  from there, so a fade or a countdown still moves. Any day will do; it is
+ *  the same one every run. */
+const DAY = [2026, 9, 21];
+const pinDay = ([y, m, d]) => {
+  const Real = Date;
+  const shift = new Real(y, m - 1, d, 12).getTime() - Real.now();
+  const now = () => Real.now() + shift;
+  globalThis.Date = new Proxy(Real, {
+    construct: (T, args, to) => Reflect.construct(T, args.length ? args : [now()], to),
+    apply: () => new Real(now()).toString(),
+    get: (T, k, r) => (k === 'now' ? now : Reflect.get(T, k, r)),
+  });
+};
 
 /**
  * A corpse lies ON the floor: nothing under it, nothing hovering over it.
@@ -242,6 +269,21 @@ const LOGO_FITS = async (page) => {
   return bad;
 };
 
+/** A Camp of four for the survivor cases: a Sentry going out, a wounded
+ *  Keeper, a Relief and a Brawler who has never been out — the Street beaten
+ *  on Easy and its first three levels held by hand there, so the Relief has
+ *  boards to hold (`held` is node ids, per place and difficulty) */
+const CAMP = {
+  v: SAVE_VERSION, full: true, seed: 7, dawns: 2, cleared: { street: 1 }, held: { street: { easy: 0b111 } }, stats: { nights: 5 },
+  roster: [
+    { seed: 1234, role: 'sentry', kind: 'human', joined: 'start', record: { nights: 5, dawns: 2 } },
+    { seed: 5678, role: 'keeper', kind: 'human', joined: 'start', wounds: 1, record: { nights: 2 } },
+    { seed: 9012, role: 'relief', kind: 'robot', joined: 'shelter' },
+    { seed: 3456, role: 'brawler', kind: 'human', joined: 'recruit' },
+  ],
+  survivor: (1234).toString(36),
+};
+
 /** Each case: a URL query, then a script against __zb, then a shot.
  *  `check(page)` may return a list of complaints; empty means clean.
  *
@@ -348,13 +390,12 @@ const CASES = [
     { name: 'paddle-sheet', q: 'seed=7&place=street', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-slots .k-slot:nth-child(2)'] },
     { name: 'ball-sheet', q: 'seed=7&place=street', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-slots .k-slot:nth-child(4)'] },
     // the roguelike: the loadout with a bag in it (the live hero over the
-    // strip), the bag's picker off its third slot, the ball picker on a
-    // stash to buy from, Tonight on Hard with Dread in the note row, and a
-    // shield's page down at its Paint — each on the unlocked profile, which
-    // has a stash to show
+    // strip), the bag's picker off its third slot, the ball picker off its
+    // fourth on a stash to draw from, and Tonight on Hard with Dread in the
+    // note row — each on the unlocked profile, which has a stash to show
     { name: 'loadout-pack', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]'] },
     { name: 'pack-sheet', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-slots .k-slot:nth-child(3)'] },
-    { name: 'first-ball', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-slots .k-slot:nth-child(4)'] },
+    { name: 'ball-sheet-stash', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-slots .k-slot:nth-child(4)'] },
     { name: 'tonight-dread', q: 'seed=7&unlock&place=street&tier=hard', taps: [] },
     // bare hands, the marks and the pack: a fresh Gear leads with two
     // palms, a shield's page carries its ladder, the pack has a page of its
@@ -368,8 +409,9 @@ const CASES = [
         fallen: { place: 'street', depth: 1, balls: {}, scrap: 40, survivor: 'sentry', paddle: 'cordon' } },
     },
     // …and Tonight with your fallen on the Street: the card says where they
-    // walk and what they carry, where its rule was — turned (one saved
-    // before survivors were people), and someone still holding out
+    // walk and what they carry, where its rule was — turned (a v4 save's
+    // fallen, whom `MIGRATIONS` turns with nobody inside), and someone still
+    // holding out
     {
       name: 'tonight-fallen', q: 'seed=7&place=street', taps: [],
       profile: { v: 4, full: true, scrap: 240, owned: ['frost'], granted: ['frost'], stock: { frost: 2 }, stats: { nights: 4 },
@@ -377,14 +419,14 @@ const CASES = [
     },
     {
       name: 'tonight-missing', q: 'seed=7&place=street', taps: [],
-      profile: { v: 6, full: true, seed: 4242, scrap: 240, owned: ['frost', 'cordon'], granted: ['frost'], stock: { frost: 2 }, lost: ['cordon'], stats: { nights: 4 },
+      profile: { v: SAVE_VERSION, full: true, seed: 4242, scrap: 240, owned: ['frost', 'cordon'], granted: ['frost'], stock: { frost: 2 }, lost: ['cordon'], stats: { nights: 4 },
         fallen: { place: 'street', depth: 2, hour: 1.5, balls: { frost: 2 }, scrap: 64, paddle: 'cordon', who: { seed: 77_001, role: 'keeper', kind: 'human' }, nights: 2 } },
     },
     // …and the Camp with them: their card last in the deck, the dock the way
     // to them (the deck opens on whoever goes out, so this one is chosen off it)
     {
       name: 'camp-missing', q: 'seed=7', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-deck__dot:last-child'], wait: 900, scroll: -2000,
-      profile: { v: 6, full: true, seed: 4242, scrap: 240, owned: ['cordon'], lost: ['cordon'], stats: { nights: 4 },
+      profile: { v: SAVE_VERSION, full: true, seed: 4242, scrap: 240, owned: ['cordon'], lost: ['cordon'], stats: { nights: 4 },
         fallen: { place: 'street', depth: 2, hour: 1.5, balls: {}, scrap: 64, paddle: 'cordon', who: { seed: 77_001, role: 'keeper', kind: 'human' }, nights: 1 } },
     },
   ].map((c) => ({
@@ -568,7 +610,7 @@ const CASES = [
   // is left on it: the one who went out, missing where they fell
   {
     name: 'overrun-road', q: 'seed=5&cal=2&play=1&place=street&keep',
-    profile: { v: 6, full: true, seed: 99, survivor: (1234).toString(36), roster: [{ seed: 1234, role: 'sentry', kind: 'human', record: { nights: 6, dawns: 3 } }, { seed: 5678, role: 'keeper', kind: 'human' }] },
+    profile: { v: SAVE_VERSION, full: true, seed: 99, survivor: (1234).toString(36), roster: [{ seed: 1234, role: 'sentry', kind: 'human', record: { nights: 6, dawns: 3 } }, { seed: 5678, role: 'keeper', kind: 'human' }] },
     run: async (p) => {
       await p.evaluate((n) => { for (let i = 0; i < n && __zb.sim.phase !== 'over'; i += 60) __zb.step(60, false); }, s(400));
       await p.evaluate(() => __zb.hold(false));
@@ -606,7 +648,7 @@ const CASES = [
     run: (p) => p.evaluate((n) => {
       __zb.step(n);
       const sim = __zb.sim;
-      sim.mods.pierceUntil = sim.tick + 8 * 120;
+      sim.mods.pierceUntil = sim.tick + 8 * __zb.CONFIG.sim.hz;
       const src = sim.balls.find((b) => b.alive && !b.attached);
       if (src) {
         let made = 0;
@@ -711,7 +753,7 @@ const CASES = [
       __zb.step(n);
       __zb.sim.shield = 2;
       __zb.sim.mods.blast = 2;
-      __zb.sim.mods.pierceUntil = __zb.sim.tick + 8 * 120;
+      __zb.sim.mods.pierceUntil = __zb.sim.tick + 8 * __zb.CONFIG.sim.hz;
       __zb.step(30);
     }, s(14)),
   },
@@ -729,14 +771,15 @@ const CASES = [
       for (let i = 0; i < steps; i++) { __zb.sim.paddle.x += per; __zb.step(1, false); }
     }, [s(12), c.per, c.n]),
   })),
-  // ── the survivors: every row at the two hours, under the
-  //    ball test — a purple keeper and a gunmetal machine both have to stay
-  //    under the ball at noon; then the Keeper's dive at its three beats
-  //    (the stretch, the landing, the push-up), posed through `view.demo`
-  //    because a real one is a fixed tick only by luck; the Relief on its
-  //    short quick stride under a fast drag, snapping its mast at a breach, and
-  //    holding the watch with its visor lit (`?held` makes it hold) ──
-  ...['keeper', 'relief', 'brawler', 'scout'].flatMap((kind) => [
+  // ── the survivors: every role but the Sentry (whom every other board
+  //    case sends out) at the two hours, under the ball test — a purple
+  //    keeper and a gunmetal machine both have to stay under the ball at
+  //    noon; then the Keeper's dive at its three beats (the stretch, the
+  //    landing, the push-up), posed through `view.demo` because a real one is
+  //    a fixed tick only by luck; the Relief on its short quick stride under
+  //    a fast drag, snapping its mast at a breach, and holding the watch with
+  //    its visor lit (`?held` makes it hold) ──
+  ...ROLE_KINDS.filter((kind) => kind !== 'sentry').flatMap((kind) => [
     { name: `survivor-${kind}-night`, hour: 22 },
     { name: `survivor-${kind}-noon`, hour: 12 },
   ].map((c) => ({
@@ -778,15 +821,13 @@ const CASES = [
       __zb.step(16, false);
     }, s(12)),
   },
-  // ── the survivors on the shelves: the chooser sheet with all three rows
-  //    earned (a profile written before the boot), and the Relief's page
-  //    with the watches it can take ──
+  // ── the survivors off the board, on the Camp of four above: the chooser
+  //    sheet off the loadout's first slot, each person a tile (the one going
+  //    out badged, the wounded keeper's wound on theirs), and the machine's
+  //    own page, the boards it can hold on it ──
   {
-    name: 'survivor-sheet', q: 'seed=7&cal=0&place=street',
+    name: 'survivor-sheet', q: 'seed=7&cal=0&place=street', profile: CAMP,
     run: async (p) => {
-      await p.evaluate(() => localStorage.setItem('zb.profile', JSON.stringify({ v: 1, owned: ['keeper'], dawns: 1, held: { street: 3 } })));
-      await p.reload();
-      await p.waitForFunction(() => window.__zb !== undefined);
       await fromTitle(p); // Play → Tonight
       await p.waitForTimeout(150);
       await p.click('.sh-layer:last-child [data-act="primary"]'); // → the loadout
@@ -796,13 +837,9 @@ const CASES = [
     },
   },
   {
-    // a machine's page, the Relief's watches on it: a save from before
-    // people, its chosen survivor the Relief, so the Camp opens on the unit
-    name: 'item-survivor-relief', q: 'seed=7&cal=0',
+    // the machine chosen, so the Camp's deck opens on it
+    name: 'person-relief', q: 'seed=7&cal=0', profile: { ...CAMP, survivor: CAMP.roster[2].seed.toString(36) },
     run: async (p) => {
-      await p.evaluate(() => localStorage.setItem('zb.profile', JSON.stringify({ v: 1, owned: ['keeper'], dawns: 1, held: { street: 3 }, survivor: 'relief' })));
-      await p.reload();
-      await p.waitForFunction(() => window.__zb !== undefined);
       await fromTitle(p); // Play → Tonight
       await p.waitForTimeout(150);
       await p.click('.k-tabs__item:nth-child(2)'); // the Camp
@@ -880,7 +917,7 @@ const CASES = [
     // who rose, and what the night cost them
     {
       name: 'dawn-news', q: 'seed=7&node=6&play=1&place=street&keep', on: 0, wait: 2600,
-      profile: { v: 6, full: true, seed: 99, survivor: (1234).toString(36), roster: [{ seed: 1234, role: 'sentry', kind: 'human', record: { nights: 6, dawns: 4 } }, { seed: 5678, role: 'keeper', kind: 'human' }] },
+      profile: { v: SAVE_VERSION, full: true, seed: 99, survivor: (1234).toString(36), roster: [{ seed: 1234, role: 'sentry', kind: 'human', record: { nights: 6, dawns: 4 } }, { seed: 5678, role: 'keeper', kind: 'human' }] },
     },
   ].map((c) => ({
     name: c.name,
@@ -1012,8 +1049,12 @@ async function main() {
       // `hold=1` freezes the clock from boot, so the case starts at tick 0 no
       // matter how loaded the machine is; `__zb.hold(true)` after boot races
       // the frame loop. A case may seed the profile, for a state that is
-      // neither fresh nor `?unlock`'s: written before boot, read like any save.
+      // neither fresh nor `?unlock`'s: written before boot, read like any
+      // save. Without one it is the new game on a fixed seed, and every case
+      // is on the same day
+      await page.addInitScript(pinDay, DAY);
       if (c.profile) await page.addInitScript((p) => localStorage.setItem('zb.profile', JSON.stringify(p)), c.profile);
+      else await page.addInitScript(newGame, NEW_GAME);
       await page.goto(`${server.url}/?${c.q}&hold=1`);
       await page.waitForFunction(() => window.__zb !== undefined, null, { timeout: 20_000 });
       await page.waitForTimeout(150);

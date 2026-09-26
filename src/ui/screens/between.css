@@ -18,6 +18,22 @@
 /* a shelf sits flush under its header */
 .bt > .k-shelf { margin: 0 0 6px; }
 
+/* ── the horde's page: how many kinds met, and a hairline of it ───────── */
+
+.bt-collected { padding: 0 var(--inset) 10px; }
+.bt-collected__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.bt-collected__n { margin: 0; color: var(--label-primary); font-variant-numeric: tabular-nums; }
+.bt-collected__c { color: var(--label-tertiary); white-space: nowrap; }
+.bt-collected__l { margin-top: 2px; color: var(--label-secondary); }
+.bt-collected__bar {
+  height: 3px;
+  margin-top: 12px;
+  border-radius: 2px;
+  background: var(--bg-card2);
+  overflow: hidden;
+}
+.bt-collected__bar i { display: block; height: 100%; background: var(--tint); }
+
 /* ── the pips a place wears: one per difficulty beaten ────────────────── */
 
 .bt-cards { display: flex; gap: 5px; }
@@ -28,7 +44,6 @@
   background: var(--label-quaternary);
 }
 .bt-cards i.on { background: var(--gold); }
-
 
 /* a body's leading dot, in its own rot palette's head colour */
 .bt-body {

@@ -3,7 +3,7 @@ kind: screen
 title: Account — W21b
 status: current
 updated: 2026-09-25
-verified: ed64085e53
+verified: 2f27e7b910
 figma: W21b
 source:
   - src/ui/screens/between.ts#accountPage
@@ -21,8 +21,9 @@ to; the word means the save.
 - *The full game*: *Yours*, or *Not yet* as a row to [the unlock sheet](full-game.md).
 - *Your progress lives in this browser, and nowhere else.*
 - *The standings* (only with a server): *Your name* (the name sheet), a
-  Toggle *Post my Lodge runs*, and a Destructive **Leave the standings**
-  behind [its sheet](standings.md), which turns posting off with it.
+  Toggle *Post my Lodge runs*, and, once you are on them, a Destructive
+  **Leave the standings** behind [its sheet](standings.md), which turns
+  posting off with it.
 - *Start over*: one Destructive **Start over**.
 
 **What a tap does.** Start over → the start-over sheet, which names what

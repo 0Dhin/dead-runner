@@ -461,8 +461,9 @@ export const RENDER = {
        *  higher and the arms run out before the ball does. */
       hands: { inset: 0.06, height: 0.26, z: 0.02, gather: 0.7, hold: { y: 1.16, z: -0.12 } },
     },
-    /** the bearer: the horde's bones in the survivor row's cloth, lit by the
-     *  hour like the horde; gear coloured `'row'` takes the shield's colour */
+    /** the bearer: the horde's bones in a person's own clothes (`Look`), lit
+     *  by the hour like the horde; gear coloured `'row'` takes the colour of
+     *  the shield they carry */
     bearer: {
       /** how far behind the box's centre the pelvis stands while braced, so
        *  the hands reach the shield with the elbows just short of straight */
@@ -481,9 +482,10 @@ export const RENDER = {
        *  outlasts the sim's `down`, which reads as scrambling. `shift` is the
        *  pelvis's throw at scale 1; `bounceHz` the set position's bob. */
       dive: { stretch: 0.09, land: 0.3, hold: 0.42, up: 0.8, shift: 0.5, bounceHz: 2.1 },
-      /** the Relief's scan: `steps` fixes across ±`arc`, one every `every` s, at rest */
+      /** the stepped scan (`Motion.idle`, the Relief's and the Scout's):
+       *  `steps` fixes across ±`arc`, one every `every` s, at rest */
       scan: { steps: 7, arc: 0.7, every: 0.9 },
-      /** a face's parts (`SurvivorGear.face`). A blink every `every` s (a
+      /** a face's parts (`Gear.face`). A blink every `every` s (a
        *  spread, never on a beat), `time` s shut to `shut` of the eye's
        *  height, one in `double` a blink twice. The irises lead the head by
        *  `lead` of what it has still to turn, a full eye's travel at `range`

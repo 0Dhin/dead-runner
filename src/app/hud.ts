@@ -119,7 +119,7 @@ export function createHud(opts: HudOpts): Hud {
   const last = {
     score: -1, lives: -1, max: -1, left: -1, flight: false, watch: null as 'holds' | 'yours' | null,
     shield: -1, maxShield: -1, blast: -1, pierce: '', fuse: -1, active: -1, activeMax: -1, rally: 0,
-    endless: false, bagged: false, ball: '',
+    endless: false, bagged: false, ballKind: '', ballN: -1, ballCan: false,
   };
   const cards: Card[] = [];
   let now = 0;
@@ -298,18 +298,15 @@ export function createHud(opts: HudOpts): Hud {
     if (pct !== last.left) { last.left = pct; bar.style.width = `${pct}%`; }
     const flight = sim.inFlight();
     if (flight !== last.flight) { last.flight = flight; hud.classList.toggle('hud--flight', flight); }
-    // the ball, while the board spends from a bag with a ball of its own in
-    // it: with only the Standard there is nothing to show or switch to
-    let bagged = sim.bagged && sim.ballKind !== 'standard';
-    for (let i = 0; sim.bagged && !bagged && i < BALL_KINDS.length; i++) bagged = BALL_KINDS[i] !== 'standard' && sim.carried[BALL_KINDS[i]] > 0;
+    // the ball, while the bag holds one of its own
+    const bagged = sim.holdsOwn;
     if (bagged !== last.bagged) { last.bagged = bagged; ball.hidden = !bagged; }
     if (bagged) {
       const k = sim.ballKind;
       const n = k === 'standard' ? 0 : sim.carried[k];
       const can = sim.switchable;
-      const key = `${k}|${n}|${can}`;
-      if (key !== last.ball) {
-        last.ball = key;
+      if (k !== last.ballKind || n !== last.ballN || can !== last.ballCan) {
+        last.ballKind = k; last.ballN = n; last.ballCan = can;
         ball.style.setProperty('--tone', cssHex(CONFIG.balls[k].core));
         ballN.textContent = n > 0 ? String(n) : '';
         ball.disabled = !can;

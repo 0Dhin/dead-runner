@@ -3,7 +3,7 @@ kind: screen
 title: The HUD — the margin, the rail and the tray
 status: current
 updated: 2026-09-25
-verified: b70d9c69a0
+verified: 9eb664a4d8
 figma: HUD page 29:2
 source:
   - src/app/hud.ts
@@ -26,10 +26,10 @@ when a value changed.
   award), a three-bar MENU GLYPH right — a real button doing what the top
   edge does — and a hairline of the board's progress (gone on a siege).
   Beside the glyph, THE BALL in play, a dot in its own colour and how many
-  of it are left, whenever the bag holds a ball of its own: what you choose
-  between rallies, up here because the tray lets the thumb through
-  ([stash](../systems/stash-and-fallen.md)). Dims to 30 % while a ball is
-  in flight (`Sim.inFlight`).
+  of it are left, whenever the bag holds a ball of its own
+  (`Sim.holdsOwn`): what you choose between rallies, up here because the
+  tray lets the thumb through ([stash](../systems/stash-and-fallen.md)).
+  Dims to 30 % while a ball is in flight (`Sim.inFlight`).
 - THE RALLY (`Sim.streak`, `SCORE.rally`): the count of clean catches,
   centred, from three, popping on each, `--state` and then `--gold` at the
   tiers the music climbs at, red and falling on a loss. It pays nothing yet.
@@ -38,8 +38,9 @@ when a value changed.
   caught drop leads with its own silhouette; the board's name is the WIDE
   card at its opening, saying too when someone is holding out on this
   board and clearing it brings them home. The turned fallen are said as they
-  walk on (*Lee has turned*, put them down, what they carry), as they are
-  put down (*Lee can rest now*, the bag back) and as they get through
+  walk on (*Lee has turned*, put them down, what they carry — their shield
+  first), as they are put down (*Lee can rest now*, *Your bag is back* with
+  all of it) and as they get through
   (*Lee got through*). A ball of the bag lost with a rally is *Frost lost*,
   with what is left of it or what is served next. Never dims — a card is an
   event.
@@ -59,10 +60,14 @@ reduced motion. A brute down holds the world, and the HUD's clocks run on
 ([performance](../systems/performance.md)).
 
 **What a tap does.** Only the menu glyph and the ball take the pointer.
-The glyph: `togglePause`, exactly what the top edge does ([pause](pause.md)).
-The ball, while it waits on the shield: the next ball the bag holds, the
-Standard among them (`Input.swap`, and S or the down arrow); in flight it
-does nothing (`Sim.switchable`).
+The glyph: `togglePause`, exactly what the top edge does ([pause](pause.md)),
+and so do P and Escape. The ball, only while it waits on the shield to be
+served and there is another to switch to: the next ball the bag holds, the
+Standard among them (`Input.swap`, and S or the down arrow). In flight or
+on a sticky catch, which is the rally and not a serve, it is disabled
+(`Sim.switchable`). The game's keys are taken only while a board is played:
+under a screen nothing queues for the board, and an arrow scrolls the
+page.
 
 **Kit.** None — `styles.css`, with `icon.ts`'s glyphs filled at 13 px.
 

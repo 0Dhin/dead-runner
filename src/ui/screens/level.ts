@@ -6,16 +6,16 @@
 import { CONFIG } from '../../config.ts';
 import { clamp } from '../../math.ts';
 import { boardFor } from '../../meta/board.ts';
-import type { NightNode } from '../../meta/night.ts';
+import { paysFor, type NightNode } from '../../meta/night.ts';
 import { el } from '../el.ts';
 import { count } from '../format.ts';
-import { chip, mapNode, row, type Tone } from '../kit/index.ts';
+import { chip, group, mapNode, row, type Tone } from '../kit/index.ts';
 import type { SheetChrome } from '../shell.ts';
 import './level.css';
 
 /** what a node pays: the one chip a row is allowed, and the line saying what
  *  it means */
-export const PAYS: Record<string, { text: string; tone: Tone; line: string } | null> = {
+const PAYS: Record<string, { text: string; tone: Tone; line: string } | null> = {
   none: null,
   perk: { text: 'Draft', tone: 'perk', line: 'A perk, drafted from three. It lasts until dawn.' },
   find: { text: 'Find', tone: 'tint', line: 'A find — or, with nothing left to find, balls for the bag — and a drop to carry on.' },
@@ -43,7 +43,7 @@ export function hordeLine(node: NightNode, seed: number): string {
 }
 
 /** what stands in the board's lane: a broken cordon carries the danger tone */
-export function hazardRow(node: NightNode, seed: number): HTMLElement | null {
+function hazardRow(node: NightNode, seed: number): HTMLElement | null {
   const enc = boardFor(seed, node);
   if (!enc.hazardLine) return null;
   return row({
@@ -57,18 +57,18 @@ export function hazardRow(node: NightNode, seed: number): HTMLElement | null {
 }
 
 /** the hard road's row leads: the price and the pay together */
-export function hardRoadRow(): HTMLElement {
+function hardRoadRow(): HTMLElement {
   const HR = CONFIG.night.hardRoad;
+  // the sheet's head already wears the Hard road chip
   return row({
     kind: 'plain',
     title: 'The hard road',
     subtitle: `Far more of them, for ${HR.score}× the score and ${HR.scrap} scrap on clearing it.`,
-    chip: chip('Danger', 'danger'),
   });
 }
 
 /** a special in its own words: the light is about to change */
-export function specialRow(node: NightNode): HTMLElement | null {
+function specialRow(node: NightNode): HTMLElement | null {
   if (!node.special) return null;
   const s = CONFIG.specials[node.special];
   return row({ kind: 'plain', title: s.name, subtitle: s.line, chip: chip('Special', 'perk') });
@@ -88,17 +88,28 @@ export function levelRows(node: NightNode, seed: number, bare = false): (HTMLEle
   ];
 }
 
-/** what a level pays, in `PAYS`'s words: a bare bearer's shelter pays a find,
- *  since its pips would land on nothing (`Run.finish`) */
-export const paysOf = (node: NightNode, bare = false): (typeof PAYS)[string] => {
-  const pays = CONFIG.night.types[node.type].pays;
-  return PAYS[bare && pays === 'shield' ? 'find' : pays];
-};
+/** what a level pays, in `PAYS`'s words (`paysFor`) */
+const paysOf = (node: NightNode, bare = false): (typeof PAYS)[string] => PAYS[paysFor(node, bare)];
 
 /** the chip a level's head wears: the hard road's outranks what it pays */
-export function levelChip(node: NightNode, bare = false): HTMLElement | null {
+function levelChip(node: NightNode, bare = false): HTMLElement | null {
   const pay = paysOf(node, bare);
   return node.hard ? chip('Hard road', 'danger') : pay ? chip(pay.text, pay.tone) : null;
+}
+
+/** The road not taken at a fork, as a row that opens its own sheet: what
+ *  makes routing a decision rather than a tap. The map's and a place's. */
+export function otherRoadRow(other: NightNode, seed: number, bare: boolean, onTap: () => void): HTMLElement {
+  const def = CONFIG.night.types[other.type];
+  // the other road's hazard rides its subtitle
+  const hz = boardFor(seed, other).hazardLine;
+  return group(row({
+    kind: 'navigation',
+    title: other.hard ? `${def.label} · the hard road` : def.label,
+    subtitle: hz ? `${hordeLine(other, seed)} · ${hz}` : hordeLine(other, seed),
+    chip: levelChip(other, bare) ?? undefined,
+    onTap,
+  }));
 }
 
 /** a level's sheet: headed by the node as the map draws it, its name, where,

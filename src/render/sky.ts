@@ -3,8 +3,7 @@
 // every field into lights and uniforms each frame; nothing is rebuilt.
 
 import { CONFIG, type SkyDef, type SkyVariant, type SkyVariantKind } from '../config.ts';
-import { smoothstep } from '../math.ts';
-import { scaleHex } from './paint.ts';
+import { mixHex, scaleHex, smoothstep } from '../math.ts';
 
 const DEG = Math.PI / 180;
 
@@ -91,15 +90,7 @@ export function wrapHour(h: number): number {
   return r < 0 ? r + 24 : r;
 }
 
-/** a hex colour blended channel by channel, in the space it was authored in */
-export function mixHex(a: number, b: number, t: number): number {
-  const r = Math.round(((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t);
-  const g = Math.round(((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t);
-  const bl = Math.round((a & 255) + ((b & 255) - (a & 255)) * t);
-  return (r << 16) | (g << 8) | bl;
-}
-
-/** …and an angle in degrees, the short way round */
+/** an angle in degrees blended the short way round, as `mixHex` blends a colour */
 export function mixAngle(a: number, b: number, t: number): number {
   const d = ((b - a + 540) % 360) - 180;
   return (((a + d * t) % 360) + 360) % 360;

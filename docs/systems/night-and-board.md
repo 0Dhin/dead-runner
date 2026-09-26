@@ -3,7 +3,7 @@ kind: system
 title: The night and the board
 status: current
 updated: 2026-09-25
-verified: dce167262c
+verified: 014b98b082
 source:
   - src/meta/night.ts
   - src/meta/board.ts
@@ -59,11 +59,13 @@ either ([a fork is a diamond](../decisions/2026-09-15-a-fork-is-a-diamond.md)).
   Dread's. No jitter: a level is the same level twice.
 - **A node's hour** is on the place's clock, which sits inside the
   canonical night (`NIGHT.from`/`span`) that `pastDusk`, the hour bands and
-  `afterMidnight` (where a trait of the hour turns) are stated against. `clockOf`, `lengthOf`, `levelsOf`, `isSiege` and
-  `siegeNode` are the one place a screen asks any of this.
+  `afterMidnight` (where a trait of the hour turns) are stated against.
+  `clockOf`, `lengthOf`, `levelsOf`, `isSiege`, `siegeNode` and `paysFor`
+  are the one place a screen or the run asks any of this.
 - **A node type is a row** (`NODE_ROWS`): a label, the threat bias, what
   clearing it PAYS (`none` · `perk` · `find` · `shield` · `trade`, settled
-  by [the run](run.md)), what it may be offered `against` at a fork, and
+  by [the run](run.md); `paysFor(node, bare)` makes a shelter a find for a
+  bare bearer, whose pips would land on nothing), what it may be offered `against` at a fork, and
   what kind it `favours`. Every node is a board. A cache pays a find, a
   trader a stall at its end ([stash](stash-and-fallen.md)).
 - **The seed** is the campaign's (`campaignSeed`, an avalanche over the

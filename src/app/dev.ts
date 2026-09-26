@@ -24,7 +24,7 @@ export interface Dev {
   skip(): void;
 }
 
-const HELP = '[ ] or 1-9 · board of the night    , . · hour (with shift, six)    - = · camera pitch (with shift, the far end\'s scale)    f · frame cost    s S · the next or previous sound    m · the next track';
+const HELP = '[ ] or 1-9 · board of the night    , . · hour (with shift, six)    - = · camera pitch (with shift, the far end\'s scale)    f · frame cost    n N · the next or previous sound    m · the next track';
 
 export function installDev(dev: Dev): void {
   // eslint-disable-next-line no-console -- the point of it is to be seen
@@ -49,8 +49,8 @@ export function installDev(dev: Dev): void {
       case '_': dev.view(0, -0.04); return;
       case '+': dev.view(0, 0.04); return;
       case 'f': readout.hidden = !readout.hidden; return;
-      case 's': dev.audition(1); return;
-      case 'S': dev.audition(-1); return;
+      case 'n': dev.audition(1); return;
+      case 'N': dev.audition(-1); return;
       case 'm': dev.skip(); return;
       default:
     }

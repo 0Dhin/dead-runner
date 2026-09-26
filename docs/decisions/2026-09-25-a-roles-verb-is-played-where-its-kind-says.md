@@ -32,6 +32,12 @@ instead, because the traits already follow the rule — a plus off the board,
 paid on it ([the traits](../measurements/traits.md)) — and scrap would be
 a price the levels cannot see ([the roles](../measurements/roles.md)).
 
+It changes two clauses of [a survivor is a person in a role](2026-09-25-a-survivor-is-a-person-in-a-role.md):
+the roles are five, and a role's one verb is played where its kind says,
+not always by the sim (the Relief's is input, the Scout's the map's); and a
+human or a cyborg may be a Brawler or a Scout as well as a Sentry or a
+Keeper.
+
 **Not taken.**
 - A verb per field, kept: every new role would add a field the sim, the
   pool and the page each learn by name.

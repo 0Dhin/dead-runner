@@ -305,8 +305,6 @@ function endingFoot(v: View, a: RunActions): HTMLElement {
   );
 }
 
-/** what the fallen meant tonight: what came back from one put down, and what
- *  stays on the road with the one this night leaves */
 /** what came back off a turned fallen put down; someone brought home is
  *  the news's to say */
 function recoveredRows(run: Run): HTMLElement[] {

@@ -1,10 +1,10 @@
 // W12 The Camp (docs/screens/camp.md): three parts under one control pinned
 // with the title. SURVIVORS is the roster (`people.ts`) — the people as a
 // deck, the one in the middle drawn live in their own kit (the card at rest
-// is the survivor), over a dock of their kit strip and Play; under it the
-// gate, the bunks and the memorial. GEAR is what is yours, a tile each. SHOP
-// is what is not: for sale, restock, still to earn. A row has one home:
-// yours in Gear, not yet yours in the Shop.
+// is the survivor), over a dock of their kit strip; under it the gate, the
+// bunks and the memorial. GEAR is what is yours, a tile each. SHOP is what
+// is not: for sale, and still to earn. A row has one home: yours in Gear,
+// not yet yours in the Shop.
 
 import { BALL_KINDS, CONFIG, PACK_KINDS, PERK_IDS, ZOMBIE_TYPES, type Earned } from '../../config.ts';
 import { hordePage } from './horde.ts';
@@ -54,7 +54,7 @@ function gear(c: Between, here: Page[], go: (part: CampPart) => void): Node[] {
     group(
       row({ kind: 'navigation', title: 'Perks', subtitle: `${PERK_IDS.length} to draft on the road`, onTap: () => openPage(c, here, perksPage) }),
       row({ kind: 'navigation', title: 'The horde', subtitle: `${met} of ${ZOMBIE_TYPES.length} met`, onTap: () => openPage(c, here, hordePage) }),
-      row({ kind: 'navigation', title: 'Drops', subtitle: 'What a kill leaves behind', onTap: () => openPage(c, here, dropsPage) }),
+      row({ kind: 'navigation', title: 'Drops', subtitle: 'What a kill leaves behind', onTap: () => openPage(c, here, dropsPage()) }),
     ),
   ].filter((n): n is HTMLElement => n !== null);
 }
@@ -92,7 +92,7 @@ function shop(c: Between, here: Page[]): Node[] {
     sectionHeader({ title: 'For sale' }),
     sale.length
       ? tiles(sale.map((s) => s.tile))
-      : group(row({ kind: 'plain', title: 'Nothing left to buy', subtitle: 'Every priced row is yours.' })),
+      : group(row({ kind: 'plain', title: 'Nothing left to buy', subtitle: 'Everything for sale is yours.' })),
     earn.length ? sectionHeader({ title: 'Still to earn' }) : null,
     earn.length ? tiles(earn) : null,
   ].filter((n): n is HTMLElement => n !== null);
@@ -132,5 +132,5 @@ const perksPage: Page = (c, here) => betweenPage(c, { id: 'perks', title: 'Perks
   tiles(PERK_IDS.map((id) => {
     const def = CONFIG.perks[id];
     const note = PERK_NOTE[def.tier];
-    return tile({ name: def.name, line: def.line, state: 'owned', note: note.text, noteTone: note.tone, art: perkGlyph(def.slot), onTap: () => openPage(c, here, perkPage(id)) });
+    return tile({ name: def.name, line: def.line, state: 'owned', note: note.text, noteTone: note.tone, art: perkGlyph(def.slot), onTap: () => openPage(c, here, perkPage(id, { back: 'Perks', tab: 'camp' })) });
   })));

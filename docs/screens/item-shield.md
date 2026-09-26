@@ -3,7 +3,7 @@ kind: screen
 title: A shield's page — W13
 status: current
 updated: 2026-09-25
-verified: 1c40ceaa1f
+verified: c1591f187c
 figma: W13
 source:
   - src/ui/screens/item.ts#paddlePage
@@ -23,18 +23,21 @@ body's page, a kit strip on the road).
 - The name, the eyebrow, the line.
 - THE ONE ACTION: **Equip**; *Equipped*, disabled; **Buy** or the disabled
   price with the nearest-pay footnote; **Replace** for a shield lost to the
-  fallen (`replacePrice`, a quarter of its band), through the buy sheet, or
-  short of it the price and how much more; *Found on the road*.
+  fallen (`replacePrice`, a quarter of its price, or of the lowest band for
+  one found or earned), through the buy sheet (*Yours again once bought.*),
+  or short of it the price and how much more; *Found on the road*.
 - *What changes · against the Cordon*: paired bars, only what differs.
-- *What it does*: its verb and weight in words.
+- *What it does*: its verbs in words.
 - *Marks* and *Paint* (once yours): each paint a swatch of its body over
   the row's rim, *Worn*, *Wear*, a price.
-- *With this shield*: the record; *Contracts with it*; *The way in*.
+- *With this shield*: the record; *Contracts with it*; *The way in*. One
+  yours and not equipped, under a night that waits: *A mark bought is the
+  next board's; a shield worn, the next night's.*
 
-**What a tap does.** Equip → `equipPaddle`: the kit of the survivor shown,
-and the run's tonight while that survivor is the run's and the night has
-not begun. Replace → `replaceShield`. A paint → `wearLook` / `buyLook`.
-Each rebuilds the stack.
+**What a tap does.** Equip → `equipPaddle` on whoever goes out next
+(`Profile.survivor`), which the night takes up while it has not begun.
+Replace → `replaceShield`. A mark → `buyMark`. A paint → `wearLook` /
+`buyLook`. Each rebuilds the stack.
 
 **Kit.** as [a ball's page](item-ball.md).
 

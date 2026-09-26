@@ -46,8 +46,9 @@ and good DRY.
 **Removed.** Play and *Continue the night* from the Camp's dock
 ([decision](../decisions/2026-09-25-playing-is-tonights.md)); four copies
 of a seeded pick (now `Prng.pick`, the same draws), three of the carried
-line, the price buttons' hand-built words (`priced`, `shortOf`, `buyFoot`),
-twenty hand-written plurals (`count`); dead styles; exports nothing imported.
+line, the price buttons' hand-built words (now three helpers, `priced`,
+`shortOf` and `buyFoot`), twenty hand-written plurals (now `count`); dead
+styles; exports nothing imported.
 
 **What went wrong first.** The afro and the curls were slabs over the head
 and read as hats, and the swept-back quiff sat under the cap unseen: an

@@ -3,7 +3,7 @@ kind: screen
 title: The bag's page — W13b
 status: current
 updated: 2026-09-25
-verified: 0228dd67b0
+verified: 71fb5da364
 figma: W13b
 source:
   - src/ui/screens/item.ts#packPage

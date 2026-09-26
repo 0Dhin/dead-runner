@@ -2,7 +2,7 @@
 kind: instrument
 title: sounds — every row rendered offline, measured, and photographed
 status: current
-updated: 2026-09-24
+updated: 2026-09-25
 verified: bfb516b372
 command: npm run sounds
 source:
@@ -32,6 +32,6 @@ score — reads `static` over 0.2 ([sounds](../measurements/sounds.md)).
 
 **What it cannot feel.** Whether a sound is RIGHT. THE ONLY TEST OF A SOUND
 IS HEARING IT: `/sounds.html` on `npm run dev` has a play button on every
-tile, and `s`/`S` in the game audition the rows in the live mix. Nor the mix
+tile, and `n`/`N` in the game audition the rows in the live mix. Nor the mix
 in play — coalescing, ducking, the voice budget and distance are the
 engine's.

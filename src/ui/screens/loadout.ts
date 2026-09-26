@@ -1,9 +1,10 @@
 // W3 Loadout (docs/screens/loadout.md), and the rows' shared art and tiles
 // that the pickers and the Camp draw.
 
-import { BALL_KINDS, CONFIG, PADDLE_KINDS, type BallDef, type BallKind, type DropKind, type Earned, type PackKind, type PaddleKind, type PerkSlot } from '../../config.ts';
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, type BallKind, type DropKind, type Earned, type PackKind, type PaddleKind, type PerkSlot } from '../../config.ts';
 import { type Profile, replacePrice, statOf, unlockedBalls, unlockedPacks, unlockedPaddles, packKindFor, heldBy, personOf } from '../../meta/profile.ts';
 import { shortName, type Person } from '../../meta/people.ts';
+import { ballsIn, besideBall } from '../../meta/record.ts';
 import { dailyKit } from '../../meta/kit.ts';
 import { faceOf } from '../faces.ts';
 import type { Run } from '../../meta/run.ts';
@@ -145,7 +146,8 @@ function earnedTile<K extends string>(
     onTap: browse ? () => a.onOpen!(id)
       : w.state === 'lost' ? undefined
         : owned && !equipped ? () => a.onPick?.(id)
-          : w.canBuy ? () => a.onBuy?.(id, def.cost!)
+          // a price is a button only where buying is wired
+          : w.canBuy && a.onBuy ? () => a.onBuy!(id, def.cost!)
             : undefined,
   });
 }
@@ -205,8 +207,6 @@ export function carriedLine(balls: Record<BallKind, number>, scrap: number, shie
   return [shield && shield !== 'hands' ? CONFIG.paddles[shield].name : '', packLine(balls), scrap > 0 ? `${num(scrap)} scrap` : ''].filter(Boolean).join(' · ');
 }
 
-export const packedCount = (pack: Record<BallKind, number>): number => BALL_KINDS.reduce((n, k) => n + (k === 'standard' ? 0 : pack[k]), 0);
-
 /** the balls a pack holds, one entry each, in the order slots are drawn */
 export function packedList(pack: Record<BallKind, number>): BallKind[] {
   const out: BallKind[] = [];
@@ -224,6 +224,22 @@ export function packTile(profile: Profile, id: PackKind, a: PickActions<PackKind
   return earnedTile(id, CONFIG.stash.packs[id], 'pack', profile, unlockedPacks(profile).includes(id), packKindFor(profile, profile.survivor) === id,
     packArt(id), a, a.onOpen ? onOthers(profile, holders) : undefined, undefined, 'Worn');
 }
+
+/** a mark's numeral: the row as written is I, so the first taken is II */
+export const markNumeral = (n: number): string => (n === 1 ? 'II' : 'III');
+
+/** The kit's three slots as every strip draws them: the shield with its mark
+ *  in the corner; the bag with what it holds beside the ball, or on the road
+ *  what is left of it; the ball the night opens with, or the one in play. */
+export const shieldSlot = (kind: PaddleKind, mark: number, onTap?: () => void): SlotOpts => ({
+  art: paddleArt(kind), name: CONFIG.paddles[kind].name, note: 'Shield',
+  ...(mark > 0 ? { mark: { text: markNumeral(mark), tone: 'tint' as const } } : {}),
+  onTap,
+});
+export const bagSlot = (kind: PackKind, bag: Record<BallKind, number>, size: number, road: boolean, onTap?: () => void): SlotOpts =>
+  ({ art: packArt(kind), name: CONFIG.stash.packs[kind].name, note: road ? `${ballsIn(bag)} left` : `${ballsIn(bag)} of ${size}`, onTap });
+export const ballSlot = (kind: BallKind, road: boolean, onTap?: () => void): SlotOpts =>
+  ({ art: ballArt(kind), name: CONFIG.balls[kind].name, note: road ? 'In play' : 'Ball', onTap });
 
 /** the one line said under the kit, wherever it is shown */
 export const KIT_NOTE = 'The same three for everyone today. A new kit at midnight.';
@@ -246,40 +262,30 @@ export function liveCard(who: Person): { node: HTMLElement; plate: HTMLCanvasEle
 /** the live hero over a strip of slots, each opening a picker; then the first
  *  board's ball, the perk slot and the one button */
 export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: LoadoutMode = 'night'): Screen {
-  const ball: BallDef = CONFIG.balls[run.ballKind];
-  const paddle = CONFIG.paddles[run.paddleKind];
   const road = mode === 'road';
   const held = run.perks.map((id) => CONFIG.perks[id].name);
   // a siege is played by the day's person, a route by yours
   const who = run.siege ? dailyKit(run.day).who : personOf(profile, run.bearer.id);
-  // a siege's strip is the day's kit (`meta/kit.ts`), nothing to tap, no perk
+  // a siege's strip is the day's kit (`meta/kit.ts`), nothing to tap, no
+  // perk, and no mark: the run's marks are the ones it plays with
   const kit = run.siege;
-  const mark = profile.marks[run.paddleKind] ?? 0;
   const strip: SlotOpts[] = [
     // the survivor is the night's: on the road the slot says so
     { art: faceOf(who), name: shortName(who), note: !a.onChooseSurvivor && road ? 'For the night' : CONFIG.roles[who.role].word, onTap: a.onChooseSurvivor },
-    {
-      art: paddleArt(run.paddleKind), name: paddle.name, note: 'Shield',
-      ...(mark > 0 ? { mark: { text: mark === 1 ? 'II' : 'III', tone: 'tint' as const } } : {}),
-      onTap: a.onChoosePaddle,
-    },
+    shieldSlot(run.paddleKind, run.marks[run.paddleKind] ?? 0, a.onChoosePaddle),
   ];
-  // the bag and the ball the night opens with (on the road, the one in
-  // play); a siege's is the day's ball alone
-  if (!kit) {
-    const worn = packKindFor(profile, who.id);
-    const inBag = packedCount(run.carried) - (run.ballKind !== 'standard' && run.carried[run.ballKind] > 0 ? 1 : 0);
-    strip.push({ art: packArt(worn), name: CONFIG.stash.packs[worn].name, note: road ? `${inBag} left` : `${inBag} of ${run.slots - 1}`, onTap: a.onPack });
-  }
-  strip.push({ art: ballArt(run.ballKind), name: ball.name, note: road ? 'In play' : 'Ball', onTap: a.onChooseBall });
+  // the bag and the ball; a siege's is the day's ball alone
+  if (!kit) strip.push(bagSlot(packKindFor(profile, who.id), besideBall(run.carried, run.ballKind), run.slots - 1, road, a.onPack));
+  strip.push(ballSlot(run.ballKind, road, a.onChooseBall));
   return {
     id: 'loadout',
     chrome: {
       // on the road the scrap is a fact, not a button: tapping it would leave
       // the night
       nav: {
-        title: 'Loadout', kind: 'large', back: { text: road ? 'The Night' : 'Tonight', onTap: a.onBack },
-        ...(road ? { detail: scrap(profile.scrap) } : { action: { text: `${num(profile.scrap)} scrap`, label: scrap(profile.scrap), onTap: a.onShop } }),
+        title: 'Loadout', kind: 'large', back: { text: road ? CONFIG.scenes[run.place].name : 'Tonight', onTap: a.onBack },
+        // the free side has no Shop to go to
+        ...(road || !profile.full ? { detail: scrap(profile.scrap) } : { action: { text: `${num(profile.scrap)} scrap`, label: scrap(profile.scrap), onTap: a.onShop } }),
       },
       scrim: 0.72,
     },
@@ -294,7 +300,7 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
         row({
           kind: 'value',
           title: 'Perk',
-          subtitle: road ? (held.length ? 'Held until dawn' : 'Nothing drafted yet') : 'Drafted on the road',
+          subtitle: held.length ? 'Held until dawn' : 'Nothing drafted yet',
           detail: held.length ? held.join(', ') : 'None',
           detailTone: held.length ? 'perk' : undefined,
           icon: el('span', 'ld-dot ld-dot--perk'),

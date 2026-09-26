@@ -3,7 +3,7 @@ kind: system
 title: The profile and the save
 status: current
 updated: 2026-09-25
-verified: 6fdc13c31c
+verified: 141ab3f391
 source:
   - src/meta/profile.ts#read
   - src/meta/profile.ts#MIGRATIONS
@@ -23,8 +23,10 @@ The profile is what outlives a night — scrap, what is owned, what has been
 beaten, the stash, the people and their kits, the contracts and the stats —
 and the one
 piece of state a player would be upset to lose. So it is NEVER TRUSTED:
-`read(unknown)` always answers a valid `Profile`, salvaged field by field,
-never throwing and never null. `meta/profile.ts` is a pure function of its
+`read(input, seed)` always answers a valid `Profile`, salvaged field by
+field, never throwing and never null; a save that is no save at all
+(corrupt JSON, or not an object) is a new game on `seed`, the app's fresh
+one (`load`), so two corrupted games never meet the same crew. `meta/profile.ts` is a pure function of its
 input; `app/save.ts` is the only file that touches `localStorage`, which is
 why a dev session can be sealed off from the disk there.
 
@@ -53,8 +55,8 @@ why a dev session can be sealed off from the disk there.
 | v2 → v3 | the campaigns were reshaped: `held` (node ids) emptied |
 | v3 → v4 | the Cordon written into `owned`, since it is a find now |
 | v4 → v5 | the one kit handed to every survivor |
-| v5 → v6 | survivors became people: the crew off a seed, the first of each role taking that row's kit and record, a machine for a Relief opened by a dawn; outfits handed back as scrap; the fallen turned with nobody inside; `stats.survivors` → `stats.roles` |
-| v6 → v7 | a kit is a shield, a bag and a ball: each kit's first packed ball is the one its nights open with, and its bag keeps what its new size holds; the stash keeps every ball |
+| v5 → v6 | survivors became people: the crew off a seed, the first of each role taking that row's kit and record, a machine for a Relief opened by a dawn; the six old outfits handed back as scrap (`outfitRefund`), each once; the fallen turned with nobody inside; `stats.survivors` → `stats.roles` |
+| v6 → v7 | a kit is a shield, a bag and a ball: each kit's first packed ball that the stash holds is the one its nights open with, and its bag keeps what its new size holds; the stash keeps every ball |
 
 - **The salvage** (`meta/salvage.ts`, shared with the saved run): `count`
   (a finite non-negative integer — `NaN` and `Infinity` pass `typeof`),
@@ -64,7 +66,9 @@ why a dev session can be sealed off from the disk there.
   PERSON is kept whole or not at all (`personFrom`): without a seed they
   are nobody, and whatever else the save says wrongly is drawn again from
   the seed; a roster that salvages to nobody is the crew again; one on the
-  road holds out no longer than anyone can. A legacy save's seed is a hash
+  road holds out no longer than anyone can; a memorial entry is kept only
+  if it is scrapped exactly when its person is a kind that never `turns`
+  (a machine). A legacy save's seed is a hash
   of the save itself, so the same save is the same people until one is
   written. `read` ends in `derive` (`contractsAfter`, `grantStarters`), so a
   contract and a row's starters are as far along as the save says at boot.
@@ -81,9 +85,16 @@ why a dev session can be sealed off from the disk there.
   made, never trusted off the disk ([economy](economy-and-contracts.md)).
 - **What a row is** (`unlockedIn`) is DERIVED — owned, or a feat the counter
   already says. `personOf` finds someone by id (the one going out, else the
-  first); `withPerson` and `withKit` are the one writers; `kitOf` reads a
-  kit and `paddleFor` falls back to hands. The loop the rest make is
-  [the stash's](stash-and-fallen.md).
+  first); `withPerson` and `withKit` are the one writers, and write nobody
+  when the id is not on the roster (never the chosen survivor instead);
+  `kitOf` reads a kit and `paddleFor` falls back to hands. The loop the
+  rest make is [the stash's](stash-and-fallen.md).
+- **The records** (`meta/record.ts`): `RowRecord` per ball and shield (a
+  ball's is what fell to it, a shield's the whole board — folded by
+  [the run](run.md)), `NightRecord` per person and role, `PlaceRecord`;
+  and the count of balls by row that a stash, a bag and a night share
+  (`noBalls`, `ballsIn` with the Standard never counted, and `besideBall`,
+  what a bag holds beside the ball in play).
 - **The settings** (`meta/settings.ts`, `zb.settings`): a small record read
   the same way; each is a choice `CONFIG` holds the numbers behind. The old
   one-switch `sound` is read once more as the default the four levels

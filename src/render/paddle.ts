@@ -1,9 +1,10 @@
 // The paddle is a shield-bearer: the sim's box drawn as a survivor braced behind a
 // shield whose face is the box's front edge, posed by `bearer.ts`, in one cel draw
 // with the shield and the lit parts (rim, canisters, caps, visor) in an unlit
-// second. The survivor is a row dressed by `wear` onto a rig built at the widest
-// row's capacity; the shield is its row's build, laid out each frame at the live
-// width; and the rig is the HUD's pips and charges. See docs/systems/render-bearer.md.
+// second. The survivor is a person's look dressed by `wear` onto a rig built at the
+// kit's capacity (`people.gearMax`); the shield is its row's build, laid out each
+// frame at the live width; and the rig is the HUD's pips and charges. See
+// docs/systems/render-bearer.md.
 
 import {
   BoxGeometry, Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3,
@@ -11,7 +12,9 @@ import {
 import { CONFIG, type Look, type Motion, type PaddleKind, type PackKind } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { approach, clamp, lerp, smoothstep } from '../math.ts';
-import { B, BONES, BONE_COUNT, BONE_NAMES, SLOT, SLOTS, boxMatrix, compileSkeleton, onBox, shapeInto, type Skeleton, type Slot, type V3 } from './body.ts';
+import {
+  B, BONES, BONE_COUNT, BONE_NAMES, SLOT, SLOTS, bearerSkeleton, bearerSlots, bearerSurface, boxMatrix, gearOn, onBox, shapeInto, type Skeleton, type V3,
+} from './body.ts';
 import { bodyLight } from './bodylight.ts';
 import {
   CANISTER, bashPose, bouncePose, bracePose, catchPose, divePose, downPose, glancePose, leanPose, regripPose,
@@ -76,18 +79,16 @@ const I_VISOR = I_BRIDGE + 1;
 const I_LITPART = I_VISOR + 2;
 const N_LIGHT = I_LITPART + N_LITPART;
 
-/** a face part's role (`SurvivorGear.face`), 0 for gear that keeps still */
+/** a face part's role (`Gear.face`), 0 for gear that keeps still */
 const FACE = { eye: 1, iris: 2, brow: 3 } as const;
 const FC = CONFIG.render.paddle.bearer.face;
 /** the lens's yaw off the display pose's facing: the irises make it up, and the
  *  shield stands square to it */
 const LENS_YAW = CONFIG.studio.camera.yaw * Math.PI / 180;
 
-/** the bones a row may swing, in the order the rig's springs hold them */
+/** the bones a look may swing, in the order the rig's springs hold them */
 const CLOTH_BONES = ['hair', 'strap', 'tail'] as const;
 const CLOTH = CONFIG.render.cloth.bearer;
-/** a survivor's boots: the table's old boot colour, which no row restates */
-const BOOTS = 0x3a4046;
 
 const UP = new Vector3(0, 1, 0);
 const RIGHT = new Vector3(1, 0, 0);
@@ -109,10 +110,8 @@ export interface PaddleRig {
   paint(body: number | null): void;
   /** the shield drawn, if not the sim's: the live hero's, at its row's width, no perks */
   shield(kind: PaddleKind | null): void;
-  /** who is driving, for a row with a visor: the unit (lit) or the thumb (dim) */
+  /** who is driving, for a look with a visor: the unit (lit) or the thumb (dim) */
   drive(unit: boolean): void;
-  /** the studio's: the bearer without the shield. Never on in the game. */
-  bare(on: boolean): void;
   /** the studio's: the shield without the bearer, turned to face the lens. Never on in the game. */
   alone(on: boolean): void;
   /** the harness's way to see a dive to `side` (±1) without the sim producing one */
@@ -121,9 +120,9 @@ export interface PaddleRig {
   pack(kind: PackKind | null): void;
   /** the studio's: the pack alone on the bones a posed rig hangs it from. Never on in the game. */
   packOnly(on: boolean): void;
-  /** the display pose (the live hero, the studio's survivors): turned to face
-   *  the lens at ease, a waiting ball in the free hand, lit by the studio.
-   *  Never on while the board is seen. */
+  /** the display pose (the live hero): turned to face the lens at ease, a
+   *  waiting ball in the free hand, lit by the studio. Never on while the
+   *  board is seen. */
   showcase(on: boolean): void;
   /** a portrait's sitting (`Hero.still`): the display pose with empty hands,
    *  no shield and open eyes, snapped, for the one frame it is shot in */
@@ -170,7 +169,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   group.add(boxes);
   const lights = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff }), N_LIGHT);
   lights.frustumCulled = false;
-  // named: a survivor's portrait needs this mesh (the visor is the Relief's tell)
+  // named: the hero's pass and the studio find it by name (a shield's rim, a visor)
   lights.name = 'paddleLights';
   group.add(lights);
   const color = new Color();
@@ -185,10 +184,10 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   shadow.renderOrder = LAYER.shadow;
   group.add(shadow);
 
-  // ── the body: the first row dresses the rig until `wear` says otherwise ──
+  // ── the body: the table's, bare (`PLAIN`), until `wear` dresses it ──
   let row: Look = PLAIN;
   let M: Motion = row.motion;
-  let sk: Skeleton = compileSkeleton(row.build.height, row.build.girth, row.morph, row.build.bevel ?? 1);
+  let sk: Skeleton = bearerSkeleton(row);
   let s = sk.scale;
   let g = s * row.build.girth;
   const boxLocal: Matrix4[] = [];
@@ -203,13 +202,15 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   const gearRot: Quaternion[] = [];
   for (let j = 0; j < N_GEAR; j++) { gearPos.push(new Vector3()); gearSize.push(new Vector3()); gearRot.push(new Quaternion()); }
   const gearRole = new Uint8Array(N_GEAR);
+  const gearAt: V3 = [0, 0, 0];
+  const gearBox: V3 = [0, 0, 0];
   const gearSide = new Int8Array(N_GEAR);
   const gearTravel = new Float32Array(N_GEAR);
   const world: Matrix4[] = [];
   for (let i = 0; i < N; i++) world.push(new Matrix4());
   const base = SLOTS.map(() => new Color());
   const palette = base.map((c) => c.clone());
-  /** the cloth springs, four numbers a bone, and how the row swings and hangs each */
+  /** the cloth springs, four numbers a bone, and how the look swings and hangs each */
   const cloth = new Float32Array(CLOTH_BONES.length * 4);
   const clothOn = new Uint8Array(CLOTH_BONES.length);
   const clothSwing = new Float32Array(CLOTH_BONES.length);
@@ -227,7 +228,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   function dress(def: Look): void {
     row = def;
     M = def.motion;
-    sk = compileSkeleton(def.build.height, def.build.girth, def.morph, def.build.bevel ?? 1);
+    sk = bearerSkeleton(def);
     s = sk.scale;
     g = s * def.build.girth;
     for (let i = 0; i < N; i++) {
@@ -236,11 +237,13 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     for (let j = 0; j < N_GEAR; j++) {
       const d = def.gear[j];
       gearRole[j] = 0;
-      // a row's own box on the chest's back is left out: the pack stands there
+      // a look's own box on the chest's back is left out: the pack stands there
       if (!d || B[d.bone] === undefined || (d.bone === 'chest' && d.offset[2] >= PK.back)) { gearLocal[j].makeScale(0, 0, 0); gearBone[j] = 0; continue; }
       gearBone[j] = B[d.bone];
-      gearPos[j].set(d.offset[0] * g, d.offset[1] * s, d.offset[2] * g);
-      gearSize[j].set(d.size[0] * g, d.size[1] * s, d.size[2] * g);
+      // laid onto the wearer's own box: a garment cut for another body, a build's frame
+      gearOn(sk, def, d, gearAt, gearBox);
+      gearPos[j].fromArray(gearAt);
+      gearSize[j].fromArray(gearBox);
       if (d.rot) gearRot[j].setFromEuler(ePack.set(d.rot[0], d.rot[1], d.rot[2]));
       else gearRot[j].identity();
       gearLocal[j].compose(gearPos[j], gearRot[j], gearSize[j]);
@@ -261,15 +264,9 @@ export function createPaddleRig(stage: Stage): PaddleRig {
         gearTravel[j] = Math.max(0, (gearSize[k].x - gearSize[j].x) / 2);
       }
     }
-    // the horde's slot names on a jacket, trousers and gloves — annotated, so a new
-    // slot is one a survivor has to say
-    const [jacket, trousers, gloves] = def.palette;
-    const skin = def.skin ?? jacket;
-    const slots: Record<Slot, number> = {
-      skin, top: jacket, arm: def.bareArms ? skin : jacket, bottom: trousers, shin: trousers,
-      sleeve: def.bareArms ? skin : def.gauntlets ? gloves : jacket, hand: gloves, shoes: BOOTS, hair: jacket, accent: jacket, coat: jacket,
-    };
-    SLOTS.forEach((slot, i) => base[i].set(slots[slot]));
+    // the horde's slot names on a jacket, trousers and gloves, as the fallen wears them
+    const slots = bearerSlots(def);
+    SLOTS.forEach((slot, i) => base[i].set(slots[slot].c));
     for (let i = 0; i < N; i++) {
       const c = def.morph?.[BONE_NAMES[i]]?.color;
       boneBase[i] = c === undefined ? null : new Color(c);
@@ -278,7 +275,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     const bevelK = def.build.bevel ?? 1;
     const sa = f32(shapeAttr);
     sa.fill(0);
-    for (let i = 0; i < N; i++) shapeInto(sk, i, def.skin !== undefined && sk.slot[i] === SLOT.skin ? 2 : 1, sa, i);
+    // skin where the colour is the skin's: the face, bare arms, the nape
+    for (let i = 0; i < N; i++) shapeInto(sk, i, bearerSurface(def, sk, slots, i), sa, i);
     for (let j = 0; j < N_GEAR; j++) {
       const d = def.gear[j];
       const k = (N + j) * 4;
@@ -299,7 +297,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     cloth.fill(0);
     litTint = -1; // relit from the new base on the next frame
   }
-  // ── the pack: one build a tier, its boxes in their bones' frames at the row's
+  // ── the pack: one build a tier, its boxes in their bones' frames at the wearer's
   //    scale; a box may name its own bone (a strap, a belt) ──
   let pack: PackBuild = PK.tiers.backpack;
   let packBone = B.chest;
@@ -394,7 +392,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   /** the recall: a cleared board calls the ball home to the free hand; it carries
    *  its own gate, since rest gates the hold off (`held * set`) */
   let recall = 0;
-  /** the keeper's bob on her toes, and the machine's stepped scan */
+  /** the ready bounce on the toes (`Motion.bounce`), and the stepped scan (`Motion.idle`) */
   let bouncePhase = 0;
   let scanT = 0;
   let scanIdx = 0;
@@ -403,7 +401,6 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   let diveSide = 1;
   let diveX = 0;
   let driving = false;
-  let bare = false;
   let painted: number | null = null;
   let shieldOverride: PaddleKind | null = null;
   let alone = false;
@@ -617,7 +614,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     held += ((waiting || sim.phase === 'cleared' ? 1 : 0) - held) * approach(12, dt);
     if (show) held = waiting && !sitting ? 1 : 0;
 
-    // ── the events' envelopes, each the row's ──
+    // ── the events' envelopes, each the role's (`Look.motion`) ──
     catchT += dt; bashT += dt; glanceT += dt; slumpT += dt; serveT += dt; shoveT += dt; diveT += dt; blinkT += dt;
     const kick = ring(catchT, M.ring[0], M.ring[1], M.ring[2]) * catchMag * M.absorb;
     const bash = bashT < 0.12 ? smoothstep(bashT / 0.12) : 1 - smoothstep((bashT - 0.12) / 0.45);
@@ -719,9 +716,10 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     const lookTo = clamp(wantLook, -0.9, 0.9) * (1 - glance);
     look += (lookTo - look) * approach(M.look, dt);
     pitch += (clamp(wantPitch, -0.75, 0.1) * (1 - down) - pitch) * approach(M.look, dt);
-    // on show the ball goes up now and then from the free hand, and the head follows it
+    // on show the ball goes up now and then from the free hand, and the head follows
+    // it; a sitting's hands are empty, so nothing goes up
     const tossU = (time % SHOW.toss.every) / SHOW.toss.time;
-    const tossK = show && tossU < 1 ? 4 * tossU * (1 - tossU) : 0;
+    const tossK = show && !sitting && tossU < 1 ? 4 * tossU * (1 - tossU) : 0;
     // on show the head is the lens's: turned, the camera is on his left
     if (show) { look = SHOW.look.yaw; pitch = SHOW.look.pitch + SHOW.look.toss * tossK; }
     lookPose(t, look * (1 - kDown), pitch * (1 - kDown));
@@ -954,10 +952,11 @@ export function createPaddleRig(stage: Stage): PaddleRig {
         lights.setMatrixAt(I_VISOR + i, mDraw.makeScale(0, 0, 0));
       }
     }
-    // a bare bearer: the cel boxes are the last block, so the count drops the shield;
-    // the lit parts are not contiguous (canisters, visor stay): rim, bridge and caps are zeroed
-    boxes.count = bare || sitting || packOnly ? I_SHIELD : N_CEL;
-    if (bare || sitting || packOnly) {
+    // no shield (a sitting, the pack alone): the cel boxes are the last block, so the
+    // count drops it; the lit parts are not contiguous (canisters, visor stay): rim,
+    // bridge and caps are zeroed
+    boxes.count = sitting || packOnly ? I_SHIELD : N_CEL;
+    if (sitting || packOnly) {
       for (let i = 0; i < N_SEG; i++) lights.setMatrixAt(i, zeroM);
       lights.setMatrixAt(I_BRIDGE, zeroM);
       lights.setMatrixAt(I_CAP, zeroM);
@@ -1020,10 +1019,11 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       else color.set(frameC);
       lights.setColorAt(I_CAP + i, color);
     }
-    // the visor: lit for the unit, dim for the thumb, dark on an overrun, a blink on a lost ball
+    // the visor: lit for the unit, dim for the thumb, dark on an overrun, a blink on a
+    // lost ball; on show (the hero, a sitting) whatever the board under the screen did
     if (row.visor) {
       const blink = blinkT < 0.14 ? 1 : 0;
-      if (sim.phase === 'over' || blink) color.set(0x000000);
+      if (!show && (sim.phase === 'over' || blink)) color.set(0x000000);
       else color.set(driving ? row.visor.lit : row.visor.dim);
       lights.setColorAt(I_VISOR, color);
       lights.setColorAt(I_VISOR + 1, color);
@@ -1119,7 +1119,6 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     paint(body) { painted = body; },
     shield(kind) { shieldOverride = kind; },
     drive(unit) { driving = unit; },
-    bare(on) { bare = on; },
     // turned in `update`, about the paddle's centre: the face that met the horde meets the lens
     alone(on) { alone = on; },
     showcase(on) { showcase = on; },

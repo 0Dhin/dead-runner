@@ -9,9 +9,9 @@ import type { Ledger } from '../sim/types.ts';
 import type { Sim } from '../sim/sim.ts';
 import { MAX_BOARD_TICKS, type BoardLog, type Frame } from '../sim/replay.ts';
 import { boardFor } from './board.ts';
-import { afterMidnight, isSiege, nightFor, type Night, type NightNode } from './night.ts';
+import { afterMidnight, isSiege, nightFor, paysFor, type Night, type NightNode } from './night.ts';
 import { ids, isCount, isObj, isRow } from './salvage.ts';
-import { copyRecords, emptyRowRecord, recordsFor, type RowRecord } from './record.ts';
+import { copyRecords, emptyRowRecord, noBalls, recordsFor, type RowRecord } from './record.ts';
 import { marksOf } from '../config/marks.ts';
 import { clamp } from '../math.ts';
 
@@ -74,7 +74,8 @@ export interface RunOpts {
   fallen?: FallenOnRoad | null;
   /** a leg of a walk, and what it carries in */
   walk?: WalkLeg;
-  /** `?ball=`: this ball on every board, never spent (the ball test uses it) */
+  /** `?ball=`: this ball on every board of the night, never spent and with
+   *  no bag (the ball test uses it) */
   pinBall?: BallKind;
   /** rungs of Dread, only on Hard; the app decides what is open */
   dread?: number;
@@ -187,8 +188,8 @@ export class Run {
 
   /** reserved from the stash and still carried; the stash is settled off
    *  the two only when banked, so an unbanked night costs nothing */
-  readonly reserved: Record<BallKind, number> = noPack();
-  readonly carried: Record<BallKind, number> = noPack();
+  readonly reserved: Record<BallKind, number> = noBalls();
+  readonly carried: Record<BallKind, number> = noBalls();
   spent = 0;
   /** lives lost tonight whoever held the board, the Relief's too: each is a
    *  wound the bearer comes home with (`people.wounds`) */
@@ -361,26 +362,26 @@ export class Run {
     return ledger;
   }
 
-  /** The role's, the marks', the perks' and the traits' as one bag. The rule
-   *  is per field, not per bag — widths and rates multiply, pips and windows
-   *  take the best, charges add. A siege is played with no traits: the day's
+  /** The role's, the marks', the perks' and the traits' as one set of mods.
+   *  The rule is per field, not per source — widths and rates multiply, pips
+   *  and windows take the best, charges add. A siege is played with no traits: the day's
    *  contest is the same for everyone, and so is its role. */
   mods(ball?: BallKind): RunMods {
     const out = noMods();
-    const bags: Partial<RunMods>[] = [];
+    const parts: Partial<RunMods>[] = [];
     const role = CONFIG.roles[this.role].mods;
-    if (role) bags.push(role);
+    if (role) parts.push(role);
     if (!this.siege) {
       for (const id of this.bearer.traits) {
         const t = CONFIG.traits[id];
-        if (t.mods) bags.push(t.mods);
-        if (t.hours) bags.push(afterMidnight(this.node.hour) ? t.hours.after : t.hours.before);
+        if (t.mods) parts.push(t.mods);
+        if (t.hours) parts.push(afterMidnight(this.node.hour) ? t.hours.after : t.hours.before);
       }
     }
     for (const row of [ball, this.paddleKind]) {
       if (!row) continue;
       const n = Math.min(this.marks[row] ?? 0, marksOf(row).length);
-      for (let i = 0; i < n; i++) bags.push(marksOf(row)[i].mods);
+      for (let i = 0; i < n; i++) parts.push(marksOf(row)[i].mods);
     }
     for (const id of this.perks) {
       const def = CONFIG.perks[id];
@@ -388,9 +389,9 @@ export class Run {
       // a ball's perk only on that ball: two rows share `vs`, so the sim's
       // "only a row with the verb reads it" is not enough
       if (def.ball && def.ball !== ball) continue;
-      bags.push(def.mods);
+      parts.push(def.mods);
     }
-    for (const m of bags) {
+    for (const m of parts) {
       if (m.paddle) out.paddle *= m.paddle;
       if (m.pace) out.pace *= m.pace;
       if (m.shield) out.shield = Math.max(out.shield, m.shield);
@@ -523,16 +524,30 @@ export class Run {
     // a board the Relief held banks nothing, but what it lost is real
     const struck = this.watch === 'relief';
     if (!struck) {
-      // points are the score at the end less at the opening
-      for (const rec of [this.totals.byBall[sim.ballKind], this.totals.byPaddle[sim.paddleKind]]) {
-        if (!rec) continue;
-        rec.boards++;
-        if (cleared) rec.cleared++;
-        rec.kills += sim.stats.kills;
-        rec.hits += sim.stats.hits;
-        rec.breaches += sim.stats.breaches;
-        rec.ballsLost += sim.stats.ballsLost;
-        rec.points += Math.max(0, sim.score - this.score);
+      // the shield's is the whole board, points the score at the end less at
+      // the opening; a ball's is what fell to it, and the board is every
+      // ball's that was served on it (the one it opened on, if none was)
+      const sh = this.totals.byPaddle[sim.paddleKind];
+      sh.boards++;
+      if (cleared) sh.cleared++;
+      sh.kills += sim.stats.kills;
+      sh.hits += sim.stats.hits;
+      sh.breaches += sim.stats.breaches;
+      sh.ballsLost += sim.stats.ballsLost;
+      sh.points += Math.max(0, sim.score - this.score);
+      const served = BALL_KINDS.some((k) => sim.stats.byBall[k].played > 0);
+      for (const k of BALL_KINDS) {
+        const t = sim.stats.byBall[k];
+        const rec = this.totals.byBall[k];
+        if (t.played > 0 || (!served && k === sim.ballKind)) {
+          rec.boards++;
+          if (cleared) rec.cleared++;
+        }
+        rec.kills += t.kills;
+        rec.hits += t.hits;
+        rec.breaches += t.breaches;
+        rec.ballsLost += t.ballsLost;
+        rec.points += t.points;
       }
       this.score = sim.score;
       this.totals.kills += sim.stats.kills;
@@ -566,17 +581,18 @@ export class Run {
   private meetFallen(sim: Sim, over: boolean): void {
     if (!this.fallenOn() || !this.fallen!.turned || !over) return;
     this.fallenMet = true;
-    if (sim.stats.fallen === 1 && this.fallen) {
-      this.recovered = { balls: { ...this.fallen.balls }, scrap: this.fallen.scrap, paddle: this.fallen.paddle !== 'hands' ? this.fallen.paddle : null };
-      // a bearer with no shield takes the recovered one up at once
-      if (this.paddleKind === 'hands' && this.recovered.paddle) this.paddleKind = this.recovered.paddle;
-    }
+    if (sim.stats.fallen === 1) this.takeBack(this.fallen!);
   }
 
   private bringHome(): void {
-    const f = this.fallen!;
     this.fallenMet = true;
     this.rescued = true;
+    this.takeBack(this.fallen!);
+  }
+
+  /** what the fallen carried, taken back; a bearer with no shield takes up
+   *  theirs at once */
+  private takeBack(f: FallenOnRoad): void {
     this.recovered = { balls: { ...f.balls }, scrap: f.scrap, paddle: f.paddle !== 'hands' ? f.paddle : null };
     if (this.paddleKind === 'hands' && this.recovered.paddle) this.paddleKind = this.recovered.paddle;
   }
@@ -599,9 +615,8 @@ export class Run {
    *  what is seen is what is paid. A draft is dealt off what the board
    *  spends, so it is never seen ahead. */
   ahead(node: NightNode, owned: readonly string[], mine: readonly BallKind[]): Ahead {
-    const pays = CONFIG.night.types[node.type].pays;
-    // a bare bearer's shelter is a find (`finish`)
-    const finds = pays === 'find' || (pays === 'shield' && this.paddleKind === 'hands');
+    const pays = paysFor(node, this.paddleKind === 'hands');
+    const finds = pays === 'find';
     const find = finds ? this.find(owned, node) : null;
     const cache = finds && !find ? this.cache(mine, node) : null;
     return {
@@ -648,11 +663,12 @@ export class Run {
     // the hard road's scrap, on clearing; its score half is the sim's
     // multiplier
     if (this.node.hard && !struck) this.pay('hardRoad', CONFIG.night.hardRoad.scrap);
-    const pays = CONFIG.night.types[this.node.type].pays;
-    // a shelter's pips land whoever held the board, but a draft or a find is
-    // the thumb's to earn. A bare bearer's shelter is a find instead (its
-    // pips would land on nothing), and `find` hands over the Cordon
-    if (pays === 'shield' && this.paddleKind === 'hands') this.owed = 'find';
+    // a shelter pays whoever held the board, its pips or for a bare bearer
+    // its find (`find` hands over the Cordon); a draft or any other find is
+    // the thumb's to earn
+    const shelter = CONFIG.night.types[this.node.type].pays === 'shield';
+    const pays = paysFor(this.node, this.paddleKind === 'hands');
+    if (shelter && pays === 'find') this.owed = 'find';
     else if (pays === 'shield') this.shield = Math.min(this.pips(), this.shield + CONFIG.night.pay.shield);
     // a trader's stall opens whoever held the board
     else if (pays === 'trade' || (pays !== 'none' && !struck)) this.owed = pays;
@@ -983,11 +999,10 @@ export const noMods = (): RunMods => ({
   contact: 1, charges: 0, paddleGain: 1,
 });
 
-const noPack = (): Record<BallKind, number> => recordsFor(BALL_KINDS, () => 0);
 
 function readPack(raw: unknown): Record<BallKind, number> | null {
   if (!isObj(raw)) return null;
-  const out = noPack();
+  const out = noBalls();
   for (const k of BALL_KINDS) {
     const n = countOrZero(raw[k]);
     if (n === undefined) return null;
@@ -1074,7 +1089,7 @@ function readTotals(raw: unknown): Totals | null {
 /** a number as JSON left it: NaN (a target of "none") comes back as null */
 const finiteOr = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 
-/** a bag of numbers off a disk: a field the log predates is the row as
+/** mods off a disk: a field the log predates is the row as
  *  written, one present must be a number; null for anything else */
 function readMods(raw: unknown): RunMods | null {
   if (!isObj(raw)) return null;

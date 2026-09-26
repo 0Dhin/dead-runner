@@ -6,7 +6,7 @@ import { CONFIG, type NodeType } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
 import { campaignSeed, nightFor, type NightNode, lengthOf } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
-import { autoRun } from './helpers.ts';
+import { autoRun, clearedSim } from './helpers.ts';
 
 const SEEDS = [1, 7, 42, 99, 12345, 888, 31337, 5];
 
@@ -18,10 +18,7 @@ const nodeOf = (type: NodeType): NightNode => ({
 
 /** a board that was cleared without costing anything, so the only thing that
  *  can move the ledger is what the node pays */
-const clearedFree = (): Sim => ({
-  phase: 'cleared', lives: 3, score: 10, shield: 1, stars: 3, tick: 600,
-  stats: { kills: 1, killsBy: { walker: 1, runner: 0, brute: 0 }, hits: 1, breaches: 0, ballsLost: 0, livesLost: 0, drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0 },
-} as Sim);
+const clearedFree = (): Sim => clearedSim({ score: 10, shield: 1, kills: 1, hits: 1 });
 
 /** play the board on the run's current node to its end */
 function playBoard(run: Run, sim: Sim): number {
@@ -218,7 +215,8 @@ describe('a run through a night', () => {
 // ── a night left for now, and come back to ────────────────────────────────
 
 import { RUN_SAVE_VERSION, type SavedRun } from '../src/meta/run.ts';
-import { Recorder, logOf } from '../src/sim/replay.ts';
+import { Recorder, logOf, rebuild } from '../src/sim/replay.ts';
+import { noBalls } from '../src/meta/record.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
 import type { SimInput } from '../src/sim/types.ts';
 
@@ -292,6 +290,24 @@ describe('a night left for now', () => {
     }
     expect(back!.board!.ledger).toEqual(opened);
     expect(back!.board!.hash).toBe(saved.board!.hash);
+  });
+
+  it('saved mid-board with a bag and a switch in its log, it rebuilds hash for hash; a kind carried with no numbers is no bag', () => {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 7, ball: 'frost', pack: { ...noBalls(), frost: 2, wildfire: 1 } });
+    const opened = run.ledger();
+    const sim = new Sim(run.seed, run.board(), opened);
+    const rec = new Recorder();
+    const input: SimInput = { move: 0, target: NaN, launch: false };
+    for (let t = 0; t < 900; t++) { autopilot(sim, input); input.swap = t === 0; rec.record(sim.tick, input); sim.step(input); }
+    expect(sim.ballKind).toBe('wildfire');
+    const saved = run.save(logOf(sim, opened, rec.frames));
+    const back = Run.restore(viaJson(saved))!;
+    expect(back.board!.ledger.bag).toEqual(opened.bag);
+    expect(back.board!.frames.some((f) => f.swap)).toBe(true);
+    expect(rebuild(back.run.seed, back.run.board(), back.board!)).not.toBeNull();
+    const bad = viaJson(saved) as { board: { ledger: { bag: { mods: Record<string, unknown> } } } };
+    delete bad.board.ledger.bag.mods.wildfire;
+    expect(Run.restore(bad)!.board).toBeNull();
   });
 
   it('a row swapped between boards is the next board’s, and only the next board’s', () => {

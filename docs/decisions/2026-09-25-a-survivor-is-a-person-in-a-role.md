@@ -50,6 +50,9 @@ save small.
 - A contract names a role, never a person; records per person live on
   the roster.
 
+It changes one clause each of [a row's art is a capture](2026-09-18-a-rows-art-is-a-capture.md)
+and [the hero faces the lens](2026-09-24-the-hero-faces-the-lens.md): no survivor's portrait is shot.
+
 **Not taken.**
 - Stats that differ by gender: presentation is looks, names and pronouns.
 - A stronger veteran: it would break the sidegrade law and double the tuning.

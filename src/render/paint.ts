@@ -1,5 +1,6 @@
-// Pixels made by hand: the colour arithmetic and baked textures more than one
-// module needs. A helper with one caller stays with its caller.
+// Pixels made by hand: the baked textures and shader literals more than one
+// module needs (a hex colour's arithmetic is `math.ts`'s, which the meta
+// shares). A helper with one caller stays with its caller.
 
 import { DataTexture, LinearFilter, RGBAFormat } from 'three';
 import { clamp } from '../math.ts';
@@ -9,12 +10,6 @@ export const toByte = (v: number): number => clamp(Math.round(v * 255), 0, 255);
 
 /** a GLSL float literal: always with a point, which GLSL ES demands and `String(2)` omits */
 export const glsl = (n: number): string => n.toFixed(5);
-
-/** a packed 0xRRGGBB with each channel scaled and clamped */
-export function scaleHex(c: number, k: readonly [number, number, number]): number {
-  const ch = (v: number, m: number): number => clamp(Math.round(v * m), 0, 255);
-  return (ch((c >> 16) & 255, k[0]) << 16) | (ch((c >> 8) & 255, k[1]) << 8) | ch(c & 255, k[2]);
-}
 
 /**
  * a square white texture whose only content is its alpha, tinted at the material;

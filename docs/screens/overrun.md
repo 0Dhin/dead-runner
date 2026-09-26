@@ -25,9 +25,12 @@ KEEP comes before what you lost.
 - *Contracts done*.
 - *Survivors* (`newsOf`, [the survivors](../systems/survivors.md)): who is
   MISSING now and how many nights there are to bring them home; anyone
-  brought home, turned, laid to rest or lost tonight.
-- *On the road*: the board they fell on and what they have, *Waiting*.
-- *You lost* (danger): the score, the perks.
+  brought home, turned, laid to rest, lost or *Scrapped* tonight; and,
+  with nobody left at the Camp, the newcomer *Off the road*.
+- *On the road*: the board they fell on and what they have — the shield,
+  the bag, the scrap — *Waiting*.
+- *You lost* (danger): the score, the perks. A night given up says *You
+  left behind* over the same two, in no red.
 - The foot, pinned: **Try again** over *Home*.
 
 **A siege** is read against the day: *Overrun* or *You stood down*, the

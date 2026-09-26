@@ -64,6 +64,32 @@ export interface Stats {
   overEdge: number;
   /** the fallen on this board: 0 not met, 1 put down, 2 through the line */
   fallen: number;
+  /** the same tally by the ball it fell to: the ball in play, or for a
+   *  fire's kill the ball that lit it; `played` 1 once it has been served */
+  byBall: Record<BallKind, BallTally>;
+}
+
+export interface BallTally {
+  played: number;
+  kills: number;
+  hits: number;
+  breaches: number;
+  ballsLost: number;
+  points: number;
+}
+
+/** The next kind after `k` in the table's order, and round again, that the
+ *  bag still holds; `orStandard`: the Standard is one of them (a switch),
+ *  else it is only what is left once the bag is empty (a loss). The sim's
+ *  rule, and `npm run economy`'s. */
+export function nextInBag(carried: Record<BallKind, number>, k: BallKind, orStandard: boolean): BallKind {
+  const n = BALL_KINDS.length;
+  const at = BALL_KINDS.indexOf(k);
+  for (let d = 1; d <= n; d++) {
+    const c = BALL_KINDS[(at + d) % n];
+    if (c === 'standard' ? orStandard : carried[c] > 0) return c;
+  }
+  return 'standard';
 }
 
 export class Sim {
@@ -131,8 +157,10 @@ export class Sim {
    *  so what is alight burns on and what is slowed stays slow. */
   readonly fire = { ticks: 0, dps: 0, reach: 0, every: 0, chance: 0, decay: 0, min: 0, cap: 0, panic: 1 };
   chillPace = 1;
+  /** the ball whose fire it is: a fire's kill is its (`Stats.byBall`) */
+  private fireKind: BallKind = 'standard';
   /** The balls the bearer brought and still has, by kind (`Ledger.bag`),
-   *  and the bag of numbers each plays under: a rally lost spends the ball
+   *  and the mods each plays under: a rally lost spends the ball
    *  in play, and a waiting ball may be switched. No bag (a siege, a board
    *  the Relief holds, a bare sim): the one ball is the board's, never spent. */
   readonly carried = {} as Record<BallKind, number>;
@@ -141,14 +169,14 @@ export class Sim {
   swapHeld = false;
   /** the shield row, copied onto `paddle` at the opening */
   paddleKind: PaddleKind = 'cordon';
-  /** the bearer's role; its verb is copied onto `survivor`. Who they are,
+  /** the bearer's role; its verb is copied onto `verb`. Who they are,
    *  and who drives, are never here */
   role: RoleKind = 'sentry';
   /** the role's verb (`RoleVerb`), copied. The dive: how far past an end of
    *  the box a ball may be saved, how fast the shield must move toward it,
    *  and the ticks down after (`reach` 0 is a role without one). The bash:
    *  the ticks it waits, its shove and its stagger (`bashTicks` 0 is none) */
-  readonly survivor = { reach: 0, speed: 0, downTicks: 0, bashTicks: 0, bashForce: 0, bashStagger: 0 };
+  readonly verb = { reach: 0, speed: 0, downTicks: 0, bashTicks: 0, bashForce: 0, bashStagger: 0 };
   /** the tick the bearer is down until after a dive — the paddle frozen and
    *  blocking nothing; −1 standing */
   diveUntil = -1;
@@ -221,6 +249,7 @@ export class Sim {
   readonly stats: Stats = {
     kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0,
     drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0, dives: 0, bashes: 0, falls: 0, overEdge: 0, fallen: 0,
+    byBall: {} as Record<BallKind, BallTally>,
   };
 
   /** The board's hazards, copied into fixed slots by `startBoard`: blocks
@@ -291,6 +320,7 @@ export class Sim {
 
   constructor(seed: number, board: EncounterDef = CONFIG.run.calibration[0], ledger?: Ledger) {
     this.seed = seed >>> 0;
+    for (const k of BALL_KINDS) this.stats.byBall[k] = { played: 0, kills: 0, hits: 0, breaches: 0, ballsLost: 0, points: 0 };
     for (let i = 0; i < CONFIG.ball.maxBalls; i++) {
       this.balls.push({ id: i, kind: 'standard', alive: false, attached: false, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, r: CONFIG.ball.r, hold: 0, holdSpeed: 0, charge: 0 });
     }
@@ -344,7 +374,7 @@ export class Sim {
     const verb = CONFIG.roles[this.role].verb;
     const dive = verb?.kind === 'dive' ? verb : null;
     const bash = verb?.kind === 'bash' ? verb : null;
-    const sv = this.survivor;
+    const sv = this.verb;
     sv.reach = dive ? dive.reach : 0;
     sv.speed = dive ? dive.speed : 0;
     sv.downTicks = dive ? Math.round(dive.down * CONFIG.sim.hz) : 0;
@@ -361,7 +391,7 @@ export class Sim {
     if (bag && this.ballKind !== 'standard' && this.carried[this.ballKind] <= 0) this.ballKind = 'standard';
     this.fire.ticks = 0;
     this.chillPace = 1;
-    this.useBall(this.ballKind, m);
+    this.useBall(this.ballKind, bag ? bag.mods[this.ballKind] ?? m : m);
     // the shield row, copied; a perk's width multiplies the row's
     const row = CONFIG.paddles[this.paddleKind];
     const p = this.paddle;
@@ -457,6 +487,10 @@ export class Sim {
     this.stats.falls = 0;
     this.stats.overEdge = 0;
     this.stats.fallen = 0;
+    for (const k of BALL_KINDS) {
+      const t = this.stats.byBall[k];
+      t.played = t.kills = t.hits = t.breaches = t.ballsLost = t.points = 0;
+    }
     this.stats.startedAt = this.tick;
     this.stars = 0;
     this.threat = 0;
@@ -756,7 +790,8 @@ export class Sim {
       pd.w += clamp(target - pd.w, -step, step);
     }
     this.updatePaddle(input);
-    // a tap on the tray switches the waiting ball, on the tap and not while held
+    // the switch (the HUD's ball) puts in the next ball while one waits, on the
+    // press and not while held
     const swap = input.swap === true;
     if (swap && !this.swapHeld) this.swapBall();
     this.swapHeld = swap;
@@ -788,8 +823,8 @@ export class Sim {
   }
 
   /** Put a row in play: its numbers onto `ball`, and a fire's or a chill's
-   *  onto `fire` and `chillPace` only when it has one. `m` is the bag of
-   *  numbers it plays under, its own marks and perks in it. */
+   *  onto `fire` and `chillPace` only when it has one. `m` is the mods it
+   *  plays under, its own marks and perks in them. */
   private useBall(kind: BallKind, m: RunMods | undefined): void {
     this.ballKind = kind;
     const br = CONFIG.balls[kind];
@@ -812,6 +847,7 @@ export class Sim {
     if (bn) {
       const burn = m ? m.burn : 1;
       const f = this.fire;
+      this.fireKind = kind;
       f.ticks = Math.round(bn.seconds * burn * CONFIG.sim.hz);
       f.dps = bn.dps;
       f.reach = bn.reach * burn;
@@ -839,19 +875,6 @@ export class Sim {
     this.dropChance = CONFIG.drops.chance * (m ? m.drops : 1) * br.drops;
   }
 
-  /** the next kind after `k` in the table's order, and round again, that
-   *  the bag still holds; `orStandard`: the Standard is one of them (a
-   *  switch), else it is only what is left once the bag is empty (a loss) */
-  private nextBall(k: BallKind, orStandard: boolean): BallKind {
-    const n = BALL_KINDS.length;
-    const at = BALL_KINDS.indexOf(k);
-    for (let d = 1; d <= n; d++) {
-      const c = BALL_KINDS[(at + d) % n];
-      if (c === 'standard' ? orStandard : this.carried[c] > 0) return c;
-    }
-    return 'standard';
-  }
-
   /** A rally lost spends the ball in play, if it is one of the bag's; the
    *  next serve is another of its kind, else the next the bag still holds,
    *  else the Standard. */
@@ -861,7 +884,7 @@ export class Sim {
     this.carried[k]--;
     this.emit('spent', this.paddle.x, this.paddleTop(), 0, 0, 0, BALL_KINDS.indexOf(k));
     if (this.carried[k] === 0) {
-      const next = this.nextBall(k, false);
+      const next = nextInBag(this.carried, k, false);
       this.useBall(next, this.bagMods[next]);
     }
   }
@@ -871,24 +894,36 @@ export class Sim {
     return this.bagMods !== null;
   }
 
+  /** the bag holds a ball of its own, in play or still carried: with only the
+   *  Standard there is nothing to show or switch to */
+  get holdsOwn(): boolean {
+    if (!this.bagMods) return false;
+    if (this.ballKind !== 'standard') return true;
+    for (let i = 0; i < BALL_KINDS.length; i++) if (BALL_KINDS[i] !== 'standard' && this.carried[BALL_KINDS[i]] > 0) return true;
+    return false;
+  }
+
   /** a tap now would switch the ball: a bag, the ball waiting, and another
    *  ball to switch to */
   get switchable(): boolean {
-    return this.bagMods !== null && this.waits() && this.nextBall(this.ballKind, true) !== this.ballKind;
+    return this.bagMods !== null && this.waits() && nextInBag(this.carried, this.ballKind, true) !== this.ballKind;
   }
 
-  /** nothing in flight: the ball waits on the shield, or is still to come */
+  /** nothing in flight: the ball waits on the shield to be served, or is
+   *  still to come. A sticky catch (`holdSpeed`) is the rally, not a serve */
   private waits(): boolean {
     let alive = 0;
     for (const b of this.balls) if (b.alive && ++alive > 1) return false;
-    return alive === 0 || this.attachedBall() !== null;
+    if (alive === 0) return true;
+    const b = this.attachedBall();
+    return b !== null && b.holdSpeed === 0;
   }
 
-  /** A tap on the tray while the ball waits: the next ball the bag holds,
-   *  the Standard among them, is the one served. */
+  /** The switch while the ball waits: the next ball the bag holds, the
+   *  Standard among them, is the one served. */
   private swapBall(): void {
     if (!this.bagMods || !this.waits()) return;
-    const next = this.nextBall(this.ballKind, true);
+    const next = nextInBag(this.carried, this.ballKind, true);
     if (next === this.ballKind) return;
     this.useBall(next, this.bagMods[next]);
     const b = this.attachedBall();
@@ -966,6 +1001,7 @@ export class Sim {
       b.attached = false;
       b.hold = 0;
       b.holdSpeed = 0;
+      this.stats.byBall[b.kind].played = 1;
       launched = true;
       this.emit('launch', b.x, b.y, b.vx, b.vy, b.id);
     }
@@ -986,7 +1022,6 @@ export class Sim {
     const p = this.paddle;
     const cy = this.paddleTop();
     this.emit('pulse', p.x, cy, 0, 1, 0, a.charges);
-    const max = CONFIG.horde.knockMax;
     for (let i = 0; i < this.zombieCount; i++) {
       const z = this.zombies[i];
       if (!z.alive) continue;
@@ -999,13 +1034,20 @@ export class Sim {
       if (d > 1e-5) { dx /= d; dy /= d; } else { dx = 0; dy = 1; }
       // the bar faces up the lane, so that is mostly where the shove goes
       if (dy < 0.6) { dy = 0.6; const n = dhypot(dx, dy); dx /= n; dy /= n; }
-      z.kx = clamp(z.kx + dx * a.force, -max, max);
-      z.ky = clamp(z.ky + dy * a.force, -max, max);
-      z.staggerUntil = this.tick + a.staggerTicks;
-      if (z.vy > 0) z.vy = 0;
-      // a hit's own event, for the flinch and the debris; nothing was hurt
-      this.emit('hit', z.x, z.y, dx, dy, z.id, z.hp);
+      this.shove(z, dx, dy, a.force, a.staggerTicks);
     }
+  }
+
+  /** A body shoved along (dx, dy) through a hit's knockback channel, bounded
+   *  by `knockMax` so never a throw, staggered and stopped walking on; a
+   *  hit's own event says it, for the flinch. Nothing is hurt. */
+  private shove(z: Zombie, dx: number, dy: number, force: number, staggerTicks: number): void {
+    const max = CONFIG.horde.knockMax;
+    z.kx = clamp(z.kx + dx * force, -max, max);
+    z.ky = clamp(z.ky + dy * force, -max, max);
+    z.staggerUntil = this.tick + staggerTicks;
+    if (z.vy > 0) z.vy = 0;
+    this.emit('hit', z.x, z.y, dx, dy, z.id, z.hp);
   }
 
   // ── the horde ───────────────────────────────────────────────────────────
@@ -1289,7 +1331,7 @@ export class Sim {
     const { x0, x1 } = this.box;
     const owed = p.contact * this.dt;
     // the Brawler's bash, when it is ready: every body leaning this tick
-    const bashing = this.survivor.bashTicks > 0 && this.tick >= this.bashAt;
+    const bashing = this.verb.bashTicks > 0 && this.tick >= this.bashAt;
     let bashed = 0;
     for (let i = 0; i < this.zombieCount; i++) {
       const z = this.zombies[i];
@@ -1315,22 +1357,16 @@ export class Sim {
       }
     }
     if (bashed > 0) {
-      this.bashAt = this.tick + this.survivor.bashTicks;
+      this.bashAt = this.tick + this.verb.bashTicks;
       this.stats.bashes++;
       this.emit('bash', p.x, this.paddleTop(), 0, 1, 0, bashed);
     }
   }
 
-  /** One body shoved off the shield by the bash: straight up the lane
-   *  through a hit's knockback channel (bounded by `knockMax`, so never a
-   *  throw), staggered. No damage and no score. */
+  /** One body shoved off the shield by the bash, straight up the lane. No
+   *  damage and no score. */
   private bash(z: Zombie): void {
-    const max = CONFIG.horde.knockMax;
-    z.ky = clamp(z.ky + this.survivor.bashForce, -max, max);
-    z.staggerUntil = this.tick + this.survivor.bashStagger;
-    if (z.vy > 0) z.vy = 0;
-    // a hit's own event, sent straight up the lane from the bar: the flinch
-    this.emit('hit', z.x, z.y, 0, 1, z.id, z.hp);
+    this.shove(z, 0, 1, this.verb.bashForce, this.verb.bashStagger);
   }
 
   /** is the wall open at this y — a gap with no planks left, or a drop */
@@ -1365,6 +1401,7 @@ export class Sim {
     if (z.fallen) this.fallenDown(z);
     this.stats.kills++;
     this.stats.killsBy[z.type]++;
+    this.stats.byBall[this.ballKind].kills++;
     this.stats.falls++;
     this.award(z.def.score * CONFIG.board.hazard.fallScore);
     const c = this.corpses[this.corpseHead];
@@ -1421,6 +1458,7 @@ export class Sim {
       this.emit('fallen', z.x, z.y, 0, -1, z.id, 2);
     }
     this.stats.breaches++;
+    this.stats.byBall[this.ballKind].breaches++;
     this.emit('breach', z.x, z.y, 0, -1, z.id, this.shield);
     if (this.shield > 0) {
       this.shield--;
@@ -1662,12 +1700,12 @@ export class Sim {
       }
     }
 
-    // The dive (`SurvivorDef.dive`): a ball crossing the shield's top plane
+    // The dive (the role's verb, `RoleVerb`): a ball crossing the shield's top plane
     // past an end by at most `reach`, the shield moving toward it at `speed`
     // or more, is caught at the edge at the full angle, and the bearer goes
     // down for `downTicks`. The crossing reads `py` (the tick's opening
     // position), so a ball put back on the plane cannot dive twice.
-    const sv = this.survivor;
+    const sv = this.verb;
     if (sv.reach > 0 && this.tick >= this.diveUntil && b.vy < 0 && !b.attached) {
       const plane = py1 + b.r;
       if (b.py > plane && b.y <= plane) {
@@ -1804,10 +1842,12 @@ export class Sim {
     const down = this.gapFree && this.wallOpen(b.y) && (this.gapWall === 0 ? b.x < b.r : b.x > this.W - b.r);
     this.emit('ballLost', b.x, b.y, 0, 0, b.id, down ? 1 : 0);
     if (this.aliveBalls() > 0) return;
+    const lost = this.ballKind;
     this.spendBall();
     if (down) this.stats.overEdge++;
     else {
       this.stats.ballsLost++;
+      this.stats.byBall[lost].ballsLost++;
       this.loseLife(b.x, 0);
     }
     if (this.phase !== 'over') {
@@ -1821,6 +1861,7 @@ export class Sim {
   private zombieContact(b: Ball, z: Zombie, hx: number, hy: number, nx: number, ny: number): void {
     this.openPierce();
     this.stats.hits++;
+    this.stats.byBall[this.ballKind].hits++;
     z.lastHitBy = b.id;
     z.lastHitTick = this.tick;
     if (this.mods.blast > 0) {
@@ -2008,7 +2049,7 @@ export class Sim {
   // ── fire (`BallDef.burn`) ───────────────────────────────────────────────
 
   /** Set a body alight at generation `gen` (0 from the ball). Each
-   *  generation burns `burnDecay` × as long, and one under `burnMin` never
+   *  generation burns `fire.decay` × as long, and one under `fire.min` never
    *  catches — which is what ends a chain. A body already alight takes the
    *  longer fire and the lower generation. Returns whether a fire was lit. */
   private ignite(z: Zombie, gen: number): boolean {
@@ -2035,8 +2076,8 @@ export class Sim {
   /**
    * The fire's tick. A burning body takes `fire.dps` a second, spent a whole
    * point at a time (hp is an integer), and on its own clock tries to pass
-   * the fire to every neighbour within `burnReach`, rolling on the burning
-   * body's own stream, never past `burnCap` alight. Runs after the balls.
+   * the fire to every neighbour within `fire.reach`, rolling on the burning
+   * body's own stream, never past `fire.cap` alight. Runs after the balls.
    */
   private burn(): void {
     const f = this.fire;
@@ -2118,22 +2159,26 @@ export class Sim {
     }
   }
 
-  /** `by`: 0 the ball, 1 the fire, 2 an arc. On a pull row every kill is the
-   *  Void's, said as 3 */
+  /** `by`: 0 the ball, 1 the fire, 2 an arc. On a pull row every kill but
+   *  the fire's is the Void's, said as 3 */
   private kill(z: Zombie, dx: number, dy: number, by = 0): void {
     z.alive = false;
+    const byFire = by === 1;
+    const k = byFire ? this.fireKind : this.ballKind;
     if (z.fallen) this.fallenDown(z);
     this.stats.kills++;
     this.stats.killsBy[z.type]++;
+    this.stats.byBall[k].kills++;
     this.flightKills++;
-    this.award(z.def.score);
-    const byFire = by === 1;
+    this.award(z.def.score, k);
     const c = this.corpses[this.corpseHead];
     this.corpseHead = (this.corpseHead + 1) % this.corpses.length;
     c.used = true;
     c.fell = false;
     c.burned = byFire || this.tick < z.burnUntil;
-    c.taken = this.ball.pullReach > 0;
+    // the Void takes what it puts down; a fire burning on after a switch to
+    // it is still the fire's
+    c.taken = !byFire && this.ball.pullReach > 0;
     c.type = z.type;
     c.id = z.id;
     c.x = z.x;
@@ -2265,8 +2310,10 @@ export class Sim {
 
   /** Every score in the sim comes through here, so the multiplier is never
    *  forgotten and the score stays a whole number. */
-  private award(points: number): void {
-    this.score += Math.round(points * this.scoreMult);
+  private award(points: number, kind: BallKind = this.ballKind): void {
+    const n = Math.round(points * this.scoreMult);
+    this.score += n;
+    this.stats.byBall[kind].points += n;
   }
 
   // ── outcome ─────────────────────────────────────────────────────────────

@@ -3,7 +3,7 @@ kind: system
 title: The studio and the art
 status: current
 updated: 2026-09-25
-verified: cc9a47ed0c
+verified: ebc61f03d8
 source:
   - src/studio/studio.ts
   - src/studio/subjects.ts
@@ -56,8 +56,11 @@ has no file: their portrait is drawn at runtime by the app's own rig
   - A BODY is WALKED onto its mark (the gait rides distance), in slot 6 —
     slot 0 draws dark and short on the horde's per-body jitter.
   - A SHIELD is shot alone and turned to the lens; a PACK alone and
-    UNTURNED, the satchel small because a satchel is small, on one person
-    drawn the same every run (`BEARER`) so a re-shoot is the same picture.
+    UNTURNED, the satchel small because a satchel is small, fitted to one
+    bearer stated by the tables and never drawn from a seed
+    (`studio.bearer`: a Sentry in the masc body at the average build, in the
+    role's first kit), so a re-shoot is the same picture whatever the
+    people's tables draw.
   - A BALL is shot at a CRAWL: its stretch rides speed, and at a dead stop
     has no direction. A DROP is its form and its halo.
 - **The files**: WebP with alpha — lossy, and safe because WebP keeps alpha
@@ -79,18 +82,21 @@ A survivor is generated, so there is nothing to shoot ahead of time.
 `faceOf(who)` (`ui/faces.ts`) answers a plate at once, empty, and asks the
 app's painter for the still; the app queues SITTINGS and takes one a frame,
 only while a screen covers the board, where the rig is drawn for nobody but
-the lens: the rig wears the person (`lookOf`), sits (`PaddleRig.sit`: the
-display pose with empty hands, no shield and open eyes), and `Hero.still`
+the lens: the rig wears the person (`lookOf`) and the shield they would go
+out with and its paint (`Held`: dressed, never drawn, so gear coloured
+`'row'` takes their own accent), sits (`PaddleRig.sit`, [the
+bearer](render-bearer.md)), and `Hero.still`
 takes the frame at the studio's master size (`studio.size`), with the
 studio's light and the live hero's lens. The game's buffer has no alpha, so
 the rig is drawn twice with the hour's haze taken away, on black and on
 white, and the difference is its coverage. Each copy waits for the GPU to
 finish, since a copy can race the pass's last draws (a lens left unlit, or
 the bare clear); a pass that still comes back as the bare clear is drawn
-again, and a sitting that will not come out sits again a few times, then the
-plate keeps its ground. The still is kept for the session
-by who the person looks like (`sitterKey`), so two plates of one person are
-one sitting. A person stands on their jacket (`standOf`).
+again, and a sitting that will not come out sits again a few times, then
+gives up (`done(null)`): the plate keeps its ground and the key is freed, so
+the next ask sits again. The still is kept for the session by who the
+person looks like (`sitterKey`) and the shield and paint they sit with, so
+two plates of one person are one sitting. A person stands on their jacket (`standOf`).
 
 ## The rules it keeps
 

@@ -25,7 +25,8 @@ spent on it.
 - *Survivors* (`newsOf`, [the survivors](../systems/survivors.md)): a rank
   reached and the trait it brought (gold), the wounds the night cost and
   the lives they go out with next, anyone brought home, turned, laid to
-  rest or lost, and anyone who joined — a stranger from a shelter.
+  rest, lost or *Scrapped*, and anyone who joined — a stranger *From a
+  shelter*.
 - *The road you walked*: a row per board with its stars.
 - *What outlives it* — or *What you carry* when the dawn can walk on: the
   scrap banked with where it came from (`incomeLine`), the stash or the

@@ -9,11 +9,12 @@ import { boardFor, goodOn } from '../../meta/board.ts';
 import { clockOf, type NightNode } from '../../meta/night.ts';
 import { foundRow, type Ahead, type Run } from '../../meta/run.ts';
 import { person, shortName, type Person } from '../../meta/people.ts';
+import { besideBall } from '../../meta/record.ts';
 import { el } from '../el.ts';
 import { count, cssHex, hhmm, num } from '../format.ts';
 import { button, chip, group, row, sectionHeader, sheetBody, type NodeState } from '../kit/index.ts';
 import type { Screen, Shell } from '../shell.ts';
-import { hordeLine, levelChrome, levelRows, paysOf } from './level.ts';
+import { levelChrome, levelRows, otherRoadRow } from './level.ts';
 import { fitRoute, routeField, type RoadState, type RouteSpot } from './route.ts';
 import { packLine } from './loadout.ts';
 import { carried, kindName } from './people.ts';
@@ -149,8 +150,8 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
         group(row({
           kind: 'navigation',
           title: 'Loadout',
-          // the shield, and what is left of the bag
-          subtitle: packLine(run.carried) ? `Bag · ${packLine(run.carried)}` : 'Bag · only the Standard',
+          // the ball in play and what is left in the bag beside it
+          subtitle: bagLine(run),
           detail: CONFIG.paddles[run.paddleKind].name,
           onTap: a.onLoadout,
         })),
@@ -162,26 +163,15 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
 
 // ── W6 ────────────────────────────────────────────────────────────────────
 
-/** The road not taken, as a row: what makes routing a decision rather than a tap. */
+/** the road not taken from here, its sheet in place of this one */
 function otherRoad(run: Run, node: NightNode, a: NightActions, shell: Shell): HTMLElement | null {
   const other = run.node.roads.map((id) => run.night.nodes[id]).find((n) => n.id !== node.id);
-  if (!other) return null;
-  const def = CONFIG.night.types[other.type];
-  const pay = paysOf(other, run.paddleKind === 'hands');
-  // the other road's hazard rides its subtitle
-  const hz = boardFor(run.seed, other).hazardLine;
-  return group(row({
-    kind: 'navigation',
-    title: other.hard ? `${def.label} · the hard road` : def.label,
-    subtitle: hz ? `${hordeLine(other, run.seed)} · ${hz}` : hordeLine(other, run.seed),
-    chip: other.hard ? chip('Hard', 'danger') : pay ? chip(pay.text, pay.tone) : undefined,
-    onTap: () => { shell.pop(); shell.push(() => nodePreview(run, other, a, shell)); },
-  }));
+  return other ? otherRoadRow(other, run.seed, run.paddleKind === 'hands', () => { shell.pop(); shell.push(() => nodePreview(run, other, a, shell)); }) : null;
 }
 
 /** the fallen on this board, said where the road is chosen: holding out,
  *  to be brought home by clearing it, or turned, to be put down */
-export function fallenRow(run: Run, who: Person | null): HTMLElement | null {
+function fallenRow(run: Run, who: Person | null): HTMLElement | null {
   const f = run.fallen;
   if (!f) return null;
   const name = who ? shortName(who) : 'Your fallen';
@@ -191,19 +181,29 @@ export function fallenRow(run: Run, who: Person | null): HTMLElement | null {
     : row({ kind: 'plain', title: `${name} is holding out here`, subtitle: `Clear this board yourself to bring them home, with ${what}.`, chip: chip('Missing', 'tint') });
 }
 
-/** what the bag holds for this board, and which of it is right for it: the
- *  ball is switched on the shield before a serve, so this is a fact, not a
- *  choice. None on a siege, which carries the day's ball alone. */
-function bagRow(run: Run, node: NightNode): HTMLElement | null {
+/** the ball in play, and what the bag holds beside it: "Frost · Bag ·
+ *  Wildfire ×2" */
+const bagLine = (run: Run): string => {
+  const left = packLine(besideBall(run.carried, run.ballKind));
+  return `${CONFIG.balls[run.ballKind].name} · ${left ? `Bag · ${left}` : 'the bag empty'}`;
+};
+
+/** the ball in play and the bag beside it, and which of them is right for
+ *  this board: the ball is switched on the shield before a serve, so this is
+ *  a fact, not a choice. None on a siege, which carries the day's ball
+ *  alone; a board the Relief holds is played on the Standard, bag unopened. */
+function bagRow(run: Run, node: NightNode, held: boolean): HTMLElement | null {
   if (run.siege) return null;
-  const k = run.ballKind;
+  const k = held ? 'standard' : run.ballKind;
   const board = boardFor(run.seed, node);
   const good = BALL_KINDS.filter((b) => b !== 'standard' && run.carried[b] > 0 && goodOn(b, node, board)).map((b) => CONFIG.balls[b].name);
-  const inBag = packLine(run.carried);
+  const left = packLine(besideBall(run.carried, run.ballKind));
   return row({
     kind: 'value',
     title: 'In the bag',
-    subtitle: good.length ? `Good here: ${good.join(', ')}` : inBag || 'Only the Standard, which never runs out',
+    subtitle: held ? 'The Relief plays it on the Standard, and opens no bag.'
+      : good.length ? `Good here: ${good.join(', ')}`
+        : left || (k === 'standard' ? 'Only the Standard, which never runs out' : 'Nothing beside it'),
     detail: CONFIG.balls[k].name,
     icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(CONFIG.balls[k].core)}` }),
   });
@@ -230,7 +230,7 @@ function aheadRows(seen: Ahead, node: NightNode): Node[] {
   return rows.length ? [sectionHeader({ title: 'Scouted' }), group(...rows)] : [];
 }
 
-export function nodePreview(run: Run, node: NightNode, a: NightActions, shell: Shell): Screen {
+function nodePreview(run: Run, node: NightNode, a: NightActions, shell: Shell): Screen {
   const other = otherRoad(run, node, a, shell);
   const bare = run.paddleKind === 'hands';
 
@@ -253,7 +253,7 @@ export function nodePreview(run: Run, node: NightNode, a: NightActions, shell: S
           : null,
       ),
       ...(a.ahead ? aheadRows(a.ahead(node), node) : []),
-      group(bagRow(run, node)),
+      group(bagRow(run, node, a.holds?.(node) === true)),
       other ? el('div', { class: 'lv-other t-section', text: 'The other road' }) : null,
       other,
       button({ text: 'Walk this road', style: 'filled', role: 'primary', onTap: () => a.onWalk(node) }),

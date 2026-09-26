@@ -13,7 +13,9 @@ import { CONFIG, mergeMorph, type BoneMorph, type ClothPiece, type Look as Perso
 import type { Sim } from '../sim/sim.ts';
 import { f32, instanced, uploadFirst } from './instanced.ts';
 import type { Stage } from './stage.ts';
-import { B, BONE_COUNT, PARTS, PART_BONES_MAX, SLOT, SLOTS, boxMatrix, kindSkeleton, shapeInto, type Skeleton, type Slot } from './body.ts';
+import {
+  B, BONE_COUNT, PARTS, PART_BONES_MAX, SLOT, SLOTS, boxMatrix, clothesOf, kindSkeleton, shapeInto, surfaceOf, type Skeleton, type Slot, type Worn,
+} from './body.ts';
 import { type LightAttributes, glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
 import { shapeAttribute, shapedBoxGeometry, shapedDepthMaterial } from './shapebox.ts';
 import { bodyLight } from './bodylight.ts';
@@ -88,8 +90,6 @@ const SLUNG_MORPH: Record<string, BoneMorph> = {
 };
 const SLUNG = (1 << B.back) | (1 << B.strap);
 
-interface Worn { c: number; skin: boolean }
-
 /** every slot's colour and whether it is bare skin (the character light warms it);
  *  annotated, so a new slot must be answered by every look */
 function lookSlots(def: ZombieDef, o: Outfit, top: number): Record<Slot, Worn> {
@@ -115,19 +115,15 @@ function lookSlots(def: ZombieDef, o: Outfit, top: number): Record<Slot, Worn> {
   };
 }
 
-/** a fallen walker's colours in a person's palette: their jacket, trousers and
- *  gloves, and the walker's own grey skin — they have turned */
-function fallenSlots([jacket, trousers, gloves]: readonly [number, number, number]): Record<Slot, Worn> {
+/** a fallen walker's colours: the clothes the bearer wore (`clothesOf`), in the
+ *  walker's own grey skin and face — they have turned */
+function fallenSlots(who: Pick<PersonLook, 'palette' | 'bareArms' | 'gauntlets'>): Record<Slot, Worn> {
   const walker = CONFIG.zombies.walker;
-  const o: Outfit = { ...walker.outfits[0], top: [jacket], bottom: trousers, shin: 'bottom', sleeve: 'top', shoes: trousers };
-  const slots = lookSlots(walker, o, jacket);
-  slots.hand = { c: gloves, skin: false };
-  return slots;
+  return {
+    ...lookSlots(walker, walker.outfits[0], who.palette[0]),
+    ...clothesOf(who, { c: walker.skin, skin: true }, { c: walker.hands, skin: true }),
+  };
 }
-const fallenBase = (palette: readonly [number, number, number]): Color[] => {
-  const slots = fallenSlots(palette);
-  return SLOTS.map((slot) => new Color(slots[slot].c));
-};
 
 function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; count: Record<ZombieType, number>; fallen: number } {
   const looks: Look[] = [];
@@ -143,7 +139,7 @@ function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; count
       for (const top of o.top) {
         const slots = lookSlots(def, o, top);
         const kind = new Float32Array(N);
-        for (let i = 0; i < N; i++) kind[i] = sk.slot[i] >= 0 && slots[SLOTS[sk.slot[i]]].skin ? 2 : 1;
+        for (let i = 0; i < N; i++) kind[i] = surfaceOf(sk, i, slots);
         const base = SLOTS.map((slot) => new Color(slots[slot].c));
         looks.push({
           type: t, sk, locals, base, lit: base.map((c) => c.clone()), kind,
@@ -163,11 +159,12 @@ function buildLooks(): { looks: Look[]; first: Record<ZombieType, number>; count
   const sk = kindSkeleton(walker, { ...cut, morph: mergeMorph(cut.morph, SLUNG_MORPH) });
   const locals: Matrix4[] = [];
   for (let i = 0; i < N; i++) locals.push(boxMatrix(sk, i, new Matrix4()));
+  // …in a Sentry's first kit until someone falls (`Puppets.fallen` writes over it)
   const [j0, t0, g0] = CONFIG.roles.sentry.palettes[0];
-  const slots = fallenSlots([j0, t0, g0]);
+  const slots = fallenSlots({ palette: [j0, t0, g0] });
   const kind = new Float32Array(N);
-  for (let i = 0; i < N; i++) kind[i] = sk.slot[i] >= 0 && slots[SLOTS[sk.slot[i]]].skin ? 2 : 1;
-  const base = fallenBase([j0, t0, g0]);
+  for (let i = 0; i < N; i++) kind[i] = surfaceOf(sk, i, slots);
+  const base = SLOTS.map((slot) => new Color(slots[slot].c));
   const fallen = looks.length;
   looks.push({
     type: 'walker', sk, locals, base, lit: base.map((c) => c.clone()), kind,
@@ -508,9 +505,12 @@ export class Puppets {
   fallen(who: PersonLook | null, shield: PaddleKind | null = null): void {
     this.fallenOn = who !== null;
     if (who) {
+      // written over the look built once, the colours and where the skin shows
+      // (bare arms); a block takes the surfaces when it takes the look (`setShape`)
       const look = this.looks[this.fallenLook];
-      look.base = fallenBase(who.palette);
-      look.lit = look.base.map((c) => c.clone());
+      const slots = fallenSlots(who);
+      for (let i = 0; i < SLOTS.length; i++) look.base[i].set(slots[SLOTS[i]].c);
+      for (let i = 0; i < N; i++) look.kind[i] = surfaceOf(look.sk, i, slots);
       // relit on the next frame, whatever the hour
       this.litTint = -1;
     }

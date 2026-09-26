@@ -17,8 +17,9 @@ npm run levels -- --trait <id>
 
 Run 2026-09-25: every level at every difficulty on the Standard and the
 Cordon, the Sentry played by the autopilot, the trait folded as a night
-folds it (by each board's hour), the TOTALS read. None: 28 lives lost, 170
-bodies through. The noise is about eight lives either way.
+folds it (by each board's hour), the TOTALS read against none, which is
+[the levels' baseline](levels-bands.md). The noise is about eight lives
+either way.
 
 | Trait | Numbers | lives lost | through |
 |---|---|---|---|
@@ -38,12 +39,12 @@ bodies through. The noise is about eight lives either way.
 Every trait is inside the band. What set the numbers:
 
 - **Width is the dear dial.** At ×0.92–0.93 the price cost ten to sixteen
-  lives (Sapper 39, a harder-hitting trait 44), so every width price is
-  small.
+  lives, so every width price is small.
 - **A harder shove is a cost to the reference**, not a plus: knock ×1.3
   alone cost ten lives, and a softer one (×0.5 alone) about three. A trait
-  whose headline was a harder hit read as a plus and measured as a price,
-  so it was taken out; the Steel arm keeps its knock and measures in band.
+  whose headline is a harder hit reads as a plus and measures as a price
+  ([the roster log](../log/2026-09-25-the-roster.md) tells of one);
+  the Steel arm keeps its knock and measures in band.
 - **Fewer drops is a light price** (×0.85 alone, three lives), which is
   what Sapper pays for its blast.
 

@@ -5,14 +5,15 @@
 // ball the stash cannot spare is bought by the same tap. Every slot on the
 // loadout and a survivor's page opens one of these.
 
-import { BALL_KINDS, CONFIG, type BallKind } from '../../config.ts';
+import { BALL_KINDS, CONFIG, type BallKind, type PaddleKind } from '../../config.ts';
 import { type KitPatch, type Profile, ballFor, bagOf, freeStock, packKindFor, packSlots, unlockedBalls } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
+import { ballsIn } from '../../meta/record.ts';
 import { num } from '../format.ts';
 import { el } from '../el.ts';
 import { footnote, priced, sheetBody, slots, tile, type SlotOpts } from '../kit/index.ts';
 import type { Screen, Shell } from '../shell.ts';
-import { ballArt, packedCount, packedList, paddleTiles, type PaddleActions, type SurvivorActions } from './loadout.ts';
+import { ballArt, packedList, paddleTiles, type PaddleActions, type SurvivorActions } from './loadout.ts';
 import { survivorTiles } from './people.ts';
 
 interface PickerOpts {
@@ -45,8 +46,10 @@ function pickerSheet(o: PickerOpts): Screen {
   };
 }
 
-export const choosePaddle = (run: Run, profile: Profile, a: PaddleActions & { onClose(): void }): Screen =>
-  pickerSheet({ id: 'paddle', title: 'Choose a shield', tiles: paddleTiles(profile, run.paddleKind, a), onClose: a.onClose });
+/** `equipped`: the shield of whoever's strip it was opened from, tonight's
+ *  bearer's unless said */
+export const choosePaddle = (run: Run, profile: Profile, a: PaddleActions & { onClose(): void }, equipped: PaddleKind = run.paddleKind): Screen =>
+  pickerSheet({ id: 'paddle', title: 'Choose a shield', tiles: paddleTiles(profile, equipped, a), onClose: a.onClose });
 
 export const chooseSurvivor = (run: Run, profile: Profile, a: SurvivorActions & { onClose(): void }): Screen =>
   pickerSheet({ id: 'survivor', title: 'Who goes out', tiles: survivorTiles(profile, run.bearer.id, a), note: 'A wound is a life short, and heals a night someone else goes out.', onClose: a.onClose });
@@ -58,7 +61,7 @@ function stockTile(profile: Profile, k: BallKind, who: string, picked: boolean, 
   const free = freeStock(profile, k, who);
   const price = CONFIG.stash.price[k];
   const note: string | Node = k === 'standard' ? 'Never runs out'
-    : free > 0 ? `${num(free)} in the stash`
+    : free > 0 ? `${num(free)} to spare`
       : priced('Buy', price).label;
   const can = k === 'standard' || free > 0 || profile.scrap >= price;
   return tile({
@@ -69,16 +72,16 @@ function stockTile(profile: Profile, k: BallKind, who: string, picked: boolean, 
   });
 }
 
-export interface PackPickerActions {
+interface PackPickerActions {
   /** the bag as it should be after a tap: one more of a ball, or one fewer */
   onChange(next: Record<BallKind, number>): void;
   onClose(): void;
 }
 
 /** The bag picker: its slots across the top, each tapped out; every ball
- *  that is yours below, tapped in while there is room. */
-export function packPicker(bag: Record<BallKind, number>, profile: Profile, size: number, a: PackPickerActions, who: string = profile.survivor): Screen {
-  const packed = packedCount(bag);
+ *  that is yours but the Standard below, tapped in while there is room. */
+function packPicker(bag: Record<BallKind, number>, profile: Profile, size: number, a: PackPickerActions, who: string): Screen {
+  const packed = ballsIn(bag);
   const room = size - packed;
   const mine = unlockedBalls(profile).filter((k) => k !== 'standard');
   const items: SlotOpts[] = packedList(bag).map((k) => ({
@@ -100,14 +103,14 @@ export function packPicker(bag: Record<BallKind, number>, profile: Profile, size
   });
 }
 
-export interface BallPickerActions {
+interface BallPickerActions {
   /** the ball the night opens with: bought first where the stash has none */
   onPick(kind: BallKind): void;
   onClose(): void;
 }
 
 /** The ball slot's picker: the Standard and every ball that is yours. */
-export function ballPicker(profile: Profile, a: BallPickerActions, who: string = profile.survivor): Screen {
+function ballPicker(profile: Profile, a: BallPickerActions, who: string): Screen {
   const now = ballFor(profile, who);
   const tiles = BALL_KINDS.filter((k) => unlockedBalls(profile).includes(k))
     .map((k) => stockTile(profile, k, who, k === now, () => a.onPick(k)));

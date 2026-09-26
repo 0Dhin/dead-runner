@@ -3,7 +3,7 @@ kind: system
 title: The survivors
 status: current
 updated: 2026-09-25
-verified: e833de045d
+verified: 63f082971c
 source:
   - src/config/roles.ts
   - src/config/people.ts
@@ -35,7 +35,7 @@ the person, drawn from a seed and kept on the ROSTER, and theirs to lose.
 
 `CONFIG.roles` (`RoleDef`, keyed by `ROLE_KINDS`, the Sentry first): what a
 survivor plays as. A role carries at most ONE verb (`RoleVerb`), what it
-costs on the board (`mods`, a bag folded with the traits' in `Run.mods`, and
+costs on the board (`mods`, folded with the traits' in `Run.mods`, and
 on a siege too, where the role is the day's), its words, its nicknames, its
 motion, the garment it is known by and the palettes that garment is drawn
 in, and the kinds of person who may take it.
@@ -54,7 +54,7 @@ siege, which is never cleared and has no map. A role whose verb has not is
 never the day's (`kitPool`). A verb played off the board is still PAID FOR
 ON IT, where the levels can measure the price ([the roles](../measurements/roles.md)).
 The sim reads `Ledger.role` and nothing else about a survivor (`Sim.role`,
-its verb's numbers onto `Sim.survivor`); it never learns a name.
+its verb's numbers onto `Sim.verb`); it never learns a name.
 
 **A new role** is a row: its words, a verb of a kind that exists with its
 own numbers (or none), its price, its motion, garment, palettes and
@@ -73,8 +73,8 @@ the paddle frozen and blocking no body. `hashSim` folds `diveUntil`.
 **The bash (the Brawler).** In `blockAtPaddle`, when the bash is ready
 (`bashAt`, ready from the board's opening), every body leaning on the
 shield that tick is shoved straight up the lane at `force` through a hit's
-knockback channel (so never past `horde.knockMax`) and staggered for
-`stagger`; then it waits `every`. No damage, no score. `hashSim` folds
+knockback channel (so never past `horde.knockMax`; the one `shove` the
+Ram's pulse uses) and staggered for `stagger`; then it waits `every`. No damage, no score. `hashSim` folds
 `bashAt`. The price is the bar's `pace`.
 
 **The Relief is input, never sim.** `reliefHolds(profile, run)`: the role
@@ -108,29 +108,38 @@ again on every read, so a save keeps a number and not a model.
 
 **The look** (`meta/look.ts`, `lookOf(sitter)`) comes off the same seed on
 a stream of its own, so adding a draw to who a person is never moves how
-they look. The seed first chooses the FEATURES (`featuresOf`): a BUILD the
-body weights (`people.builds`: a height, a girth and bones scaled — lean,
-broad, heavy, stocky — and what is worn on a bone moves out or in with it),
-a head of the body's shapes, skin, irises, a hair style (bald and balding
+they look. The stream draws the role's garment first, in one of its
+palettes (trousers now and then from another), then the FEATURES
+(`featuresOf`): a BUILD the body weights (`people.builds`: a height, a
+girth and parts scaled, `BuildPart` — lean, broad, heavy, stocky), a head
+of the body's shapes, skin, irises, a hair style (bald and balding
 among them, a crest dyed now and then), what grows on the face (stubble to a
-full beard hanging below the jaw), now and then a scar or glasses. Then the
-role's garment in one of its palettes (trousers now and then from another).
+full beard hanging below the jaw), now and then a scar or glasses.
 Built off the head's own box: a feature on the front plane, hair the head
-grown by its depth. A look is memoised by sitter, since the rig dresses by
-identity (`PaddleRig.wear`); every look fits `people.gearMax`.
+grown by its depth. The look says only what it knows: the build's scale by
+bone (`Look.build.frame`), the box a garment's gear was cut on where it is
+not the wearer's own (`Look.cut`, the masc body's), and the skin's bones
+(`Look.flesh`, the nape; `bareArms`, a vest's). Laying the frame on the
+skeleton and fitting the gear to the wearer are
+[the rig's](render-bodies.md). A look is memoised by sitter, the least
+recently read going first past the cap, since the rig dresses by identity
+(`PaddleRig.wear`); every look fits `people.gearMax`.
 
 **Steel.** A cyborg's augment is the bare endoskeleton on the model: a
-forearm of rods and a piston with a steel hand, half the face a plate with a
-lens that always burns, or a window in the chest onto a reactor; half of
-them wear a plate in the scalp too. A machine is one of two chassis
+forearm of rods and a piston with a steel hand, worn in place of whatever
+the role has on that forearm; half the face a plate with a lens that always
+burns; or a window in the chest onto a reactor. Half of them wear a plate
+let into the scalp too, on top of the hair, and none where the hair stands
+up over the crown. A machine is one of two chassis
 (`BodyDef.chassis`): the riot UNIT behind a visor, or the ENDOSKELETON — a
 skull with a jaw and teeth, ribs, a spine and rods for limbs, its hardware
-the body's own gear. A machine's lit eyes (`Look.visor`) dim while the thumb
+the body's own gear — and now and then an antenna on the chest's top at the
+right shoulder, where no pack runs. A machine's lit eyes (`Look.visor`) dim while the thumb
 has the shield.
 
 **Traits** (`CONFIG.traits`) are SIDEGRADES like every row: a plus and its
 price, measured on the levels (`--trait`, [the measurement](../measurements/traits.md)),
-never reasoned. A board trait is a bag of `RunMods` folded where the perks'
+never reasoned. A board trait is `RunMods`, folded where the perks'
 are (`Run.mods`); an hour's trait turns at midnight (`afterMidnight`); a
 roster trait changes a rule the profile keeps (`roster.heal`, `roster.hold`)
 and pays on the board. Only dials that fold without a ceiling — width, knock
@@ -178,15 +187,13 @@ the gate off the game's seed and the day, each taken once, priced by kind
 someone at `people.shelter`, off a seed the night is handed. **Dismissed**,
 someone leaves for good and is not remembered; never the last. **Rebuilt**, a
 scrapped machine comes back off its core for `people.rebuild`: its name,
-record and traits, nothing in its hands.
+record and traits, and nothing in its hands — bare hands, an empty bag,
+the Standard.
 
 ## The siege's person
 
-On a siege the kit is THE DAY'S (`dailyKit` in `meta/kit.ts`): a role, a ball
-and a shield on a stream salted off the day's seed — never the Relief, a
-hidden row or the hands, drawn in that order since the standings replay off
-them — and then a human of the day to wear it, a name and a look only
-([lodge and siege](lodge-and-siege.md)).
+On a siege the kit and the person are THE DAY'S (`dailyKit`,
+[lodge and siege](lodge-and-siege.md)).
 
 ## Portraits
 
@@ -203,7 +210,7 @@ A person is not a row and has no file: their portrait is drawn at runtime
   build buries nothing; each chassis has its eyes; traits are sidegrades and
   never the pips; a person off a disk is salvaged — `test/people.test.ts`.
 - Rest and wounds, the road, the gate and bunks, mending and rebuilding,
-  the traits in the bag, the save from before people — `test/roster.test.ts`.
+  the traits in the mods, the save from before people — `test/roster.test.ts`.
 - The day's person — `test/kit.test.ts`.
 - A real-time watch is `scripts/smoke.mjs`'s to prove.
 

@@ -9,7 +9,7 @@ import { beatable, contractDone, contractShown, contractsReady, statOf, unlocked
 import { dropArt } from './loadout.ts';
 import { DRAG_FEELS, FRAME_RATES, QUALITIES, type Settings } from '../../meta/settings.ts';
 import { el, svg } from '../el.ts';
-import { count, cssHex, num } from '../format.ts';
+import { count, cssHex, hhmm, num } from '../format.ts';
 import { button, footnote, group, row, sectionHeader, segmented, sheetBody, type TabId } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { camp } from './camp.ts';
@@ -45,9 +45,9 @@ function featRows(c: Between, here: Page[]): (Node | null)[] {
   add(CONFIG.paddles, PADDLE_KINDS, unlockedPaddles(p), 'shield', (k) => paddlePage(k, from));
   if (!rows.length) return [];
   return [
-    sectionHeader({ title: 'Rows to earn' }),
+    sectionHeader({ title: 'Gear to earn' }),
     group(...rows),
-    footnote('A feat opens the row for good. No scrap: the row is the pay.'),
+    footnote('A feat opens it for good. No scrap: it is the pay.'),
   ];
 }
 
@@ -412,7 +412,7 @@ export function stats(c: Between): Screen {
       statTile('Perfect boards', num(p.stats.perfect), 'Not one through.'),
     ),
     nightSpark(p.stats.recent, p.stats.best),
-    // what the pack cost and what came back
+    // what the bag cost and what came back
     sectionHeader({ title: 'The bag' }),
     group(
       row({ kind: 'value', title: 'Balls lost', detail: num(p.stats.spent) }),
@@ -431,17 +431,14 @@ export function stats(c: Between): Screen {
     group(
       row({ kind: 'value', title: 'Time on the boards', detail: boardTime(p.stats.ticks) }),
       row({ kind: 'value', title: 'Hits landed', detail: num(p.stats.hits) }),
-      row({ kind: 'value', title: 'Balls lost', detail: num(p.stats.ballsLost) }),
+      row({ kind: 'value', title: 'Rallies lost', detail: num(p.stats.ballsLost) }),
       row({ kind: 'value', title: 'Nests cleared', detail: num(p.nests) }),
     ),
   );
 }
 
-/** hours past dusk as the clock reads it (`format.deepest` without the dash) */
-function deepestHour(pastDusk: number): string {
-  const h = (CONFIG.night.from + pastDusk) % 24;
-  return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
-}
+/** hours past dusk as the clock reads it */
+const deepestHour = (pastDusk: number): string => hhmm(CONFIG.night.from + pastDusk);
 
 // ── the tab bar's four ────────────────────────────────────────────────────
 

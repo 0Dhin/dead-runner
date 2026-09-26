@@ -1,10 +1,10 @@
-// The draft's mechanism: a perk is a row that writes a bag of numbers, and
+// The draft's mechanism: a perk is a row that writes numbers into the mods, and
 // the sim applies them without ever learning a perk's name.
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';
 import { Run } from '../src/meta/run.ts';
-import { noBalls } from '../src/meta/profile.ts';
+import { noBalls } from '../src/meta/record.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autoRun, cal, parkZombie, placeBall, stepN, ticks } from './helpers.ts';
 

@@ -3,7 +3,7 @@ kind: system
 title: The set — scenes and the dressing
 status: current
 updated: 2026-09-25
-verified: cc7baf9c2c
+verified: f1c6b042c6
 source:
   - src/render/set/dress.ts
   - src/render/set/props.ts
@@ -42,10 +42,13 @@ story ([decision](../decisions/2026-09-13-a-scene-changes-the-set-never-the-game
   Lodge.
 - **The dresser** (`dress.ts`, `props.ts`) walks the rules into a
   `Dressing` of typed arrays — every box's position, size, quaternion,
-  colour, flap, round flag, lamp light and direction. Seven rule kinds:
+  colour, flap, round flag, lamp light and direction. Eight rule kinds:
   `place` (optionally FACING a sim point — a bench faces something),
   `repeat`, `line` (the barricade, with what lies in its gap and runs along
-  its trip), `treeline`, `scatter`, `cluster`, `crossing`. A `PropDef` may
+  its trip), `treeline`, `scatter`, `cluster`, `facade` (the fronts behind
+  the pavement, mostly roof from this camera, windows only on the face
+  toward the paddle) and `crossing` (the junction's fronts across the
+  lane). A `PropDef` may
   `flee` (nosed toward the player), `topple`, lean, `wear` (worn dashes) or
   `react`; a `PropBox` may `roll`, `flap` or be `round`. `boxBounds` is how
   a test reads a footprint. `Dressing.pieces` records every piece that

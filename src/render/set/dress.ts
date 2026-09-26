@@ -11,12 +11,11 @@
 //   x < −gutter        −gutter … 0                 0 … W
 
 import { CONFIG, type DressRule, type LaneBarDef, type LaneBlockDef, type PropKind, type SceneDef, type Tilt, type WallGapDef } from '../../config.ts';
-import { type Quat, clamp, qAxisAngle, qMul, qRotate } from '../../math.ts';
+import { type Quat, clamp, mixHex, qAxisAngle, qMul, qRotate, scaleHex } from '../../math.ts';
 import { Prng } from '../../sim/prng.ts';
 import { PROPS, type PropBox, type PropDef, extent } from './props.ts';
 import { type Casters, type Lamp, type Shadow, casters, createCasters, lampAt, shadowAt } from './light.ts';
 import type { V3 } from '../body.ts';
-import { scaleHex } from '../paint.ts';
 
 const W = CONFIG.arena.w;
 const POOLS = CONFIG.pools;
@@ -204,13 +203,6 @@ const scratch: Shadow = { dx: 0, dy: -1, len: 0, alpha: 0 };
 const lamp: Lamp = { steady: 0, flicker: 0, dx: 0, dy: 0, dh: 1 };
 const cast: Casters = createCasters();
 
-const lift = (c: number, k: number): number => {
-  const r = (c >> 16) & 255;
-  const g = (c >> 8) & 255;
-  const b = c & 255;
-  return (Math.round(r + (255 - r) * k) << 16) | (Math.round(g + (255 - g) * k) << 8) | Math.round(b + (255 - b) * k);
-};
-
 const tiltOf = (rule: Tilt, r: Prng): [number, number] => [(rule.pitch ?? 0) + (rule.lean ? r.range(-rule.lean, rule.lean) : 0), rule.roll ?? 0];
 
 /** the yaw that points a prop's front (+z, landing on sim (sin yaw,
@@ -294,13 +286,6 @@ export function boxBounds(d: Dressing, i: number): { ex: number; ey: number; top
     bottom = Math.min(bottom, d.h[i] + v3[1]);
   }
   return { ex, ey, top, bottom };
-}
-
-function dimColor(c: number, k: number): number {
-  const r = Math.round(((c >> 16) & 255) * k);
-  const g = Math.round(((c >> 8) & 255) * k);
-  const b = Math.round((c & 255) * k);
-  return (r << 16) | (g << 8) | b;
 }
 
 /** a leaf's colour swung light/dark and warm/cool per box; `up` (0..1 in the
@@ -448,7 +433,7 @@ function put(
     if (leaf) color = lotColor(color, r, up);
     qRotate(q, b.at[0] * scale, b.at[1] * scale, b.at[2] * scale, v3);
     const size: V3 = [b.size[0] * scale, b.size[1] * scale, b.size[2] * scale * wearLen];
-    pushBox(out, x + v3[0], h + v3[1], y - v3[2], size, boxQuat(q, b), wearDim !== 1 ? dimColor(color, wearDim) : color, lit, b.round);
+    pushBox(out, x + v3[0], h + v3[1], y - v3[2], size, boxQuat(q, b), wearDim !== 1 ? scaleHex(color, [wearDim, wearDim, wearDim]) : color, lit, b.round);
     const i = out.n - 1;
     if (leaf && crown) {
       out.crownX[i] = cx;
@@ -646,7 +631,7 @@ function facade(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule:
       const hgt = r.range(rule.height[0], rule.height[1]);
       const paint = r.pick(rule.paints);
       pushBox(out, cx, hgt / 2, y + w / 2, [rule.depth, hgt, w], UPRIGHT, paint, false);
-      pushBox(out, cx, hgt + 0.11, y + w / 2, [rule.depth + 0.12, 0.22, w + 0.04], UPRIGHT, lift(paint, 0.12), false);
+      pushBox(out, cx, hgt + 0.11, y + w / 2, [rule.depth + 0.12, 0.22, w + 0.04], UPRIGHT, mixHex(paint, 0xffffff, 0.12), false);
       pushBox(out, cx, hgt + 0.03, y + w / 2, [rule.depth - 0.4, 0.06, w - 0.4], UPRIGHT, r.pick(rule.roofPaints), false);
       const x0 = right ? front + 0.7 : front - 0.7;
       const step = right ? 1.15 : -1.15;
@@ -690,7 +675,7 @@ function crossing(out: Dressing, rule: Extract<DressRule, { rule: 'crossing' }>,
     const paint = r.pick(rule.paints);
     const cx = x + w / 2;
     pushBox(out, cx, hgt / 2, cy, [w, hgt, rule.depth], UPRIGHT, paint, false);
-    pushBox(out, cx, hgt + 0.11, cy, [w + 0.04, 0.22, rule.depth + 0.12], UPRIGHT, lift(paint, 0.12), false);
+    pushBox(out, cx, hgt + 0.11, cy, [w + 0.04, 0.22, rule.depth + 0.12], UPRIGHT, mixHex(paint, 0xffffff, 0.12), false);
     pushBox(out, cx, hgt + 0.03, cy, [w - 0.4, 0.06, rule.depth - 0.4], UPRIGHT, r.pick(rule.roofPaints), false);
     for (let row = 1.6; row + 0.45 < hgt; row += 1.35) {
       for (let col = 0; col < 8; col++) {

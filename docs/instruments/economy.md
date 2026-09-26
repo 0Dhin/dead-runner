@@ -3,7 +3,7 @@ kind: instrument
 title: economy — how many days a row costs, and whether scrap keeps a job
 status: current
 updated: 2026-09-25
-verified: 057e405134
+verified: 5c5c589206
 command: npm run economy
 source:
   - scripts/economy.ts
@@ -20,12 +20,12 @@ contract taken the day it is done. Each sends out whoever is least
 wounded, buys the cheapest row the day they can, takes in the cheapest
 recruit when the Camp is down to one, keeps balls stocked, fills the kit of
 whoever goes out (the ball the stash holds most of to open with, the bag
-after it), serves a bag ball whenever the bag holds one, walks on from some
-dawns, goes back for a fallen,
+after it), serves a ball of the bag on every board while it holds one,
+buys at a trader's stall, walks on from some dawns, goes back for a fallen,
 and once the shelf is theirs buys paint, mends whoever goes out, fills the
 bunks with recruits and builds more. It prints the day each row was bought,
-the split of scrap by source, balls, looks and people, what sits idle, and
-PASS/FAIL per player. About forty seconds.
+the split of scrap by source, balls, the stall, looks and people, what sits
+idle, and PASS/FAIL per player. About a minute.
 
 **How to run it.** `npm run economy` (63 days); `--days 21` the quick look;
 `--dawn 0.8` scales how often the players reach dawn; `--seed N` moves their
@@ -43,10 +43,14 @@ luck by about two days.
 
 **What it cannot feel.** THE PLAYER IS THE MODEL, NOT THE SIM: what a board
 yields is measured; how often a player reaches dawn, takes the hard road,
-skips a draft, walks on or serves a ball is ASSUMED (`PLAYERS`) and
-printed. The reference never misses, so what a ball is lost to is ASSUMED
-too: `LOST`, the rallies the reference that can miss loses a board, each
-spending the ball in play. Whether a price feels fair. Move a price, a pay or a contract and
-run this before believing it.
+skips a draft or walks on is ASSUMED, a row per player in `PLAYERS`. So is
+what they do with a board: the ball served is `pickBall`'s one rule (the
+ball *Good here*, else the one the bag holds most of, the Standard once it
+is empty), and the stall sells them every ware `Run.canBuy` allows,
+cheapest first, out of the night's own scrap. The reference never misses,
+so what a ball is lost to is ASSUMED too: `LOST`, the rallies the reference
+that can miss loses a board, each spending the ball in play, the next taken
+in the sim's own order (`nextInBag`). Whether a price feels fair. Move a
+price, a pay or a contract and run this before believing it.
 
 **Its numbers**: [economy](../measurements/economy.md).

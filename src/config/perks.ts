@@ -51,7 +51,7 @@ import type { ZombieType } from './zombies.ts';
 export type ContractStat =
   | 'boards' | 'kills' | 'dawns' | 'nests' | 'deepest' | 'collection' | 'overruns'
   | 'nights' | 'hits' | 'perfect' | 'drops' | 'cleared' | 'held' | 'balls' | 'shields'
-  // balls played off the pack, fallen put down, the most places one walk reached dawn in
+  // balls of the bag lost, turned fallen put down, the most places one walk reached dawn in
   | 'spent' | 'recovered' | 'walked';
 
 /** Which of a counter: each names a row the profile already keeps a record
@@ -119,7 +119,7 @@ export interface PerkDef {
   tier: PerkTier;
   /** where it shows — the glyph every surface leads with */
   slot: PerkSlot;
-  /** written into the run's bag for every board after it is taken */
+  /** written into the run's mods for every board after it is taken */
   mods?: Partial<RunMods>;
   /** …or paid once on taking it, since a life is not a per-board number;
    *  `pack` is one more of every ball the pack holds */
@@ -173,9 +173,9 @@ export const CONTRACTS: Record<string, ContractDef> = {
   smallHours: { name: 'The small hours', line: 'Reach 03:00 in one night.', stat: 'deepest', n: 5, pay: 40, group: 'night' },
   firstLight: { name: 'First light', line: 'Walk one night all the way to dawn.', stat: 'dawns', n: 1, pay: 60, group: 'night' },
   regular: { name: 'Regular', line: 'Reach dawn five times.', stat: 'dawns', n: 5, pay: 100, group: 'night', after: 'firstLight' },
-  // ── the loop: the pack spent, the fallen found, the walk ──
-  spendthrift: { name: 'Spendthrift', line: 'Lose twenty-five balls past the shield.', stat: 'spent', n: 25, pay: 60, group: 'night' },
-  quartermaster: { name: 'Quartermaster', line: 'Lose a hundred balls past the shield.', stat: 'spent', n: 100, pay: 120, group: 'night', after: 'spendthrift' },
+  // ── the loop: the bag spent, the fallen found, the walk ──
+  spendthrift: { name: 'Spendthrift', line: 'Lose twenty-five balls from your bag.', stat: 'spent', n: 25, pay: 60, group: 'night' },
+  quartermaster: { name: 'Quartermaster', line: 'Lose a hundred balls from your bag.', stat: 'spent', n: 100, pay: 120, group: 'night', after: 'spendthrift' },
   homeAgain: { name: 'Home again', line: 'Put your fallen down and take the bag back.', stat: 'recovered', n: 1, pay: 60, group: 'night' },
   undertaker: { name: 'Undertaker', line: 'Put your fallen down five times.', stat: 'recovered', n: 5, pay: 120, group: 'night', after: 'homeAgain' },
   theWalk: { name: 'The walk', line: 'Walk on from one dawn and reach the next.', stat: 'walked', n: 2, pay: 150, group: 'night' },

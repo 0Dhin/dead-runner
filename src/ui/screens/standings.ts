@@ -304,7 +304,8 @@ export function nameSheet(c: Between, after: () => void): Screen {
     const r = await c.standings.rename(input.value);
     saving = false;
     save.textContent = 'Save';
-    if (r.ok) { c.shell.pop(); after(); return; }
+    // the sheet may have been put away while it waited: pop only itself
+    if (r.ok) { if (c.shell.top() === 'name') c.shell.pop(); after(); return; }
     said.textContent = r.why === 'offline' ? 'The standings can’t be reached. Try again in a moment.' : NAME_WHY[r.why];
     save.disabled = false;
   };
@@ -363,7 +364,7 @@ export function leaveSheet(c: Between, done: () => void): Screen {
     onTap: async () => {
       go.disabled = true;
       if (await c.standings.leave()) {
-        c.shell.pop();
+        if (c.shell.top() === 'leave') c.shell.pop();
         done();
       } else {
         go.textContent = 'Could not leave — try again';

@@ -3,7 +3,7 @@ kind: system
 title: The sim
 status: current
 updated: 2026-09-25
-verified: b3c5739805
+verified: 134921365a
 source:
   - src/sim/sim.ts
   - src/sim/types.ts
@@ -30,7 +30,7 @@ nothing writes back. The night, the run and the profile are the
 
 | Module | Owns |
 |---|---|
-| `sim.ts` | `Sim`: the tick, the paddle box, the balls, the horde, drops, corpses, events, `stats` |
+| `sim.ts` | `Sim`: the tick, the paddle box, the balls, the horde, drops, corpses, events, `stats`; `nextInBag` |
 | `types.ts` | `Ledger`, `SimInput`, `Ball`, `Zombie`, `Drop`, `Corpse`, `SimEvent`, `Phase` |
 | `exact.ts` | `dsin`, `dcos`, `dhypot`, `powi`, `snapTarget` — the maths every engine agrees on |
 | `prng.ts` | `Prng` (mulberry32; `pick` is one of a list): a stream per board, a stream per body |
@@ -43,15 +43,19 @@ nothing writes back. The night, the run and the profile are the
 - **One owner at a time.** `Ledger` (lives, score, pips, the rows,
   `RunMods`, a carried drop, the bag) is the run's between boards and the sim's
   while one is played: `startBoard(enc, ledger)` takes it, the run reads it
-  back at the end. `Sim.stats` is this board's tally. `Phase` is a
+  back at the end. `Sim.stats` is this board's tally, and `stats.byBall`
+  the same tally by the ball it fell to: the ball in play, or for a fire's
+  kill the ball whose fire it is (`fireKind`), with `played` set once that
+  ball is served; `award(points, kind)` credits both. `Phase` is a
   board's (`ready`, `playing`, `cleared`, `over`); dawn is the run's.
 - **A row is copied, never named.** `startBoard` copies the ball row in
   play onto `Sim.ball` (`useBall`, which a loss or a switch calls again for
   another of the bag's), the shield row onto `Sim.paddle` and `Sim.active`, the
-  numbers of the role's verb, when it is a sim's, onto `Sim.survivor`
+  numbers of the role's verb, when it is a sim's, onto `Sim.verb`
   (`Ledger.role`, never a person), and `RunMods` — the role's, the perks',
   the marks' and the traits' — into each as multipliers ([balls](balls.md), [shields](shields.md),
-  [survivors](survivors.md)).
+  [survivors](survivors.md)). A ball from a bag plays under its own kind's
+  mods (`bag.mods[kind]`), the opening ball among them.
 - **Events are a pooled ring** (`EVENT_POOL` deep), valid until the next
   `step`; a flood drops the tail. `SimEvent.value` is per kind.
 
@@ -65,9 +69,11 @@ nothing writes back. The night, the run and the profile are the
    row's `top` and `lag` (early braking, `v²/2a` plus half a tick); frozen
    while the bearer is down. `syncBox` once, so the ball, the horde and the
    drop catch see ONE box.
-4. A tap on the tray switches the waiting ball (`swapBall`, on the tap
-   and not while held); then a tap goes to `launch` first, and with nothing
-   waiting it is the active's `pulse`.
+4. The switch (`SimInput.swap`: the HUD's ball, or S / ↓) puts in the next
+   ball the bag holds (`swapBall`, on the press and not while held), only
+   while the ball waits to be served (`waits`): a sticky catch
+   (`holdSpeed` > 0) is the rally, not a serve. Then a tap goes to `launch`
+   first, and with nothing waiting it is the active's `pulse`.
 5. `spawnDue` — a siege's feed, freed slots re-armed, bodies walking on.
 6. `moveZombies`, `pull`, `alarmPull`, `separate`, `blockAtHazards`,
    `blockAtPaddle`, `breachCheck` ([horde](horde.md)).
@@ -94,7 +100,9 @@ is one-way and the paddle never yields.
   bar) and before `breachCheck`. A held body slides at the row's `slide`
   toward the end WITH ROOM; a row with `contact` spends it a whole point at
   a time through `damage()`; the Brawler's bash, when ready, shoves every
-  body held that tick ([survivors](survivors.md)).
+  body held that tick ([survivors](survivors.md)). The bash and the Ram's
+  pulse share one `shove`: the knockback channel bounded by `knockMax`, a
+  stagger and a hit's event, nothing hurt.
 - A hazard bar is `outOfBox` plus the slide, and also moves the body's `tx`
   and `lane` past its open end.
 - `breach` costs a pip, or at zero pips a life and the pips refill.
@@ -120,9 +128,12 @@ is one-way and the paddle never yields.
   every path that sets a velocity goes through it.
 - **The dive** is checked last ([survivors](survivors.md)).
 - **Lost** below `ball.loseY` or through an open gap: the rally ends; with
-  no ball left, the ball in play is spent from the bag (`spendBall`,
-  [stash](stash-and-fallen.md)) and a life lost — or `overEdge` on a place's
-  open drop, the rally and the ball and not a life.
+  no ball left, the ball in play is spent from the bag (`spendBall`; the
+  next is `nextInBag`, [stash](stash-and-fallen.md)) and a life lost — or
+  `overEdge` on a place's open drop, the rally and the ball and not a life.
+- **What the HUD reads**: `switchable` (a bag, the ball waiting, another to
+  switch to) and `holdsOwn` (the bag holds a ball of its own, in play or
+  carried; with only the Standard there is nothing to show).
 
 ## Damage, kills and corpses
 
@@ -132,7 +143,10 @@ held, else lands the row's hit through `damage()` with its verbs
 decaying `kx/ky` bounded by `horde.knockMax`, and near an open edge turns
 the shove into a `fall`. `kill()` lays a `Corpse` in the ring (`gen` bumps
 so the renderer sees a new body), pays the row's score and rolls a drop —
-never for a fire's kill. A corpse never changes a rebound.
+never for a fire's kill. On a pull row the Void takes what it puts down
+(`Corpse.taken`, the kill event's value 3), but a kill by a fire still
+burning after a switch to the Void is the fire's. A corpse never changes a
+rebound.
 
 **Drops.** `rollDrop` checks the floor BEFORE spending a number, so a
 refused roll shifts nothing. Pierce is granted armed and opens at the
@@ -148,14 +162,15 @@ snapshot of slots (`splitSrc`), never a child it just made.
   the autopilot may use `Math`, since the log holds what it made
   ([engines](../instruments/engines.md)).
 - **The drag is on a grid** (`snapTarget`, `TARGET_STEPS` a unit), and a
-  log travels as bytes (`encodeFrames`, `LOG_FORMAT`: a frame with the tray
-  tapped carries its move in a byte of its own); `decodeFrames` answers
-  null for anything else.
+  log travels as bytes (`encodeFrames`, `LOG_FORMAT`: a frame with the
+  switch held carries its move in a byte of its own); `decodeFrames`
+  answers null for anything else.
 - **`hashSim`** is FNV-1a over float bits of every piece of replay state:
   the ledger, the paddle and its carried pace, the balls, the queue and the
   waves, every live body and its stream, drops, threat, the rally, the
-  modifiers, the dive, the bash, the bag and the ball in play, the alarm,
-  the fallen's fate.
+  modifiers, the dive, the bash, the bag and the ball in play, the fire's
+  and the chill's numbers (which outlive a switch), the alarm, the fallen's
+  fate.
 - **A board in progress is a `BoardLog`**; `rebuild` sets the clock BEFORE
   opening (the horde is scheduled off it), plays the log and refuses a
   hash that disagrees, and refuses unplayed a log past `MAX_BOARD_TICKS` —

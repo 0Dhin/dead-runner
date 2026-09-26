@@ -71,7 +71,8 @@ the first tap has nothing to bake ([performance](performance.md)).
 `consume(sim, now, key, surfaces)` is `fx.ts`'s switch for the ear over the
 same pooled events, and returns CUES; it plays nothing.
 `EVENTS: Record<EventKind, SoundKey | null>` says what every kind plays;
-`null` is the ones the planner resolves itself:
+`null` is either silent (`near`; `spent`, already heard as the ball lost)
+or one the planner resolves itself:
 
 - a KILL is the body's `KILLS` row plus the ball row's note — a death is a
   thud and a note, never a groan;
@@ -154,9 +155,11 @@ plays both on an instant of silence and pauses them.
 `Settings.effects / air / music / shell` are each a `Level` (gains in
 `mix.levels`, loud over unity with the limiter as the ceiling), and
 `musicInPlay` says whether the music plays under a live board
-([sound](../screens/sound.md)). `main.ts` pushes them through `setLevels`,
-and the shell's moves and every button through `ShellHooks`. Under
-`npm run dev`, `s`/`S` audition every row and `m` skips the track;
+([sound](../screens/sound.md)). `main.ts` pushes them through `setLevels`;
+it sounds the shell's moves through `ShellHooks` (`enter`, `leave`) and
+every button through one capture click listener (`data-quiet` for a
+control with a cue of its own). Under `npm run dev` the dev keys audition
+every row and skip the track ([params and dev](params-and-dev.md));
 `__zb.audio()` is the engine's word for the harnesses.
 
 ## The rules it keeps

@@ -3,7 +3,7 @@ kind: system
 title: Performance — the phone budget
 status: current
 updated: 2026-09-25
-verified: 2134ac8a09
+verified: 27a1eb4772
 source:
   - src/app/pace.ts
   - src/app/governor.ts
@@ -74,7 +74,8 @@ What none of this measures is a battery: `npm run dev` on the LAN and the
 4. **The frame allocates as little as it can**: `sqrt` over `Math.hypot`
    (V8 boxes it), no default parameters on a pose writer, no array literal
    or `for…of` per frame, scratch records (`Puppets.arg`), `…To(out, …)`
-   helpers.
+   helpers; a look re-dressed mid-night is written over the arrays built
+   for it (`Puppets.fallen`), never made anew.
 5. **Nothing heavy on a tap**: the audio graph and every room bake in idle
    time at boot; the lamp map is summed per lamp over its own reach.
 

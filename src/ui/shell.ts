@@ -201,8 +201,10 @@ export function createShell(host: HTMLElement = document.body, hooks: ShellHooks
     top.screen.release?.();
     if (go && !reduced()) depart(top, stack.length);
     else top.layer.remove();
-    if (top.opener?.isConnected) top.opener.focus({ preventScroll: true });
+    // the layer under it leaves `inert` in `announce`, and an inert opener
+    // cannot take the focus back
     announce();
+    if (top.opener?.isConnected) top.opener.focus({ preventScroll: true });
     return top;
   }
 

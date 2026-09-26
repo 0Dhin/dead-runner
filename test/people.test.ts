@@ -1,13 +1,15 @@
 // The people (docs/systems/survivors.md): a person drawn from a seed, the look
-// drawn from the same seed, what a rank grows them into, and what a save may
-// say about them. Every person any seed can draw must be one the rig can
-// wear and the roster can keep.
+// drawn from the same seed and fitted to their body, the portrait the rig
+// sits for, what a rank grows them into, and what a save may say about them.
+// Every person any seed can draw must be one the rig can wear and the roster
+// can keep.
 
-import { describe, expect, it } from 'vitest';
-import { CONFIG, KINDS, TRAIT_IDS, type BuildKind, type RunMods } from '../src/config.ts';
-import { B } from '../src/render/body.ts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { BUILD_KINDS, CONFIG, KINDS, ROLE_KINDS, TRAIT_IDS, type BuildKind, type Gear, type RunMods } from '../src/config.ts';
+import { B, bearerSkeleton, gearOn, type V3 } from '../src/render/body.ts';
 import { featuresOf, lookOf } from '../src/meta/look.ts';
 import { bearerOf, cleanName, crew, fullName, grown, livesOf, mix, person, personFrom, rankOf, rememberedFrom, traitPool, type Person } from '../src/meta/people.ts';
+import { faceOf, paintFaces, type Held } from '../src/ui/faces.ts';
 
 const P = CONFIG.people;
 /** a spread of seeds wide enough to meet every kind, body and style */
@@ -82,6 +84,14 @@ describe('a look drawn from the same seed', () => {
   it('is the same object on every read, so the rig dresses once', () => {
     expect(lookOf(people[0])).toBe(lookOf(people[0]));
     expect(lookOf({ ...people[0] })).toBe(lookOf(people[0]));
+    // …however many others are drawn meanwhile, while it is read now and then
+    // (a long memorial listed while the rig wears someone)
+    const worn = lookOf(people[1]);
+    for (let i = 0; i < 1500; i++) {
+      lookOf(person(mix(0xfee, i)));
+      if (i % 100 === 0) expect(lookOf(people[1]), `after ${i} others`).toBe(worn);
+    }
+    expect(lookOf(people[1])).toBe(worn);
   });
 
   it('a person wears a face of their own, never the horde’s, and every iris sits on an eye it can look across', () => {
@@ -121,17 +131,99 @@ describe('a look drawn from the same seed', () => {
     }
   });
 
-  it('what is worn on a bone moves out with it: a heavy build buries nothing', () => {
-    for (let i = 0; i < 300; i++) {
-      const p = person(mix(0xfab, i), { kind: 'human' });
-      const look = lookOf(p);
-      for (const g of look.gear) {
-        if (g.bone !== 'pelvis' && g.bone !== 'chest') continue;
-        const d = look.morph?.[g.bone]?.size?.[2];
-        // a patch on the front or the back stands proud of it
-        if (d !== undefined && Math.abs(g.offset[2]) > d * 0.4) expect(Math.abs(g.offset[2]) + g.size[2] / 2, `${p.id} (${featuresOf(p).build}): ${g.bone} at z ${g.offset[2]}`).toBeGreaterThan(d / 2);
+  it('a garment\'s patch lies on whoever wears it, neither buried nor floating, on either body at every build', () => {
+    const pos: V3 = [0, 0, 0];
+    const size: V3 = [0, 0, 0];
+    const under: V3 = [0, 0, 0];
+    const span: V3 = [0, 0, 0];
+    for (const body of ['masc', 'fem'] as const) {
+      for (const role of ROLE_KINDS.filter((r) => CONFIG.roles[r].kinds.includes('human'))) {
+        const seen = new Set<BuildKind>();
+        for (let i = 0; i < 600 && seen.size < BUILD_KINDS.length; i++) {
+          const p = person(mix(0xfab, i), { kind: 'human', body, role });
+          const build = featuresOf(p).build;
+          if (seen.has(build)) continue;
+          seen.add(build);
+          const look = lookOf(p);
+          const sk = bearerSkeleton(look);
+          // the role's own patches, on a front or a back (a band round a bone is no patch)
+          const patches = look.gear.filter((g) => CONFIG.roles[role].garment.gear.some((r) => r.offset === g.offset && Math.abs(g.offset[2]) > 0.04));
+          for (const g of patches) {
+            const i = B[g.bone];
+            const cut = look.cut?.[g.bone] ?? look.morph?.[g.bone]?.size;
+            if (!cut || Math.abs(g.offset[2]) < cut[2] * 0.4) continue;
+            gearOn(sk, look, g, pos, size);
+            // the bone's face at the patch's height, tapered as the rig draws it…
+            const t = look.morph?.[g.bone]?.taper?.[1] ?? 0;
+            const u = (pos[1] - (sk.offset[i * 3 + 1] - sk.size[i * 3 + 1] / 2)) / sk.size[i * 3 + 1];
+            let face = (sk.size[i * 3 + 2] / 2) * (1 + Math.min(t, 0) - t * u);
+            const inner = Math.abs(pos[2]) - size[2] / 2;
+            const outer = Math.abs(pos[2]) + size[2] / 2;
+            // …or what else is worn under it there (a buckle on its belt)
+            for (const o of look.gear) {
+              if (o === g || o.bone !== g.bone) continue;
+              gearOn(sk, look, o, under, span);
+              if (Math.abs(under[0] - pos[0]) > span[0] / 2 || Math.abs(under[1] - pos[1]) > span[1] / 2) continue;
+              const top = Math.sign(pos[2]) * under[2] + span[2] / 2;
+              if (top < outer) face = Math.max(face, top);
+            }
+            const at = `${body} ${build} ${role}: ${g.bone} at ${g.offset.join(', ')}`;
+            expect(inner - face, `${at} floats`).toBeLessThan(0.003);
+            expect(outer - face, `${at} is buried`).toBeGreaterThan(0);
+          }
+        }
       }
     }
+  });
+
+  it('a steel forearm wears only its own parts, on the rod; the flesh one keeps the role\'s', () => {
+    let seen = 0;
+    for (let i = 0; i < 2000; i++) {
+      const p = person(mix(0xa4, i), { kind: 'cyborg' });
+      if (p.augment !== 'arm') continue;
+      const look = lookOf(p);
+      const steel = look.morph?.foreArmL?.color !== undefined ? 'foreArmL' : 'foreArmR';
+      const flesh = steel === 'foreArmL' ? 'foreArmR' : 'foreArmL';
+      const role = CONFIG.roles[p.role].garment.gear;
+      const own = (g: Gear): boolean => role.some((r) => r.offset === g.offset);
+      expect(look.gear.filter((g) => g.bone === steel && own(g)), `${p.id} (${p.role})`).toEqual([]);
+      expect(look.gear.filter((g) => g.bone === flesh && own(g)).length).toBe(role.filter((r) => r.bone === flesh).length);
+      // the rod's parts are laid out on the rod, not the arm a garment was cut for
+      expect(look.cut?.[steel]).toBeUndefined();
+      // the steel hand replaces a keeper's glove, fitted to the wrist as the table's hand is
+      expect(look.morph?.[`hand${steel.slice(-1)}`]?.offset).toBeUndefined();
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(20);
+  });
+
+  it('a cyborg\'s plate is let into what covers the crown: sunk a little, never floating or lost in it', () => {
+    const METAL = 0x7c828a;
+    let seen = 0;
+    for (let i = 0; i < 3000; i++) {
+      const p = person(mix(0x9a7e, i), { kind: 'cyborg' });
+      const f = featuresOf(p);
+      if (!f.plate) continue;
+      seen++;
+      expect(['afro', 'curly', 'slick'], `${p.id}: a plate under ${f.hair}`).not.toContain(f.hair);
+      const look = lookOf(p);
+      const plate = look.gear.find((g) => g.bone === 'head' && g.color === METAL && g.size[1] === 0.012)!;
+      expect(plate, p.id).toBeDefined();
+      // what lies under the plate's middle: the head and every box of hair over it
+      const [x, , z] = plate.offset;
+      const head = look.morph!.head!;
+      let under = head.offset![1] + head.size![1] / 2;
+      for (const g of look.gear) {
+        if (g === plate || g.bone !== 'head' || g.rot || g.face) continue;
+        if (Math.abs(x - g.offset[0]) > g.size[0] / 2 || Math.abs(z - g.offset[2]) > g.size[2] / 2) continue;
+        if (g.offset[1] + g.size[1] / 2 > plate.offset[1]) continue;
+        under = Math.max(under, g.offset[1] + g.size[1] / 2);
+      }
+      const bottom = plate.offset[1] - plate.size[1] / 2;
+      expect(bottom, `${p.id} (${f.hair}): floats`).toBeLessThan(under);
+      expect(under - bottom, `${p.id} (${f.hair}): sunk`).toBeLessThan(0.004);
+    }
+    expect(seen).toBeGreaterThan(30);
   });
 
   it('a machine is steel: the riot unit behind a visor, the endoskeleton with a jaw and two lit eyes', () => {
@@ -148,6 +240,73 @@ describe('a look drawn from the same seed', () => {
   it('two people are rarely dressed alike', () => {
     const outfits = new Set(people.slice(0, 60).map((p) => lookOf(p).palette.join(',')));
     expect(outfits.size).toBeGreaterThan(20);
+  });
+});
+
+describe('a person\'s portrait', () => {
+  // a plate is DOM: a node that keeps its attributes and children stands in
+  class Plate {
+    kids: unknown[] = [];
+    attrs: Record<string, string> = {};
+    className = '';
+    setAttribute(k: string, v: string): void { this.attrs[k] = v; }
+    removeAttribute(k: string): void { delete this.attrs[k]; }
+    append(...k: unknown[]): void { this.kids.push(...k); }
+    addEventListener(): void {}
+    querySelector(): Plate | null { return (this.kids.find((k) => k instanceof Plate && k.attrs.class === 'ld-portrait__shot') as Plate | undefined) ?? null; }
+  }
+  const g = globalThis as Record<string, unknown>;
+  beforeAll(() => { g.Node = Plate; g.document = { createElement: () => new Plate() }; });
+  afterAll(() => { delete g.Node; delete g.document; });
+
+  const shot = (plate: HTMLElement): string | undefined => (plate as unknown as Plate).querySelector()?.attrs.src;
+  /** the sittings asked for, each answered by the test */
+  const asked: { who: Person; held: Held; done: (url: string | null) => void }[] = [];
+  let holding: Held = { paddle: 'cordon', paint: null };
+  const sit = (): void => paintFaces((who, held, done) => { asked.push({ who, held, done }); }, () => holding);
+
+  it('sits once for everyone waiting on them, and fills every plate when the still lands', () => {
+    sit();
+    const who = people[20];
+    const a = faceOf(who);
+    const b = faceOf(who, true);
+    expect(asked.length).toBe(1);
+    asked[0].done('blob:a');
+    expect([shot(a), shot(b)]).toEqual(['blob:a', 'blob:a']);
+    // …and a plate asked for after comes filled, with no sitting
+    expect(shot(faceOf(who))).toBe('blob:a');
+    expect(asked.length).toBe(1);
+  });
+
+  it('a sitting that would not come out leaves the plates empty, and the next ask sits again', () => {
+    asked.length = 0;
+    const who = people[21];
+    const a = faceOf(who);
+    faceOf(who);
+    expect(asked.length).toBe(1);
+    asked[0].done(null);
+    expect(shot(a)).toBeUndefined();
+    const again = faceOf(who);
+    expect(asked.length, 'asked again').toBe(2);
+    asked[1].done('blob:b');
+    expect(shot(again)).toBe('blob:b');
+    // the plates of the sitting that failed are not the ones filled
+    expect(shot(a)).toBeUndefined();
+  });
+
+  it('sits with the shield they carry, and sits again when it is another or repainted', () => {
+    asked.length = 0;
+    const who = people[22];
+    holding = { paddle: 'barrier', paint: null };
+    faceOf(who);
+    expect(asked[0].held).toEqual(holding);
+    asked[0].done('blob:barrier');
+    holding = { paddle: 'barrier', paint: 0xb0442e };
+    faceOf(who);
+    holding = { paddle: 'hands', paint: null };
+    faceOf(who);
+    expect(asked.map((x) => x.held.paddle)).toEqual(['barrier', 'barrier', 'hands']);
+    expect(asked[1].held.paint).toBe(0xb0442e);
   });
 });
 

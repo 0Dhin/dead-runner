@@ -1,7 +1,8 @@
 // How a survivor looks (docs/systems/survivors.md): a `Look` for the rig,
 // drawn from the person's seed on a stream of its own. Pure, so a person looks
-// the same on every read. The seed first chooses (`Features`): a build, a
-// head, colours, a hair style, what grows on the face; then the look is built
+// the same on every read. The seed chooses the role's garment and palette,
+// then the features (`Features`): a build, a head, colours, a hair style,
+// what grows on the face; then the look is built
 // off the head's own box, never placed by hand — a feature sits on the head's
 // front plane, inside its bevelled flat; hair is the head grown by the hair's
 // depth, a cap flush with the face whose lower bevel dives into the forehead
@@ -10,8 +11,9 @@
 
 import {
   BUILD_KINDS, CONFIG, FACIAL_HAIR, HAIR_STYLES, mergeMorph, type Augment, type Body, type BodyDef, type BoneMorph, type BuildDef, type BuildKind,
-  type FacialHair, type GarmentGear, type Gear, type HairStyle, type HeadShape, type Kind, type Look, type RoleKind, type Tone,
+  type FacialHair, type GarmentGear, type Gear, type HairStyle, type HeadShape, type Kind, type Look, type RoleDef, type RoleKind, type Tone,
 } from '../config.ts';
+import { mixHex, scaleHex } from '../math.ts';
 import { Prng } from '../sim/prng.ts';
 import { weighted } from './people.ts';
 
@@ -39,6 +41,9 @@ export interface Features {
 
 const LOOK_SALT = 0x7c3a91e5;
 const P = CONFIG.people;
+/** the body a role's garment is cut for: its gear is laid out on this body's
+ *  bones, in the garment, at the average build (`Look.cut`) */
+const CUT: Body = 'masc';
 /** a machine's metal, a joint's dark, a tooth's bright steel */
 const METAL = 0x7c828a;
 const JOINT = 0x33373e;
@@ -47,30 +52,24 @@ const STEEL = 0x9aa1a8;
 const EMBER = { lit: 0xff5a36, dim: 0x8a2418 };
 
 const within = (r: Prng, [lo, hi]: readonly [number, number]): number => lo + (hi - lo) * r.next();
-const shade = (hex: number, k: number): number => {
-  const c = (v: number): number => Math.min(255, Math.max(0, Math.round(v * k)));
-  return (c((hex >> 16) & 255) << 16) | (c((hex >> 8) & 255) << 8) | c(hex & 255);
-};
-/** `a` toward `b` by `k` */
-const blend = (a: number, b: number, k: number): number => {
-  const c = (sh: number): number => Math.round(((a >> sh) & 255) * (1 - k) + ((b >> sh) & 255) * k);
-  return (c(16) << 16) | (c(8) << 8) | c(0);
-};
+const shade = (hex: number, k: number): number => scaleHex(hex, [k, k, k]);
 /** the drawn weights of a table's keys, the ones it holds */
 const drawn = <K extends string>(r: Prng, keys: readonly K[], weights: Partial<Record<K, number>>): K =>
   weighted(r, keys.filter((k) => (weights[k] ?? 0) > 0), (k) => weights[k] ?? 0);
 
 // ── the head as geometry ──────────────────────────────────────────────────
 
-/** a head box at scale 1, its bevel as the rig draws it (× the role's) */
-interface Head { w: number; h: number; d: number; cy: number; taper: number; bevel: number }
+/** a head box at scale 1 */
+interface Shell { w: number; h: number; d: number; cy: number; taper: number }
+/** …a person's, with its bevel as the rig draws it (× the role's): a face sits inside it */
+interface Head extends Shell { bevel: number }
 
-const bottom = (H: Head): number => H.cy - H.h / 2;
-const top = (H: Head): number => H.cy + H.h / 2;
+const bottom = (H: Shell): number => H.cy - H.h / 2;
+const top = (H: Shell): number => H.cy + H.h / 2;
 /** the head's front plane, where a face sits */
-const front = (H: Head): number => -H.d / 2;
+const front = (H: Shell): number => -H.d / 2;
 /** the head's half-width at height `y`: the taper narrows it toward the chin */
-function halfW(H: Head, y: number): number {
+function halfW(H: Shell, y: number): number {
   const u = Math.min(1, Math.max(0, (y - bottom(H)) / H.h));
   return (H.w / 2) * (1 + Math.min(H.taper, 0) * (1 - u));
 }
@@ -82,8 +81,10 @@ interface FaceAt { eyeX: number; eyeY: number; eyeW: number; eyeH: number; browY
 
 // ── a look ────────────────────────────────────────────────────────────────
 
-/** looks drawn, by sitter: the rig compares a look by identity
- *  (`PaddleRig.wear`), so the same person must be the same object */
+/** looks drawn, by sitter, the least recently read first: the rig compares a
+ *  look by identity (`PaddleRig.wear`), so the same person must be the same
+ *  object. Past the cap (a long memorial listed) the least recently read
+ *  goes, so whoever was just worn or shown is kept */
 const made = new Map<string, { look: Look; features: Features }>();
 const MADE_MAX = 256;
 
@@ -93,11 +94,12 @@ export const sitterKey = (s: Sitter): string => `${s.seed}|${s.kind}|${s.body}|$
 function memo(s: Sitter): { look: Look; features: Features } {
   const key = sitterKey(s);
   let m = made.get(key);
-  if (!m) {
-    if (made.size >= MADE_MAX) made.clear();
+  if (m) made.delete(key);
+  else {
+    if (made.size >= MADE_MAX) for (const oldest of made.keys()) { made.delete(oldest); break; }
     m = draw(s);
-    made.set(key, m);
   }
+  made.set(key, m);
   return m;
 }
 
@@ -121,28 +123,25 @@ function draw(s: Sitter): { look: Look; features: Features } {
   const build = drawn(r, BUILD_KINDS, body.builds);
   const frame = P.builds[build];
   const shape = weighted(r, body.heads, (h) => h.weight).shape;
-  // the body's hardware and the role's garment over it, then the build: a
-  // bone grown or thinned carries what is worn on it out or in with it
-  const grown = byBone(frame.scale);
+  // the body's hardware and the role's garment over it; the build is a frame
+  // the rig lays on with the bone table, carrying what is worn with each bone
   const morph = mergeMorph(body.morph, role.garment.morph);
-  for (const [bone, k] of grown) {
-    const size = morph[bone]?.size;
-    if (size) morph[bone] = { ...morph[bone], size: times(size, k) };
-  }
-  const worn = (g: Gear): Gear => {
-    const k = grown.get(g.bone);
-    return k ? { ...g, offset: times(g.offset, k), size: times(g.size, k) } : g;
-  };
   for (const [bone, t] of [...Object.entries(body.tint ?? {}), ...Object.entries(role.garment.tint ?? {})]) morph[bone] = { ...morph[bone], color: tone(t) };
+  const framed = byBone(frame.scale);
 
   const look: Look = {
     palette: [jacket, trousers, gloves],
     ...(role.garment.gauntlets ? { gauntlets: true as const } : {}),
     ...(role.garment.bareArms ? { bareArms: true as const } : {}),
-    build: { height: within(r, body.height) * frame.height, girth: within(r, body.girth) * frame.girth, bevel: bevelK },
+    build: {
+      height: within(r, body.height) * frame.height, girth: within(r, body.girth) * frame.girth, bevel: bevelK,
+      ...(Object.keys(framed).length ? { frame: framed } : {}),
+    },
     eyes: 0x0b0d10,
-    gear: [...(body.gear ?? []), ...role.garment.gear].map((g) => worn(coloured(g))),
+    gear: [...(body.gear ?? []), ...role.garment.gear].map(coloured),
     morph,
+    // a garment's gear on a body it was not cut for; a machine's is its own
+    ...(!body.chassis && s.body !== CUT ? { cut: cutOf(role) } : {}),
     motion: role.motion,
     cloth: { ...role.garment.cloth },
   };
@@ -154,19 +153,32 @@ function draw(s: Sitter): { look: Look; features: Features } {
 }
 
 type V3 = [number, number, number];
+type BuildPart = keyof BuildDef['scale'];
 
-/** a build's scale by bone: `chest`, `belly` and `pelvis` by name, a limb's
- *  key on both sides (`arm` is `armL` and `armR`) */
-function byBone(scale: BuildDef['scale']): Map<string, V3> {
-  const out = new Map<string, V3>();
-  for (const [key, k] of Object.entries(scale)) {
-    if (!k) continue;
-    for (const bone of key === 'chest' || key === 'belly' || key === 'pelvis' ? [key] : [`${key}L`, `${key}R`]) out.set(bone, k);
+/** the bones each part a build scales names: the trunk's by name, a limb's on both sides */
+const PART_BONES: Record<BuildPart, string[]> = {
+  chest: ['chest'], belly: ['belly'], pelvis: ['pelvis'],
+  shoulder: ['shoulderL', 'shoulderR'], arm: ['armL', 'armR'], foreArm: ['foreArmL', 'foreArmR'],
+  thigh: ['thighL', 'thighR'], shin: ['shinL', 'shinR'],
+};
+const BUILD_PARTS = Object.keys(PART_BONES) as BuildPart[];
+
+/** a build's scale by bone (`Look.build.frame`) */
+function byBone(scale: BuildDef['scale']): Record<string, V3> {
+  const out: Record<string, V3> = {};
+  for (const part of BUILD_PARTS) {
+    const k = scale[part];
+    if (k) for (const bone of PART_BONES[part]) out[bone] = [k[0], k[1], k[2]];
   }
   return out;
 }
 
-const times = (v: readonly number[], k: readonly number[]): V3 => [v[0] * k[0], v[1] * k[1], v[2] * k[2]];
+/** the bones a role's garment is laid out on: the cut's body in it (`CUT`) */
+function cutOf(role: RoleDef): Record<string, V3> {
+  const out: Record<string, V3> = {};
+  for (const [bone, m] of Object.entries(mergeMorph(P.bodies[CUT].morph, role.garment.morph))) if (m.size) out[bone] = [m.size[0], m.size[1], m.size[2]];
+  return out;
+}
 
 // ── a person ──────────────────────────────────────────────────────────────
 
@@ -182,7 +194,11 @@ function person(look: Look, r: Prng, s: Sitter, shape: HeadShape, body: BodyDef,
   for (const bone of ['eyeL', 'eyeR', 'maw', 'brow', 'jaw']) morph[bone] = { hide: true };
   const [skin, neck] = r.pick(P.skins);
   look.skin = skin;
-  if (!morph.neck?.color) morph.neck = { ...morph.neck, color: neck };
+  // the nape a shade down, unless the garment has a collar there
+  if (!morph.neck?.color) {
+    morph.neck = { ...morph.neck, color: neck };
+    look.flesh = ['neck'];
+  }
   look.eyes = r.pick(P.irises);
   const hairColour = r.pick(P.hairColours);
   f.hair = drawn(r, HAIR_STYLES, body.hair);
@@ -197,11 +213,12 @@ function person(look: Look, r: Prng, s: Sitter, shape: HeadShape, body: BodyDef,
   const bearded = f.facial === 'beard' || f.facial === 'full' || f.facial === 'goatee';
   const at = face(look.gear, r, H, body, skin, hairColour, bearded, bevelK);
   facialHair(look.gear, H, f.facial, at, shade(hairColour, 0.9), skin, bevelK);
-  hair(look, r, H, f.hair, crest, skin, bevelK);
+  const crown = hair(look, r, H, f.hair, crest, skin, bevelK);
   if (f.scar) scar(look.gear, r, H, at, skin, bevelK);
   if (f.glasses) glasses(look.gear, H, at, bevelK);
   if (s.augment) augment(look, s.augment, side, H, at);
-  if (f.plate) plate(look.gear, H, -side);
+  if (f.plate && crown !== null) plate(look.gear, H, -side, crown);
+  else f.plate = false;
 }
 
 /** the face on the head's front plane, each part inside its bevelled flat */
@@ -245,7 +262,7 @@ function facialHair(out: Gear[], H: Head, kind: FacialHair | 'none', at: FaceAt,
   const z = front(H);
   const b = (m: number): number => m / bevelK;
   const stubble = kind === 'stubble';
-  const tint = stubble ? blend(skin, shade(colour, 0.6), 0.45) : colour;
+  const tint = stubble ? mixHex(skin, shade(colour, 0.6), 0.45) : colour;
   const moustache = (): void => {
     out.push({ bone: 'head', offset: [0, at.mouthY + 0.016, z - (stubble ? 0.003 : 0.006)], size: [at.mouthW + 0.012, stubble ? 0.012 : 0.014, 0.008], color: tint, bevel: b(0.004) });
   };
@@ -274,10 +291,12 @@ function facialHair(out: Gear[], H: Head, kind: FacialHair | 'none', at: FaceAt,
   moustache();
 }
 
-/** hair as the head grown by `t`: a cap to the hairline, then bands down the
- *  sides and the back, each flush with the cap and rising into it */
-function hair(look: Look, r: Prng, H: Head, style: HairStyle | null, colour: number, skin: number, bevelK: number): void {
-  if (style === null || style === 'bald') return;
+/** Hair as the head grown by `t`: a cap to the hairline, then bands down the
+ *  sides and the back, each flush with the cap and rising into it. Returns
+ *  the top of what covers the crown to either side of its middle, where a
+ *  plate may be let in, or null where the hair stands up over it. */
+function hair(look: Look, r: Prng, H: Head, style: HairStyle | null, colour: number, skin: number, bevelK: number): number | null {
+  if (style === null || style === 'bald') return top(H);
   const out = look.gear;
   const b = (m: number): number => m / bevelK;
   const temple = front(H) + 0.07;
@@ -287,16 +306,17 @@ function hair(look: Look, r: Prng, H: Head, style: HairStyle | null, colour: num
     const high = H.cy + 0.075;
     band(out, H, H.cy + 0.02, high, temple, t, colour, bevelK);
     band(out, H, H.cy - 0.08, high, 0.02, t, colour, bevelK);
-    return;
+    return top(H);
   }
   if (style === 'mohawk') {
     // the sides shaved to a shadow, a crest from the brow to the nape
-    cap(out, H, H.cy + 0.104, 0.003, Math.min(0.05, H.bevel + 0.001), blend(skin, shade(colour, 0.6), 0.4), bevelK);
+    const shaved = 0.003;
+    cap(out, H, H.cy + 0.104, shaved, Math.min(0.05, H.bevel + 0.001), mixHex(skin, shade(colour, 0.6), 0.4), bevelK);
     const z0 = front(H) + 0.03;
     const z1 = H.d / 2 + 0.012;
     out.push({ bone: 'head', offset: [0, top(H) + 0.02, (z0 + z1) / 2], size: [0.052, 0.07, z1 - z0], color: colour, bevel: b(0.014), taper: [-0.25, 0] });
     out.push({ bone: 'head', offset: [0, (H.cy - 0.06 + top(H)) / 2, H.d / 2 + 0.008], size: [0.05, top(H) - H.cy + 0.06, 0.022], color: colour, bevel: b(0.01) });
-    return;
+    return top(H) + shaved;
   }
   const t = style === 'buzz' || style === 'topknot' ? 0.008 : style === 'curly' ? 0.02 : style === 'afro' ? 0.036 : within(r, P.hairDepth);
   const tied = style === 'ponytail' || style === 'bun' || style === 'braid';
@@ -346,6 +366,8 @@ function hair(look: Look, r: Prng, H: Head, style: HairStyle | null, colour: num
   if (style === 'braid') tail(look, H, H.cy - 0.02, t, { size: [0.052, 0.36, 0.052], offset: [0, -0.17, 0.012], taper: [-0.35, -0.3] }, colour, -0.3, bevelK);
   if (style === 'long') tail(look, H, H.cy + 0.06, t, { size: [H.w * 0.84, 0.24, 0.045], offset: [0, -0.11, 0.012], taper: [-0.08, -0.25] }, colour, null, bevelK);
   if (style === 'bun') out.push({ bone: 'head', offset: [0, top(H) - 0.035, H.d / 2 + t + 0.025], size: [0.105, 0.09, 0.09], color: colour, bevel: b(0.035) });
+  // curls, a dome and a swept crest stand over the crown; the rest lie on the cap
+  return style === 'curly' || style === 'afro' || style === 'slick' ? null : top(H) + t;
 }
 
 /** the cap: the head grown by `t` on top, the sides and the back, its front
@@ -389,7 +411,7 @@ function strands(out: Gear[], H: Head, temple: number, colour: number, bevelK: n
  *  rooted high on the back of the head or at the nape, swinging on its
  *  spring; a tie, where there is one, is the kit's one accent */
 function tail(look: Look, H: Head, rootY: number, t: number, shape: Pick<BoneMorph, 'size' | 'offset' | 'taper'>, colour: number, tieY: number | null, bevelK: number): void {
-  look.morph!.hair = { ...shape, anchor: [0, (rootY - H.cy) / H.h, 0.5], pivot: [0, 0, t + 0.018], color: colour, bevel: 0.028 };
+  look.morph!.hair = { ...shape, anchor: [0, (rootY - H.cy) / H.h, 0.5], pivot: [0, 0, t + 0.018], color: colour, bevel: 0.028 / bevelK };
   look.cloth!.hair = { swing: 1, hang: true };
   if (tieY === null) return;
   const w = (shape.size?.[0] ?? 0.06) + 0.006;
@@ -399,7 +421,7 @@ function tail(look: Look, H: Head, rootY: number, t: number, shape: Pick<BoneMor
 /** a healed cut through one brow, paler than the skin, proud of the brow */
 function scar(out: Gear[], r: Prng, H: Head, at: FaceAt, skin: number, bevelK: number): void {
   const sgn = r.next() < 0.5 ? -1 : 1;
-  out.push({ bone: 'head', offset: [sgn * (at.eyeX + 0.008), at.browY - 0.014, front(H) - 0.0075], size: [0.011, 0.09, 0.004], color: blend(skin, 0xf2c4bc, 0.6), bevel: 0.002 / bevelK, rot: [0, 0, sgn * 0.32] });
+  out.push({ bone: 'head', offset: [sgn * (at.eyeX + 0.008), at.browY - 0.014, front(H) - 0.0075], size: [0.011, 0.09, 0.004], color: mixHex(skin, 0xf2c4bc, 0.6), bevel: 0.002 / bevelK, rot: [0, 0, sgn * 0.32] });
 }
 
 /** a frame over the eyes: a bar across the brows' foot, a rim under each eye,
@@ -427,15 +449,21 @@ function augment(look: Look, a: Augment, side: number, H: Head, at: FaceAt): voi
   const lr = side < 0 ? 'L' : 'R';
   if (a === 'arm') {
     // the forearm a steel rod with a second beside it and a piston behind,
-    // the hand steel to the fingertips; the elbow and the wrist dark joints
-    morph[`foreArm${lr}`] = { ...morph[`foreArm${lr}`], size: [0.04, 0.25, 0.045], color: METAL };
-    morph[`hand${lr}`] = { ...morph[`hand${lr}`], size: [0.085, 0.085, 0.04], color: STEEL };
-    morph[`fingers${lr}`] = { ...morph[`fingers${lr}`], size: [0.08, 0.075, 0.03], color: STEEL };
-    morph[`thumb${lr}`] = { ...morph[`thumb${lr}`], size: [0.026, 0.055, 0.03], color: STEEL };
-    out.push({ bone: `foreArm${lr}`, offset: [0, 0, 0], size: [0.1, 0.05, 0.1], color: JOINT, bevel: 0.02 });
-    out.push({ bone: `foreArm${lr}`, offset: [-side * 0.03, -0.125, 0], size: [0.026, 0.22, 0.03], color: STEEL });
-    out.push({ bone: `foreArm${lr}`, offset: [0, -0.12, 0.034], size: [0.022, 0.15, 0.022], color: JOINT });
-    out.push({ bone: `foreArm${lr}`, offset: [0, -0.25, 0], size: [0.055, 0.03, 0.055], color: JOINT });
+    // the hand steel to the fingertips, in place of the glove the role wears;
+    // the elbow and the wrist dark joints. What the role wears on that
+    // forearm was cut for flesh, and the rod wears none of it; its own parts
+    // are laid out on the rod, so the build carries them with it
+    const fore = `foreArm${lr}`;
+    for (let i = out.length - 1; i >= 0; i--) if (out[i].bone === fore) out.splice(i, 1);
+    for (const bone of [fore, `hand${lr}`, `fingers${lr}`, `thumb${lr}`]) delete look.cut?.[bone];
+    morph[fore] = { ...morph[fore], size: [0.04, 0.25, 0.045], color: METAL };
+    morph[`hand${lr}`] = { size: [0.085, 0.085, 0.04], color: STEEL };
+    morph[`fingers${lr}`] = { size: [0.08, 0.075, 0.03], color: STEEL };
+    morph[`thumb${lr}`] = { size: [0.026, 0.055, 0.03], color: STEEL };
+    out.push({ bone: fore, offset: [0, 0, 0], size: [0.1, 0.05, 0.1], color: JOINT, bevel: 0.02 });
+    out.push({ bone: fore, offset: [-side * 0.03, -0.125, 0], size: [0.026, 0.22, 0.03], color: STEEL });
+    out.push({ bone: fore, offset: [0, -0.12, 0.034], size: [0.022, 0.15, 0.022], color: JOINT });
+    out.push({ bone: fore, offset: [0, -0.25, 0], size: [0.055, 0.03, 0.055], color: JOINT });
   } else if (a === 'optic') {
     // half the face a steel plate from the brow to the cheek, the eye a
     // socket with a burning lens in it, a housing at the temple, and the
@@ -452,8 +480,8 @@ function augment(look: Look, a: Augment, side: number, H: Head, at: FaceAt): voi
     litEye(look, H, side, at, 0.026, 0.02, 0.016, true);
   } else {
     // a window in the chest: a dark cavity, three ribs across it, the
-    // reactor's glow behind them
-    const d = morph.chest?.size?.[2] ?? 0.245;
+    // reactor's glow behind them, on the chest its garment is cut for
+    const d = look.cut?.chest?.[2] ?? morph.chest?.size?.[2] ?? 0.245;
     const zc = -d / 2;
     out.push({ bone: 'chest', offset: [0, 0.15, zc - 0.003], size: [0.13, 0.12, 0.01], color: JOINT, bevel: 0.008 });
     out.push({ bone: 'chest', offset: [0, 0.15, zc - 0.006], size: [0.05, 0.05, 0.008], color: 0xd08a3a, bevel: 0.008 });
@@ -464,17 +492,18 @@ function augment(look: Look, a: Augment, side: number, H: Head, at: FaceAt): voi
 /** one eye bone of the horde's table brought back as a lens, drawn lit
  *  (`Look.visor`) in front of whatever the face has there: a cyborg's
  *  always burns, a machine's dims while the thumb has the shield */
-function litEye(look: Look, H: Head, side: number, at: { eyeX: number; eyeY: number }, w: number, h: number, proud: number, always: boolean): void {
+function litEye(look: Look, H: Shell, side: number, at: { eyeX: number; eyeY: number }, w: number, h: number, proud: number, always: boolean): void {
   const bone = side < 0 ? 'eyeL' : 'eyeR';
   look.morph![bone] = { size: [w, h, 0.01], anchor: [(side * at.eyeX) / H.w, (at.eyeY - H.cy) / H.h, -0.5], pivot: [0, 0, -proud], offset: [0, 0, 0] };
   look.visor = { lit: EMBER.lit, dim: always ? EMBER.lit : EMBER.dim };
 }
 
-/** a steel plate let into the scalp over the hair, bolted at its corners */
-function plate(out: Gear[], H: Head, side: number): void {
+/** a steel plate let into the scalp over the hair, its underside just into
+ *  what covers the crown at `seat`, bolted at its corners */
+function plate(out: Gear[], H: Head, side: number, seat: number): void {
   const w = H.w * 0.4;
   const x = side * H.w * 0.22;
-  const y = top(H) + 0.018;
+  const y = seat + 0.004;
   out.push({ bone: 'head', offset: [x, y, 0.03], size: [w, 0.012, H.d * 0.6], color: METAL, bevel: 0.004 });
   for (const dz of [-0.07, 0.07]) out.push({ bone: 'head', offset: [x + side * 0.03, y + 0.007, 0.03 + dz], size: [0.012, 0.006, 0.012], color: JOINT });
 }
@@ -513,7 +542,7 @@ function unit(look: Look, r: Prng, shape: HeadShape, trim: number): void {
 function endo(look: Look, r: Prng, shape: HeadShape, steel: number, trim: number): void {
   const morph = look.morph!;
   const out = look.gear;
-  const H: Head = { w: shape.size[0], h: shape.size[1], d: shape.size[2], cy: shape.offset[1], taper: shape.taper, bevel: shape.bevel * 0.15 };
+  const H: Shell = { w: shape.size[0], h: shape.size[1], d: shape.size[2], cy: shape.offset[1], taper: shape.taper };
   morph.head = { size: shape.size, offset: shape.offset, taper: [shape.taper, 0], bevel: shape.bevel, color: steel };
   const z = front(H);
   const eyeY = H.cy + 0.012;
@@ -541,9 +570,11 @@ function endo(look: Look, r: Prng, shape: HeadShape, steel: number, trim: number
   if (r.next() < 0.3) antenna(look, trim);
 }
 
-/** an antenna standing on its base: the `strap` bone, which whips */
+/** an antenna standing on its base, the `strap` bone, which whips: on the
+ *  chest's top at his right shoulder, where no pack's frame, lid or strap
+ *  runs (the back is the pack's) */
 function antenna(look: Look, trim: number): void {
-  look.morph!.strap = { size: [0.025, 0.4, 0.025], anchor: [0.345, 0.37, 0.5], pivot: [0, 0, 0.005], offset: [0, 0.2, 0], color: 0x1f2329 };
+  look.morph!.strap = { size: [0.025, 0.4, 0.025], anchor: [0.5, 0.5, 0], pivot: [0, 0, 0], offset: [0, 0.2, 0], color: 0x1f2329 };
   look.cloth!.strap = { swing: 1, hang: false };
   look.gear.push({ bone: 'strap', offset: [0, 0.41, 0], size: [0.05, 0.03, 0.05], color: trim });
 }

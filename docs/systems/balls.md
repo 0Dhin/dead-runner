@@ -3,7 +3,7 @@ kind: system
 title: The balls
 status: current
 updated: 2026-09-25
-verified: 9ca1135498
+verified: 8cba087408
 source:
   - src/config/balls.ts#BALLS
   - src/sim/sim.ts#Sim.useBall
@@ -35,13 +35,14 @@ board and the wrong one for others, which is what makes a bag a plan
   [the ball rig's](render-ball-and-vfx.md).
 - **The sim copies the row** as it is put in play (`useBall`: at a board's
   opening, and when a loss or a switch puts in another), onto `Sim.ball`,
-  each number times its dial in that kind's bag of numbers (`RunMods`). A
-  zero skips a verb's pass whole. Every ball in play is the same row:
+  each number times its dial in that kind's own mods (`RunMods`; from a
+  bag, `bag.mods[kind]`, the opening ball's too). A zero skips a verb's
+  pass whole. Every ball in play is the same row:
   `serve` hands out `ballKind` and a split inherits its parent. A FIRE's and
   a CHILL's numbers are the last burning or chilling row's (`Sim.fire`,
   `Sim.chillPace`), kept when a switch puts in one without, so what is
-  alight burns on and what is slowed stays slow; what a hit does is the
-  ball in play's. `CONFIG.ball.r` is the hit shape for every row; stretch,
+  alight burns on and what is slowed stays slow, and a fire's kill is the
+  ball that lit it (`fireKind`); what a hit does is the ball in play's. `CONFIG.ball.r` is the hit shape for every row; stretch,
   roll and squash are presentation.
 
 ## The verbs
@@ -53,7 +54,7 @@ board and the wrong one for others, which is what makes a bag a plan
 | `plough` | the ball carries on through a body it PUT DOWN; one it only hurt still returns it |
 | `burn` | a hit body is ALIGHT, taking `dps` a whole point at a time, passing the fire to neighbours on its own stream; each generation burns shorter and one under `min` never catches; never past `cap` alight; a fire's kill drops nothing; a burning body PANICS and never holds |
 | `arc` | a KILL passes the charge to the nearest live body within `reach`, `hops` times; each hop lands its kind's hit (`arc.vs`) with a JOLT across the lane and no stagger |
-| `pull` | every body within `reach` of a ball in flight is drawn toward it at up to `rate`, to its surface and never inside; what it puts down is `Corpse.taken` |
+| `pull` | every body within `reach` of a ball in flight is drawn toward it at up to `rate`, to its surface and never inside; what it puts down is `Corpse.taken`, never a kill by a fire still burning after a switch to it |
 | `charge` | units flown since the last body, a point per `per` up to `max` over the hit; a wall and a catch keep it, a body spends it |
 | `rift` | a side wall is a door, out through one and in through the other at the same height and heading; a boarded gap is still a wall |
 
@@ -78,8 +79,10 @@ are made what they are called by `board.lean` ([night and board](night-and-board
 ## Earning, spending, growing
 
 A row is unlocked once, then every row but the Standard is a COUNT in the
-stash, spent by being lost past the shield ([stash](stash-and-fallen.md)).
-Its two marks deepen its own verb while it is in play
+stash, spent when a rally is lost with it in play, never by being played
+([stash](stash-and-fallen.md)). Its record is what fell to it and the
+boards it was served on ([run](run.md)). Its two marks deepen its own verb
+while it is in play
 ([marks](../measurements/marks.md)); a perk for one ball
 (`PerkDef.ball`) is dealt only while the bag holds it.
 

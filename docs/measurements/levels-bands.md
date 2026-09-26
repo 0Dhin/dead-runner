@@ -2,7 +2,7 @@
 kind: measurement
 title: The levels — every tier against its band
 status: current
-updated: 2026-09-24
+updated: 2026-09-25
 instrument: levels
 source:
   - scripts/levels.ts
@@ -30,8 +30,8 @@ boards were made what they are called. Every tier in its band
 | Park · Medium | 21–187 | 83–280 | 11 | 56 | 1 |
 | Park · Hard | 42–335 | 77–153 | 10 | 51 | 2 |
 
-The totals over the 57 levels: 28 lives and 170 through (37 and 204 before
-the lean). Read a row's TOTALS against these, never a band: the noise is
-about eight lives. The reference that can miss (`--human`) reaches dawn on
+The totals over the 57 levels: 28 lives and 170 through — the baseline
+every row, trait and role is read against. Read a row's TOTALS against
+these, never a band: the noise is about eight lives. The reference that can miss (`--human`) reaches dawn on
 the Street about three nights in four on Easy, two in ten on Medium, never on
 Hard.

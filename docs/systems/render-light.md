@@ -2,8 +2,8 @@
 kind: system
 title: Light — the hour, the shadows, the lamps, the murk
 status: current
-updated: 2026-09-24
-verified: d203d4d116
+updated: 2026-09-25
+verified: 69bdfa5d0b
 source:
   - src/render/sky.ts
   - src/render/shadowmap.ts

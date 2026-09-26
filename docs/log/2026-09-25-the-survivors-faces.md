@@ -98,9 +98,9 @@ over the packs for a more minimal, premium look.
   harness sank into one and floated off the other. They are fitted to the
   wearer now, and `test/character.test.ts` holds it.
   - *The satchel:* a flap and one clasp, its strap one straight run.
-  - *The daypack:* a pocket, a pull and a grab loop.
-  - *The frame pack:* its rails hug the sack, and it has a hip belt with a
-    buckle.
+  - *The backpack:* a pocket, a pull and a grab loop.
+  - *The rucksack:* its frame's rails hug the sack, and it has a hip belt
+    with a buckle.
   - *All three:* the panels are a shade of the cloth, and the two back
     packs share one harness that lies on the chest front. A pack shot
     alone drops what lies on his front.
@@ -122,7 +122,7 @@ square beside him; planted behind him turned with his body; planted behind
 him square to the lens; and none. The user took the fourth
 ([decision](../decisions/2026-09-25-the-shield-stands-behind-him.md)). The
 framing lost the room it had made for a shield at his side, and zoomed in
-from 1.12 to 1.0, with the Gate, the widest shield at 2.6, still inside
-the loadout's plate.
+from 1.12 to 1.0, with the Gate and the Frame, the widest shields at 2.6,
+still inside the loadout's plate.
 
 **Still owed.** The user's look on a phone.

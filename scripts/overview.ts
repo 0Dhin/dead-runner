@@ -224,7 +224,8 @@ export function overview(): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
     })),
     shelf('pack-', colX(1), y, 3, PACK_KINDS.map((k) => {
       const p = C.stash.packs[k];
-      return { key: k, file: `src/ui/art/packs/${k}.webp`, md: `#### ${p.name}\n${p.slots} balls\n\n*${earned(p, 'Everyone starts with one')}*` };
+      // the hook says the size as the game does: balls beside the one you open with
+      return { key: k, file: `src/ui/art/packs/${k}.webp`, md: `#### ${p.name}\n${p.hook}\n\n*${earned(p, 'Everyone starts with one')}*` };
     })),
     shelf('horde-', colX(2), y, 3, ZOMBIE_TYPES.map((k) => {
       const z = C.zombies[k];

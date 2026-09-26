@@ -3,6 +3,23 @@
 
 export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 
+// ── a packed 0xRRGGBB, scaled or blended channel by channel in the space it
+//    was authored in: the one sum a person's look, the sky and the set share ──
+
+/** each channel scaled by its own share and clamped */
+export function scaleHex(c: number, k: readonly [number, number, number]): number {
+  const ch = (v: number, m: number): number => clamp(Math.round(v * m), 0, 255);
+  return (ch((c >> 16) & 255, k[0]) << 16) | (ch((c >> 8) & 255, k[1]) << 8) | ch(c & 255, k[2]);
+}
+
+/** `a` toward `b` by `t`, channel by channel */
+export function mixHex(a: number, b: number, t: number): number {
+  const r = Math.round(((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t);
+  const g = Math.round(((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t);
+  const bl = Math.round((a & 255) + ((b & 255) - (a & 255)) * t);
+  return (r << 16) | (g << 8) | bl;
+}
+
 /** Every drawn position is one of these, between the last two sim ticks. */
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 

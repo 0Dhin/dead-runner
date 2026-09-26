@@ -5,7 +5,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { CONFIG, SPECIAL_KINDS } from '../src/config.ts';
-import { type SkyState, createSkyState, mixAngle, mixHex, skyAt, wrapHour } from '../src/render/sky.ts';
+import { type SkyState, createSkyState, mixAngle, skyAt, wrapHour } from '../src/render/sky.ts';
+import { mixHex } from '../src/math.ts';
 
 const FRAMES = CONFIG.sky.frames;
 

@@ -17,30 +17,44 @@ export interface Look {
   gauntlets?: true;
   /** the arms bare to the shoulder, the skin's (a vest); the hands the gloves' */
   bareArms?: true;
-  /** the face and the nape; absent, the jacket's colour (a plate) */
+  /** the face; absent, the jacket's colour (a plate) */
   skin?: number;
+  /** bones of a colour of their own (`morph.color`) that is skin, lit as the
+   *  face is: the nape */
+  flesh?: string[];
   /** height in arena units (the rig is 1.75 at scale 1), a width multiplier
-   *  on its boxes, and a multiplier on every bevel (1 a person; a machine is crisp) */
-  build: { height: number; girth: number; bevel?: number };
+   *  on its boxes, and a multiplier on every bevel (1 a person; a machine is
+   *  crisp). `frame` is the build's scale by bone (`BuildDef.scale`, a
+   *  limb's on both sides): the rig scales each bone about its pivot and
+   *  carries the pivots of what hangs from it, so a limb stays jointed and
+   *  the arms hang off a broad chest's sides (`render/body.ts`). */
+  build: { height: number; girth: number; bevel?: number; frame?: Record<string, [number, number, number]> };
   /** the eyes' paint: a face's irises, or the table's eyes on a body that keeps them */
   eyes: number;
   /** the eye bones drawn lit — a riot unit's visor bars, an endoskeleton's
    *  eyes, a cyborg's one lens: lit while the unit holds the watch, dim while
    *  the thumb does. The one emissive thing on a body. */
   visor?: { lit: number; dim: number };
-  /** boxes hung on named bones; `'row'` is the shield row's colour, the one
-   *  accent a body takes from the kit */
+  /** boxes hung on named bones; `'row'` is the colour of the shield they
+   *  carry (its paint; with bare hands, the jacket), the one accent a body
+   *  takes from the kit */
   gear: Gear[];
-  /** per-bone reshaping by bone name (`render/body.ts`), metres at scale 1.
-   *  The cloth bones `hair`, `strap` and `tail` are zero until sized here. */
+  /** per-bone reshaping by bone name (`render/body.ts`), metres at scale 1,
+   *  before the build's frame. The cloth bones `hair`, `strap` and `tail`
+   *  are zero until sized here. */
   morph?: Record<string, BoneMorph>;
+  /** the box, at scale 1 before the frame, that a bone's gear was laid out
+   *  on where it is not this look's own: a garment is cut for one body and
+   *  worn on another. The rig lays the gear from it onto the wearer's box. */
+  cut?: Record<string, [number, number, number]>;
   motion: Motion;
   /** how each sized cloth bone swings, and whether it hangs plumb (`ClothPiece`) */
   cloth?: Partial<Record<'hair' | 'strap' | 'tail', ClothPiece>>;
 }
 
 /** A gear box, in the bone's frame at scale 1 (+Y up the bone, the face at
- *  −Z, so +Z is the back this camera sees). */
+ *  −Z, so +Z is the back this camera sees), laid out on the bone's box as
+ *  cut (`Look.cut`, else the look's own before the frame). */
 export interface Gear {
   bone: string;
   offset: [number, number, number];

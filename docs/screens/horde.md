@@ -3,7 +3,7 @@ kind: screen
 title: The horde — W14, and a body's page, W14b
 status: current
 updated: 2026-09-25
-verified: 1eafcc9000
+verified: ec32f55765
 figma: W14, W14b
 source:
   - src/ui/screens/horde.ts
@@ -15,8 +15,9 @@ The bestiary, off *More* in [the Camp's Gear](camp.md): a place to learn what a
 rally never has time to teach. Everything is read off the row
 (`CONFIG.zombies`), so a new body is a row and its page is free.
 
-**W14.**
-- How many are met (a body is met once one is put down) and put down.
+**W14** (`hordePage`).
+- The head: *2 of 3 met* (a body is met once one is put down), how many
+  are put down, and a hairline of the met in the tint.
 - *What walks in*: a row per kind — the body photographed (`bodyArt`),
   its name, role, hits and points; a hidden body not met is *Unknown body*.
 - *How the horde works*: the crowd's four rules as plain rows.
@@ -27,11 +28,12 @@ rally never has time to teach. Everything is read off the row
   page is *The baseline*.
 - *How to spot it* (`tell`) and *What to do* (`counter`).
 - *What works against it*: `ZombieDef.counters` as rows with a kind chip,
-  each opening the row's page.
+  each opening the row's page — a ball's, a shield's, a perk's or
+  [Drops](drops.md) — whose back chevron names the body.
 - *Your record*.
 
-**What a tap does.** A roster row → the body's page. A counter → the row's
-page or [Drops](drops.md).
+**What a tap does.** A roster row → the body's page, which backs to *The
+horde*. A counter → the row's page or Drops.
 
 **Kit.** Row, Group, Chip, Section header; the bars are `item.css`'s.
 

@@ -1,9 +1,10 @@
 /**
  * The stash, the pack, the fallen and the walk. A ball row is unlocked once;
  * then every row but the Standard is a count in the stash, bought a ball at
- * a time, and a night carries a few in its pack — each board played on the
- * free Standard or spends one. A night that ends early leaves the fallen on
- * the road with the pack and part of its scrap; one fallen at a time. See
+ * a time, and a night carries a few in its pack (the player's bag): a ball is
+ * spent when a rally is lost with it in play, and the free Standard never
+ * is. A night that ends early leaves the fallen on the road with the pack and
+ * part of its scrap; one fallen at a time. See
  * docs/systems/stash-and-fallen.md.
  */
 import type { BallKind } from './balls.ts';
@@ -25,8 +26,8 @@ export interface StashDef {
   /** the packs, smallest first — `PACK_KINDS` is its order, and the first
    *  is every player's to begin with */
   packs: Record<PackKind, PackDef>;
-  /** scrap a ball, about a board's pay, since a ball lost is a ball gone;
-   *  the Standard is free and never runs out (measured — see
+  /** scrap a ball: cheap, since a ball lost is a ball gone and one is lost
+   *  most boards; the Standard is free and never runs out (measured — see
    *  docs/measurements/economy.md) */
   price: Record<BallKind, number>;
   /** balls of a row that is yours a find with nothing left to find puts in
@@ -65,7 +66,7 @@ export const STASH: StashDef = {
   packs: {
     satchel: { name: 'Satchel', hook: 'One ball more.', line: 'A courier’s bag, with room for one ball beside the one you open with.', slots: 1 },
     backpack: { name: 'Backpack', hook: 'Two balls more.', line: 'A school bag with the straps pulled tight. Two balls beside the one you open with.', slots: 2, unlock: { stat: 'boards', n: 12, line: 'Survive twelve boards' } },
-    rucksack: { name: 'Rucksack', hook: 'Three balls more.', line: 'A hiker’s frame pack. Three balls beside the one you open with, and a night’s worth of weight.', slots: 3, cost: 1000 },
+    rucksack: { name: 'Rucksack', hook: 'Three balls more.', line: 'A hiker’s, on an alloy frame. Three balls beside the one you open with, and a night’s worth of weight.', slots: 3, cost: 1000 },
   },
   price: {
     standard: 0,

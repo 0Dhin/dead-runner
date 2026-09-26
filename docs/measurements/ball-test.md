@@ -13,8 +13,11 @@ source:
 
 ```
 npm run shots -- --headless
-# cases ball-<kind>-night / -noon, ball-rest-*, paddle-<kind>-noon,
-# survivor-<kind>-noon, fire-, frost-, arc-, void-, comet-, rift-night, void-noon
+# the cases that run BALL_TEST: ball-<kind>-night / -noon,
+# paddle-<kind>-night / -noon, survivor-<role>-night / -noon (every role but
+# the Sentry), fire-night, fire-noon, frost-night, arc-, void-, comet-,
+# rift-night, void-noon, park-night, temple-night, park-blood, park-frost,
+# street-blood and the six special-*
 ```
 
 `__zb.sample` reads the BRIGHTEST pixel in a sim box off the drawing buffer,
@@ -33,8 +36,9 @@ A case FAILS where the rig reaches the ball.
 | the Sentry's helmet all in the shield's colour, the Net at noon | 0.94 | 0.96 | pass, 2026-09-25 |
 | the survivors bare-headed, the Net at noon | 0.91 | 0.96 | pass, 2026-09-25 |
 
-The last full run, 2026-09-25, after survivors became people (the Lodge's
-rig is the day's person), was 184 of 188: the noon Ember (rig 0.93, ball
-0.87) and the two noon Voids (0.93 against 0.92 and 0.93) failed here, as
-they do on the tree before the survivors' faces; the fourth was
-`temple-siege`'s grounded check.
+A full run is owed. The last one recorded, 2026-09-25, after survivors
+became people (the Lodge's rig is the day's person), was 184 of 188: the
+noon Ember (rig 0.93, ball 0.87) and the two noon Voids (0.93 against 0.92
+and 0.93) failed here, as they do on the tree before the survivors' faces;
+the fourth was `temple-siege`'s grounded check. It predates the Brawler's
+and the Scout's cases and `hud-bag`.

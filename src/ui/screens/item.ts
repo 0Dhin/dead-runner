@@ -1,5 +1,5 @@
-// W13 an item's own page — a ball's, a shield's, a perk's, a survivor's, the
-// pack's — and W22 Drops (docs/screens/camp.md). The row as itself, its
+// W13 an item's own page — a ball's, a shield's, a perk's, the bag's — the
+// kit strip a survivor's page shows, and W22 Drops (docs/screens/camp.md). The row as itself, its
 // name and line, then what changes against the baseline as paired bars, what
 // it does, your record with it, and one action in view. Every row is a
 // sidegrade, so a delta is quiet ink, never green or red. A change here
@@ -7,13 +7,13 @@
 
 import { CONFIG, DROP_KINDS, PACK_KINDS, ZOMBIE_TYPES, marksOf, type BallDef, type BallGood, type BallKind, type Earned, type PaddleDef, type PaddleKind, type PerkTier } from '../../config.ts';
 import { bagOf, ballFor, buyLook, buyMark, buyPack, markPrice, packSlots, paddleFor, replacePrice, replaceShield, spend, unlockedBalls, unlockedPacks, wearLook, wearPack, unlockedPaddles, heldFor, unlockedPlaces, withKit, packKindFor } from '../../meta/profile.ts';
-import type { RowRecord } from '../../meta/record.ts';
+import { besideBall, type RowRecord } from '../../meta/record.ts';
 import { standColour } from '../art.ts';
 import { el } from '../el.ts';
 import { count, cssHex, num } from '../format.ts';
 import { type SlotOpts, type TabId, type Tone, button, chip, footnote, group, priced, row, scrap, sectionHeader, sheetBody, shortOf, slots } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
-import { ballArt, dropArt, packArt, packedCount, packedList, paddleArt, perkGlyph, stashNote, wayIn, type PickActions, type WayIn } from './loadout.ts';
+import { ballArt, ballSlot, bagSlot, dropArt, markNumeral, packArt, packedList, paddleArt, perkGlyph, shieldSlot, stashNote, wayIn, type PickActions, type WayIn } from './loadout.ts';
 import { choosePaddle, openBag, openBall } from './picker.ts';
 import { betweenPage, equippedRows, openPage, stackOf, type Between, type Page } from './between-shell.ts';
 import { nearestPay, rowContracts, tabDots } from './contracts.ts';
@@ -92,15 +92,12 @@ export function featRow(feat: NonNullable<WayIn['feat']>): HTMLElement {
 }
 
 /** the way in as rows: a feat and its progress, and under a waiting night
- *  when a change takes effect (a survivor's, the next night) */
-function wayRows(c: Between, w: WayIn, next: 'board' | 'night' = 'board'): (Node | null)[] {
+ *  `waiting`, when what this page changes takes effect */
+function wayRows(c: Between, w: WayIn, waiting: string): (Node | null)[] {
   return [
     w.feat && w.state !== 'equipped' && w.state !== 'owned' ? sectionHeader({ title: 'The way in' }) : null,
     w.feat && w.state !== 'equipped' && w.state !== 'owned' ? group(featRow(w.feat)) : null,
-
-    c.suspended && w.state === 'owned'
-      ? footnote(next === 'board' ? 'A change is the next board’s.' : 'A change is the next night’s.')
-      : null,
+    c.suspended && w.state === 'owned' ? footnote(waiting) : null,
   ];
 }
 
@@ -118,30 +115,35 @@ function wayFoot(c: Between, w: WayIn, def: Earned & { name: string }, art: () =
     default:
       if (def.cost !== undefined) {
         const cost = def.cost;
-        return buyFoot(c, 'Buy', cost, def.name, art, () => buy(cost), w.canBuy);
+        return buyFoot(c, BUY, cost, def.name, art, () => buy(cost), w.canBuy);
       }
       if (def.find) return button({ text: 'Found on the road', style: 'gray', disabled: true });
       return null; // a feat: the row above says it
   }
 }
 
-/** the one Filled button that spends, asking first on the buy sheet; short
- *  of it, the price and how much more (Gray and disabled, never hidden) */
-export function buyFoot(c: Between, verb: string, cost: number, name: string, art: () => Node, onBuy: () => void, can = c.profile.scrap >= cost): HTMLElement {
+/** what a buy sheet says: the button's verb, and the line under the name */
+export interface BuySay { verb: string; line: string }
+const BUY: BuySay = { verb: 'Buy', line: 'Yours for good once bought.' };
+
+/** the one Filled button that spends, asking first on the buy sheet in the
+ *  same verb; short of it, the price and how much more (Gray and disabled,
+ *  never hidden) */
+export function buyFoot(c: Between, say: BuySay, cost: number, name: string, art: () => Node, onBuy: () => void, can = c.profile.scrap >= cost): HTMLElement {
   return can
-    ? button({ ...priced(verb, cost), style: 'filled', role: 'primary', onTap: () => c.shell.push(() => buySheet(c, name, art(), cost, onBuy)) })
+    ? button({ ...priced(say.verb, cost), style: 'filled', role: 'primary', onTap: () => c.shell.push(() => buySheet(c, name, art(), cost, onBuy, say)) })
     : button({ ...shortOf(cost, c.profile.scrap), style: 'gray', disabled: true });
 }
 
-/** The buy sheet: the row, its price, the balance before and after, and the
+/** The buy sheet: the thing, its price, the balance before and after, and the
  *  one Filled button that spends — a price is a decision and a thumb slips. */
-export function buySheet(c: Between, name: string, art: Node, cost: number, onBuy: () => void): Screen {
+export function buySheet(c: Between, name: string, art: Node | null, cost: number, onBuy: () => void, say: BuySay = BUY): Screen {
   const after = c.profile.scrap - cost;
   return {
     id: 'buy',
     chrome: {
       sheet: {
-        title: name, line: 'Yours for good once bought.', art: el('div', 'it-buy__art', art),
+        title: name, line: say.line, art: art ? el('div', 'it-buy__art', art) : undefined,
         control: 'none', onClose: () => c.shell.pop(),
       },
       scrim: 0.4,
@@ -153,7 +155,7 @@ export function buySheet(c: Between, name: string, art: Node, cost: number, onBu
         row({ kind: 'value', title: 'After', detail: scrap(after) }),
       ),
       button({
-        text: `Buy for ${num(cost)} scrap`, label: el('span', null, 'Buy for ', scrap(cost)),
+        text: `${say.verb} for ${num(cost)} scrap`, label: el('span', null, `${say.verb} for `, scrap(cost)),
         style: 'filled', role: 'primary',
         onTap: () => { c.shell.pop(); onBuy(); },
       }),
@@ -180,7 +182,7 @@ function marksSection(c: Between, here: Page[], row_: string): (Node | null)[] {
           : next && next.can
             ? button({ ...priced(null, m.cost), style: 'tinted', small: true, onTap: () => c.onProfile(buyMark(p, row_), stackOf(here)) })
             : el('span', { class: 'it-look__short t-footnote', text: next && next.boards < m.boards ? `${num(m.boards - next.boards)} boards to go` : `${num(m.cost - p.scrap)} short` });
-      return row({ kind: 'value', title: `Mark ${['II', 'III'][i]} · ${m.name}`, subtitle: `${m.line}${!taken ? ` Clear ${m.boards} boards with it, ${num(m.cost)} scrap.` : ''}`, detail });
+      return row({ kind: 'value', title: `Mark ${markNumeral(i + 1)} · ${m.name}`, subtitle: `${m.line}${!taken ? ` Clear ${m.boards} boards with it, ${num(m.cost)} scrap.` : ''}`, detail });
     })),
   ];
 }
@@ -227,10 +229,7 @@ const ballFrom = (c: Between, here: Page[], who: string): void =>
 function carriedOf(c: Between, who: string): { bag: Record<BallKind, number>; ball: BallKind; size: number } {
   const p = c.profile;
   if (!kitInUse(c, who)) return { bag: bagOf(p, who), ball: ballFor(p, who), size: packSlots(p, who) };
-  const bag = { ...c.run.carried };
-  const ball = c.run.ballKind;
-  if (ball !== 'standard' && bag[ball] > 0) bag[ball]--;
-  return { bag, ball, size: Math.max(c.run.slots - 1, packedCount(bag)) };
+  return { bag: besideBall(c.run.carried, c.run.ballKind), ball: c.run.ballKind, size: c.run.slots - 1 };
 }
 
 /** a shield picked from a page's slot, for `who` (an id): tonight's while a
@@ -245,10 +244,9 @@ function equipActions(c: Between, here: Page[], who: string): PickActions<Paddle
   };
 }
 
-/** a shield equipped on someone (their kit); tonight's too while they are
- *  the run's and the night is not under way */
+/** a shield equipped on someone (their kit), which the night takes up while
+ *  it is not under way (`onProfile`) */
 function equipPaddle(c: Between, here: Page[], kind: PaddleKind, who: string): void {
-  if (who === c.run.bearer.id && !kitInUse(c, who) && !c.run.siege) c.run.paddleKind = kind;
   c.onProfile(withKit(c.profile, { paddle: kind }, who), stackOf(here));
 }
 
@@ -485,7 +483,7 @@ export const ballPage = (kind: BallKind, from: From = FROM_CAMP): Page => (c, he
       ...rowRecord(c.profile.stats.balls[kind], 'Balls lost', 'ball'),
       ...rowContracts(c, { ball: kind }, stackOf(here)),
       ...(owned ? marksSection(c, here, kind) : []),
-      ...wayRows(c, w),
+      ...wayRows(c, w, 'A mark bought is the next board’s.'),
       // a night waiting with some in the bag: still the stash's until it is banked
       c.suspended && reserved > 0 ? footnote(`${reserved} of them in the bag for the night waiting.`) : null,
     ],
@@ -538,12 +536,12 @@ export const paddlePage = (kind: PaddleKind, from: From = FROM_CAMP): Page => (c
       ...(owned ? paintsSection(c, here, kind) : []),
       ...rowRecord(c.profile.stats.paddles[kind], 'Got through', 'shield'),
       ...rowContracts(c, { paddle: kind }, stackOf(here)),
-      ...wayRows(c, w),
+      ...wayRows(c, w, 'A mark bought is the next board’s; a shield worn, the next night’s.'),
     ],
     footLine: w.state === 'lost' && !w.canBuy ? nearestPay(c, w.price! - c.profile.scrap) : wayLine(c, w),
     // a lost shield is bought back for a share of its price, through the buy sheet
     foot: w.state === 'lost'
-      ? buyFoot(c, 'Replace', w.price!, def.name, () => paddleArt(kind), () => c.onProfile(replaceShield(c.profile, kind), stackOf(here)), w.canBuy)
+      ? buyFoot(c, { verb: 'Replace', line: 'Yours again once bought.' }, w.price!, def.name, () => paddleArt(kind), () => c.onProfile(replaceShield(c.profile, kind), stackOf(here)), w.canBuy)
       : wayFoot(c, w, def, () => paddleArt(kind),
         () => equipPaddle(c, here, kind, c.profile.survivor),
         (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),
@@ -588,12 +586,12 @@ function perkRows(id: string): HTMLElement[] {
   return out;
 }
 
-export const perkPage = (id: string): Page => (c) => {
+export const perkPage = (id: string, from: From = FROM_CAMP): Page => (c) => {
   const def = CONFIG.perks[id];
   const note = PERK_NOTE[def.tier];
   const held = c.profile.stats.perks[id] ?? 0;
   return itemScreen(c, {
-    id: `perk-${id}`, back: 'Perks', name: def.name, line: def.line, art: perkGlyph(def.slot, true),
+    id: `perk-${id}`, back: from.back, tab: from.tab, name: def.name, line: def.line, art: perkGlyph(def.slot, true),
     chip: def.tier === 'common' ? null : { text: def.tier === 'scarce' ? 'Scarce' : 'Prized', tone: note.tone ?? 'neutral' },
     eyebrow: `Perk · ${note.text} · ${SLOT_WORD[def.slot]}`,
     body: [
@@ -622,17 +620,11 @@ export function kitStrip(c: Between, here: Page[], who: string, back = 'Camp'): 
   const onRoad = kitInUse(c, who);
   const paddle = onRoad ? c.run.paddleKind : paddleFor(p, who);
   const { bag, ball, size } = carriedOf(c, who);
-  const worn = packKindFor(p, who);
-  const mark = p.marks[paddle] ?? 0;
   const to = { back, tab: 'camp' as const };
   return slots([
-    {
-      art: paddleArt(paddle), name: CONFIG.paddles[paddle].name, note: 'Shield',
-      ...(mark > 0 ? { mark: { text: mark === 1 ? 'II' : 'III', tone: 'tint' as Tone } } : {}),
-      onTap: onRoad ? () => openPage(c, here, paddlePage(paddle, to)) : () => c.shell.push(() => choosePaddle(c.run, c.profile, equipActions(c, here, who))),
-    },
-    { art: packArt(worn), name: CONFIG.stash.packs[worn].name, note: `${packedCount(bag)} of ${size}`, onTap: () => openPage(c, here, packPage(to, who)) },
-    { art: ballArt(ball), name: CONFIG.balls[ball].name, note: 'Ball', onTap: onRoad ? () => openPage(c, here, ballPage(ball, to)) : () => ballFrom(c, here, who) },
+    shieldSlot(paddle, p.marks[paddle] ?? 0, onRoad ? () => openPage(c, here, paddlePage(paddle, to)) : () => c.shell.push(() => choosePaddle(c.run, c.profile, equipActions(c, here, who), paddle))),
+    bagSlot(packKindFor(p, who), bag, size, onRoad, () => openPage(c, here, packPage(to, who))),
+    ballSlot(ball, onRoad, onRoad ? () => openPage(c, here, ballPage(ball, to)) : () => ballFrom(c, here, who)),
   ]);
 }
 
@@ -660,8 +652,8 @@ export function watchesStood(c: Between): (Node | null)[] {
 // ── W22 · Drops ───────────────────────────────────────────────────────────
 
 /** the three drops, drawn as themselves, with how many caught */
-export const dropsPage: Page = (c) => {
-  return betweenPage(c, { id: 'drops', title: 'Drops', back: 'Camp', tab: 'camp' },
+export const dropsPage = (from: From = FROM_CAMP): Page => (c) => {
+  return betweenPage(c, { id: 'drops', title: 'Drops', back: from.back, tab: from.tab },
     group(...DROP_KINDS.map((k) => {
       const def = CONFIG.drops.kinds[k];
       return row({ kind: 'plain', title: def.name, subtitle: def.line, icon: dropArt(k), detail: `${num(c.profile.stats.drops[k])} caught` });

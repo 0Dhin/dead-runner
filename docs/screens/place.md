@@ -3,7 +3,7 @@ kind: screen
 title: A place — W19, and its level sheet
 status: current
 updated: 2026-09-25
-verified: 27eefc959c
+verified: 896c880982
 figma: W19
 source:
   - src/ui/screens/place.ts#placePage
@@ -32,13 +32,16 @@ what you have done on them. Reached from a tap on the card in the middle of
 
 **What a tap does.** A level → THE LEVEL SHEET, W6's shape built from the
 same `level.ts` rows and head (`levelChrome`) as [the board
-preview](board-preview.md), with the level's record and no *Walk this road*
-(the road is walked from the map); its × is the way back
+preview](board-preview.md), with the level's record (*Cleared* at which
+difficulties, *Nights ended here*) and no *Walk this road* (the road is
+walked from the map). At a fork, *The other road* is the map's own row
+(`otherRoadRow`) — what walks in, its hazard, its chip — and opens its
+sheet in place of this one. Its × is the way back
 ([decision](../decisions/2026-09-25-every-sheet-is-put-away-the-same-ways.md)).
 *Play* → [the loadout](loadout.md) at the difficulty shown.
 
 **Kit.** Segmented, Row, Group, Section header, Footnote, Button, the stat
-tiles, Node.
+tiles, Node; the level sheet's Sheet head and Chip.
 
 **Rules.** the route is drawn once and a level is said the same way twice ·
 not a live window: the board under the tabs is the chosen run's

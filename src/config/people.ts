@@ -74,13 +74,16 @@ export interface BodyDef {
   glasses: number;
 }
 
-/** a body's frame: a height and a girth on the body's, and each named bone's
- *  size scaled (x, y, z) — broad in the shoulders, heavy in the belly */
+/** a body's frame: a height and a girth on the body's, and each part scaled
+ *  (x, y, z) about its joint, carrying what hangs from it — broad in the
+ *  shoulders, heavy in the belly */
 export type BuildKind = 'average' | 'lean' | 'broad' | 'heavy' | 'stocky';
+/** what a build may scale: the trunk's three bones by name, a limb's on both sides */
+export type BuildPart = 'chest' | 'belly' | 'pelvis' | 'shoulder' | 'arm' | 'foreArm' | 'thigh' | 'shin';
 export interface BuildDef {
   height: number;
   girth: number;
-  scale: Partial<Record<string, [number, number, number]>>;
+  scale: Partial<Record<BuildPart, [number, number, number]>>;
 }
 
 /** how hair is built round a head (`meta/look.ts`) */

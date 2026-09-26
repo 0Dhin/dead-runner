@@ -2,8 +2,8 @@
 kind: screen
 title: Drops — W22
 status: current
-updated: 2026-09-24
-verified: f9ca8caeb1
+updated: 2026-09-25
+verified: f330c55306
 figma: W22
 source:
   - src/ui/screens/item.ts#dropsPage
@@ -20,8 +20,8 @@ Camp's Gear](camp.md), the tab bar live.
 - A footnote: *About one kill in four drops one. A Lantern or a perk raises
   the odds.* — a fraction, because a percentage is a tuning number.
 
-**What a tap does.** Nothing on the rows; a body's *What works against it*
-row opens this page for a drop.
+**What a tap does.** Nothing on the rows. A body's *What works against it*
+row opens this page for a drop, its back chevron naming the body.
 
 **Kit.** Row, Group, Footnote.
 

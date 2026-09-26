@@ -37,6 +37,13 @@ always had: debiting as a board opens leaked three ways, and a board opens
 more than once in the app's life; two tabs on one disk could spend a bag
 twice.
 
+It changes one clause of [playing is Tonight's](2026-09-25-playing-is-tonights.md),
+the Shop's restock: the Shop's Restock and the ball page's Buy 1 and Buy 5
+went, and a ball is bought in the pickers, a tap at a time. And one of
+[one picker and slots everywhere](2026-09-24-one-picker-and-slots-everywhere.md),
+the board's ball: it has no slot and no picker (`chooseBallFor` went with
+them), since the ball is switched on the shield.
+
 **Not taken.**
 - Spent by the night (a ball never played is wasted); kept unless you fall
   (you would buy only after a fall).

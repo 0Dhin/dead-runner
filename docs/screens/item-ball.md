@@ -3,7 +3,7 @@ kind: screen
 title: A ball's page — W13
 status: current
 updated: 2026-09-25
-verified: 8d839902a3
+verified: e4020338b4
 figma: W13
 source:
   - src/ui/screens/item.ts#ballPage
@@ -12,9 +12,11 @@ source:
 # A ball's page
 
 W13's product-page rhythm cut for a ball (`ballPage`, `itemScreen`), the
-tab bar live. Opened from [the Camp](camp.md), [Contracts](contracts.md)
-or [the bag's page](item-pack.md), its back chevron and tab say which. A
-hidden row is a question mark with the feat under it and nothing else.
+tab bar live. Opened from [the Camp](camp.md), [Contracts](contracts.md), a
+body's page in [the horde](horde.md), and on the road from a kit strip's
+ball slot or [the bag's page](item-pack.md); its back chevron and tab say
+which. A hidden row is a question mark with the feat under it and nothing
+else.
 
 **Top to bottom.**
 - THE HERO: the row photographed big, a *Yours* or *Locked* chip.
@@ -30,7 +32,8 @@ hidden row is a question mark with the feat under it and nothing else.
 - *What it does*: its verbs as rows.
 - *With this ball*: its record (`meta/record.ts`).
 - *Contracts with it*; *Marks*, the ladder (*Taken*, a price, *n boards to
-  go*); *The way in*.
+  go*); *The way in*. Yours, under a night that waits: *A mark bought is
+  the next board's.*, and how many of it are in that night's bag.
 
 **What a tap does.** A mark → `buyMark`; Buy → the buy sheet, then
 `spend`. Each rebuilds the stack under the page.

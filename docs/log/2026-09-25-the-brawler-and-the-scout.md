@@ -26,7 +26,7 @@ the board](../decisions/2026-09-25-a-roles-verb-is-played-where-its-kind-says.md
   folded first in `Run.mods`; the nicknames moved onto the role; `verbOf`
   where the Relief was asked for by name, the day's kit pool read off
   `VERBS`.
-- `pace`, a new dial in the bag: × the bar's top speed.
+- `pace`, a new dial in `RunMods`: × the bar's top speed.
 - THE BRAWLER: doormen and club boxers. The bash in `blockAtPaddle`, its
   event, sound, ring and the rig's lunge; a vest with the arms bare
   (`bareArms`), taped fists and a belt.

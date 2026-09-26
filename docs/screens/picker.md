@@ -3,7 +3,7 @@ kind: screen
 title: The picker — W4
 status: current
 updated: 2026-09-25
-verified: 95c5fa0169
+verified: bedb305745
 figma: W4
 source:
   - src/ui/screens/picker.ts
@@ -20,30 +20,38 @@ and it is put away as every sheet is ([decision](../decisions/2026-09-25-every-s
 picture, tapping a slot opens the picker, tapping a picture picks it.
 
 **The four.**
-- *Choose a shield*: every shield row, bare hands leading, the equipped one
-  marked, a locked one with its way in, a lost one *With your fallen* /
-  *Lost*. An owned tile equips; an affordable price buys (before the night).
+- *Choose a shield*: every shield row, bare hands leading, the one on the
+  strip it was opened from marked *Equipped*, a locked one with its way
+  in, a lost one *With your fallen* / *Lost*. An owned tile equips. A price
+  is a button only where buying is wired: on the loadout before the night.
+  The Camp's picker equips and never buys, and on the road nothing is
+  bought.
 - *Who goes out*: everyone at the Camp, their portrait, full name,
   standing and traits, the one going out marked *Going out*, a wounded one
   saying so in the note; a tile sends them out. A note under: a wound is a
   life short, and heals a night someone else goes out.
 - *Open the night with* (`ballPicker`): the Standard and every ball that
   is yours, the one the kit holds *Picked*, never *Equipped*; a pick closes it.
-- THE BAG (`packPicker`): the slots across the top (a ball tapped OUT),
-  every ball that is yours tapped IN while there is room, **Done** in the
-  head. Redrawn in place on every change, keeping its scroll; the screen
-  under it redrawn on close.
+- THE BAG (`packPicker`): the bag's name and *n of m*, its slots across the
+  top (a ball tapped OUT), every ball that is yours but the Standard below,
+  tapped IN while there is room, **Done** in the head. Redrawn in place on
+  every change, keeping its scroll; the screen under it redrawn on close.
 
-A ball's tile (`stockTile`, both of the last two) says how many the stash
-can still spare, or *Buy · 20* where it cannot: the tap buys one and takes
-it, with no sheet first — the ball is cheap and the count that moves is the
-confirmation ([stash](../systems/stash-and-fallen.md)). `openBag` and
-`openBall` open them from anywhere, the Camp's pages and the loadout alike.
+A ball's tile (`stockTile`, both of the last two) says *3 to spare* — what
+the stash can still give this kit — or *Buy · 20* where it has none: the
+tap buys one and takes it, with no sheet first — the ball is cheap and the
+count that moves is the confirmation ([stash](../systems/stash-and-fallen.md)).
+The Standard's says *Never runs out*. `openBag` and `openBall` open them
+from anywhere, the Camp's pages and the loadout alike.
 
-**Where it opens from.** Every slot on [the loadout](loadout.md),
-[a person's page](item-survivor.md), [the Camp's dock](camp.md)
-and [the bag's page](item-pack.md), before a night begins. A pick on the
-loadout is the run's tonight and the profile's after.
+**Where it opens from.** [The loadout](loadout.md): the survivor's slot,
+the shield's (on the road too, where it changes the next board's without
+buying), and the bag's and the ball's before the night begins. A kit strip
+on [a person's page](item-survivor.md) and [the Camp's dock](camp.md): the
+shield's and the ball's, while that person is not out on a night under
+way; the strip's bag slot opens [the bag's page](item-pack.md), whose own
+slots open the bag's picker. A pick on the loadout is the run's tonight
+and the profile's after.
 
 **Kit.** Sheet head, Tile, Slots, Footnote.
 

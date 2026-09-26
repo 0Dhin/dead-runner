@@ -120,5 +120,3 @@
 .t-caption     { font: 500 11px/13px var(--font-ui); letter-spacing: 0.2px; }
 .t-tab         { font: 500 11px/13px var(--font-ui); letter-spacing: 0.1px; }
 
-/* a number the eye should be able to compare down a column */
-.t-tabular { font-variant-numeric: tabular-nums; }

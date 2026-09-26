@@ -29,6 +29,9 @@
 //                                          set, from `--seeds` day seeds, held
 //                                          to a band on the wave it reaches
 //   node scripts/levels.ts --siege --place street --seeds 5 --patience 1200
+//   node scripts/levels.ts --siege --role brawler
+//                                          the climb in a role a siege can
+//                                          be played in; never with a trait
 //   node scripts/levels.ts --dread 3       Hard at that rung (read the totals);
 //                                          `--dread all` prints the ladder
 //
@@ -37,8 +40,8 @@
 // (a small change reseeds the crowd), so parity is a band around the
 // baseline's totals, never a number.
 
-import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, ROLE_KINDS, TIERS, TRAIT_IDS, type BallKind, type PaddleKind, type RoleKind, type SceneKind, type Tier, type TraitId, type ZombieType } from '../src/config.ts';
-import { Run } from '../src/meta/run.ts';
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, ROLE_KINDS, TIERS, TRAIT_IDS, VERBS, type BallKind, type PaddleKind, type RoleKind, type SceneKind, type Tier, type TraitId, type ZombieType } from '../src/config.ts';
+import { Run, plainBearer } from '../src/meta/run.ts';
 import { boardCost, boardFor, bodyCount, siegeBoard, streams } from '../src/meta/board.ts';
 import { daySeed } from '../src/meta/daily.ts';
 import { type NightNode, isSiege, nightFor, siegeNode } from '../src/meta/night.ts';
@@ -73,7 +76,7 @@ const dreadArg = flag('dread');
 const dreadAll = dreadArg === 'all';
 const dread = dreadAll || dreadArg === null ? 0 : Math.max(0, Math.min(CONFIG.dread.rungs.length, Number(dreadArg) || 0));
 if (!PADDLE_KINDS.includes(paddle)) throw new Error(`no shield row called "${paddle}" — one of ${PADDLE_KINDS.join(', ')}`);
-/** a survivor's trait, folded into the bag as a night folds it (`Run.mods`,
+/** a survivor's trait, folded into the mods as a night folds it (`Run.mods`,
  *  by each board's hour), and the role the reference plays in: a trait whose
  *  totals come out easier than none is strength */
 const trait = flag('trait') as TraitId | null;
@@ -93,6 +96,10 @@ const PATIENCE: Record<Tier, number> = { easy: 300, medium: 400, hard: 600 };
  *  asked for (the engine is the place's set and nothing else). `--seeds`
  *  day seeds, `--patience` seconds before a run is called unending. */
 const siegeMode = args.includes('--siege');
+// a siege is played in a role, the day's, and never with a trait (`Run.mods`)
+if (siegeMode && trait) throw new Error('--trait means nothing on --siege: a siege folds no traits');
+const verb = CONFIG.roles[role].verb?.kind;
+if (siegeMode && verb && !VERBS[verb].siege) throw new Error(`--role ${role} means nothing on --siege: ${CONFIG.roles[role].name} is never a siege's role (\`VERBS\`)`);
 const SEEDS = Math.max(1, Number(flag('seeds') ?? 3) || 3);
 const SIEGE_PATIENCE = Math.max(60, Number(flag('patience') ?? 900) || 900);
 /** the band the climb has to land in: the first waves cost nothing, and the
@@ -225,10 +232,12 @@ interface SiegeRun {
   ended: boolean;
 }
 
-/** the reference on the endless board, from one day seed, until it falls */
+/** the reference on the endless board, from one day seed, until it falls:
+ *  in the role asked for, its bag folded as a siege's run folds it */
 function playSiege(place: SceneKind, tier: Tier, seed: number): SiegeRun {
   const board = siegeBoard(seed, siegeNode(place, tier));
-  const sim = new Sim(board.seed, board, { lives: CONFIG.run.lives, score: 0, shield: CONFIG.breach.shield, ball, paddle });
+  const night = new Run({ place, tier, bearer: plainBearer(role) });
+  const sim = new Sim(board.seed, board, { lives: CONFIG.run.lives, score: 0, shield: CONFIG.breach.shield, ball, paddle, role, mods: night.mods(ball) });
   const input: SimInput = { move: 0, target: NaN, launch: false };
   const max = Math.round(SIEGE_PATIENCE * CONFIG.sim.hz);
   const drive = human ? createHuman(board.seed) : autopilot;

@@ -7,9 +7,7 @@
 // See docs/systems/studio-and-art.md.
 
 import { DirectionalLight, HemisphereLight, type Object3D, Vector3 } from 'three';
-import { CONFIG, type Look, type PackKind } from '../config.ts';
-import { lookOf } from '../meta/look.ts';
-import { person } from '../meta/people.ts';
+import { CONFIG, mergeMorph, type Look, type PackKind } from '../config.ts';
 import { Sim } from '../sim/sim.ts';
 import { celLightOf, newCelLight, writeCelLight } from '../render/cel.ts';
 import { createStage } from '../render/stage.ts';
@@ -20,9 +18,19 @@ import { createCasters, createGlows, type SceneLight } from '../render/set/light
 import { SUBJECTS, type Subject } from './subjects.ts';
 
 const S = CONFIG.studio;
-/** who wears what is shot on a bearer (a pack): one person, drawn the same
- *  every run, so a re-shoot is the same picture */
-const BEARER = lookOf(person(1, { kind: 'human', body: 'masc', role: 'sentry' }));
+/** who a pack is shot on (`studio.bearer`): a Sentry in the masc body, as the
+ *  tables state them and never drawn from a seed, so a re-shoot is the same
+ *  picture whatever the people's tables draw */
+const SENTRY = CONFIG.roles.sentry;
+const [JACKET, TROUSERS, GLOVES] = SENTRY.palettes[0];
+const BEARER: Look = {
+  palette: [JACKET, TROUSERS, GLOVES],
+  build: { height: S.bearer.height, girth: S.bearer.girth, bevel: SENTRY.garment.bevel },
+  eyes: 0x0b0d10,
+  gear: [],
+  morph: mergeMorph(CONFIG.people.bodies.masc.morph, SENTRY.garment.morph),
+  motion: SENTRY.motion,
+};
 const DEG = Math.PI / 180;
 
 /** the page's query overrides five framing numbers for sweeping (`frames`,
@@ -42,18 +50,12 @@ export interface Studio {
   /** where a sitter stands, in sim units: the middle of the key's shadow box */
   readonly stand: { x: number; y: number };
   frame(dt: number): void;
-  /** dress the bearer (`View.wear`) and say who drives (`View.drive`, the visor) */
-  wear(look: Look, unit: boolean): void;
-  /** the bearer without the shield: a survivor's portrait is the person */
-  bare(on: boolean): void;
   /** the shield without the bearer, facing the lens (`PaddleRig.alone`) */
   alone(on: boolean): void;
   /** which pack the bearer wears, or none */
   pack(kind: PackKind | null): void;
   /** the pack without the bearer (`PaddleRig.packOnly`) */
   packOnly(on: boolean): void;
-  /** the bearer in the display pose, facing the lens (`PaddleRig.showcase`) */
-  showcase(on: boolean): void;
   /** the x a head watches, put to the camera's side so a face turns to the lens */
   readonly gazeAt: number;
   /** frames a sitter gets to walk itself into its pose */
@@ -164,10 +166,8 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
     sim.paddleKind = 'cordon';
     view.wear(BEARER);
     view.drive(false);
-    view.bare(false);
     view.alone(false);
     view.packOnly(false);
-    view.showcase(false);
     view.pack('backpack');
     view.reset();
     sprites.reset();
@@ -215,12 +215,9 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
     gazeAt: stand.x + knob('gaze', S.gaze),
     walkFrames: WALK_FRAMES,
     frame(dt) { view.update(sim, 1, dt); sprites.update(dt); },
-    wear(def, unit) { view.wear(def); view.drive(unit); },
-    bare(on) { view.bare(on); },
     alone(on) { view.alone(on); },
     pack(kind) { view.pack(kind); },
     packOnly(on) { view.packOnly(on); },
-    showcase(on) { view.showcase(on); },
   };
 
   // ids come off different tables, so a collision throws rather than

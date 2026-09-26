@@ -4,7 +4,7 @@
 // the roads would cross. `test/night.test.ts` holds every campaign to it.
 // See docs/systems/night-and-board.md.
 
-import { CONFIG, PLACES, TIERS, dreadOf, type NodeType, type SceneKind, type SpecialKind, type Tier } from '../config.ts';
+import { CONFIG, PLACES, TIERS, dreadOf, type NodeType, type Pay, type SceneKind, type SpecialKind, type Tier } from '../config.ts';
 
 export interface NightNode {
   id: number;
@@ -119,6 +119,13 @@ export function siegeNode(place: SceneKind, tier: Tier): NightNode {
 
 /** is this place a siege — one board that never ends */
 export const isSiege = (place: SceneKind): boolean => CONFIG.campaigns[place].kind === 'siege';
+
+/** what a node pays its clearer: a shelter's pips would land on nothing in
+ *  bare hands, so for a bare bearer it is a find (`Run.finish`) */
+export const paysFor = (node: NightNode, bare: boolean): Pay => {
+  const pays = CONFIG.night.types[node.type].pays;
+  return pays === 'shield' && bare ? 'find' : pays;
+};
 
 /** boards a night is walked in; one on a siege */
 export const lengthOf = (place: SceneKind): number => {

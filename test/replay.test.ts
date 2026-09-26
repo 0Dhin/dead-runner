@@ -8,7 +8,7 @@ import { snapTarget } from '../src/sim/exact.ts';
 import { LOG_FORMAT, Player, Recorder, decodeFrames, encodeFrames, hashSim, logOf, rebuild, replay, type BoardLog, type Frame } from '../src/sim/replay.ts';
 import { Run } from '../src/meta/run.ts';
 import type { SimInput } from '../src/sim/types.ts';
-import { cal, recordReference, ticks } from './helpers.ts';
+import { autoRun, cal, recordReference, ticks } from './helpers.ts';
 
 describe('deterministic replay', () => {
   it('a seeded run replayed from its input log matches hash for hash', () => {
@@ -101,7 +101,7 @@ describe('a board in progress comes back from its log', () => {
     // measured off it: the rebuilt board has to open at the same tick
     const run = new Run({ place: 'street', tier: 'easy', seed: 99 });
     const sim = new Sim(run.seed, run.board(), run.ledger());
-    const first = autoRunTo(sim, 300);
+    const first = autoRun(sim, 300, (x) => x.phase === 'cleared' || x.phase === 'over');
     expect(first).toBeGreaterThan(0);
     run.finish(sim);
     run.go();
@@ -154,15 +154,6 @@ describe('a board in progress comes back from its log', () => {
   });
 });
 
-/** the autopilot plays a board to its end; the tick it ended at, or −1 */
-function autoRunTo(sim: Sim, seconds: number): number {
-  const input: SimInput = { move: 0, target: NaN, launch: false, swap: false };
-  for (let i = 0; i < ticks(seconds); i++) {
-    sim.step(autopilot(sim, input));
-    if (sim.phase === 'cleared' || sim.phase === 'over') return i;
-  }
-  return -1;
-}
 
 /** the reference on a siege for `seconds`, recorded as the app records */
 function siege(seconds: number): { sim: Sim; frames: Frame[]; board: EncounterDef } {

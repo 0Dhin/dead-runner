@@ -38,12 +38,14 @@ a siege is a SITTING, never a night to come back to. The temple itself is
   density. The law is `NIGHT.siege`. What the sim does with a feed is
   [the horde's](horde.md).
 - **The day** (`meta/kit.ts`, `meta/lodge.ts`): `dailyKit(dayIndex)` draws
-  the kit — a role, a ball and a shield, in that order, then a human of the
-  day to play it ([survivors](survivors.md)); `siegeOpts(place, day)` is
-  the seed, the rows, a plain bearer in the day's role and Easy — what
-  `newNight` makes every siege from and what the server replays on. The
-  day's role is never one whose verb has nothing to do on a siege
-  (`kitPool`, `VERBS`: not the Relief, not the Scout), and its price folds
+  the kit on a stream salted off the day's seed — a role, a ball and a
+  shield, in that order since the standings replay off them, out of
+  `kitPool`: no hidden row, never the hands, and never a role whose verb
+  has nothing to do on a siege (`VERBS`: not the Relief, not the Scout) —
+  then a human of the day to play it, a name and a look only
+  ([survivors](survivors.md)). `siegeOpts(place, day)` is the seed, the
+  rows, a plain bearer in the day's role and Easy — what `newNight` makes
+  every siege from and what the server replays on. The role's price folds
   as it would anywhere. The kit is the run's rows, never written to what is
   owned, and a siege folds no traits. A run that crosses midnight stays its
   day's.

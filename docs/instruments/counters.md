@@ -2,7 +2,7 @@
 kind: instrument
 title: counters — the right ball for the board, and the marks
 status: current
-updated: 2026-09-24
+updated: 2026-09-25
 verified: ece1b718c0
 command: npm run counters
 source:
@@ -44,9 +44,10 @@ shield's held to the ceiling and to costing nothing. `test/marks.test.ts`
 holds every dial to the largest measured under the ceiling.
 
 **What it cannot feel.** Width and pips — this reference rarely spends a
-pip and cannot feel a wider bar. A small probe: two dozen boards swing a row
-by half its cost, which is why the test is a probe and the measurement is
-hundreds of boards.
+pip and cannot feel a wider bar. The bag: a board is handed none, so the
+ball a row is played on is never spent and never runs out — the pairing
+measures a ball in play, not a bag of them. A small probe: two dozen boards
+swing a row by half its cost, which is why the test is a probe and the
+measurement is hundreds of boards.
 
-**Its numbers**: [balls](../measurements/balls.md), [marks](../measurements/marks.md),
-[hands](../measurements/hands.md).
+**Its numbers**: [balls](../measurements/balls.md), [marks](../measurements/marks.md).

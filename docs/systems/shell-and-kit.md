@@ -3,7 +3,7 @@ kind: system
 title: The shell, the kit and the HUD
 status: current
 updated: 2026-09-25
-verified: 30220e09f2
+verified: ffd6bc1d46
 source:
   - src/ui/shell.ts
   - src/ui/shell.css
@@ -54,10 +54,11 @@ board or a night is.
 - **How a screen arrives** (`enterOf`): a sheet RISES, a page over another
   SLIDES in, a page over the bare board FADES — none under reduced motion.
   THE SAME SCREEN REDRAWN arrives with none of them and keeps its scroll
-  (`replace`, `rebuild`), and so does a page replacing a page, because a
-  fade takes the scrim with it and flashes the street; `leaving` remembers
-  the screen that just left until the next microtask, so clear-then-mount
-  in one turn is a replacement too
+  (`replace`, `rebuild`: `keepScroll`, for the same id only). A page
+  replacing another page arrives with none either, because a fade takes
+  the scrim with it and flashes the street, but opens at its top; `leaving`
+  remembers the screen that just left until the next microtask, so
+  clear-then-mount in one turn is a replacement too
   ([decision](../decisions/2026-09-15-the-shell-is-a-stack.md)).
 - **How a screen leaves** (`depart`): the way it came, from wherever it is
   — a sheet falls from where a drag left it, a page slides off, a faded
@@ -79,8 +80,9 @@ board or a night is.
   `ground: false`), ESCAPE (heard first and kept, so the board's own
   Escape does not undo it), and the system's BACK (each sheet on the stack
   owns a history entry, given back when it goes another way). It takes
-  focus as it arrives and gives it back as it goes, is a `dialog` named by
-  its title, and stops short of the top of the screen
+  focus as it arrives and gives it back as it goes (once the layer under it
+  is no longer inert), is a `dialog` named by its title, and stops short of
+  the top of the screen
   ([decision](../decisions/2026-09-25-every-sheet-is-put-away-the-same-ways.md)).
 - **After every push and pop** (`announce`): the top id goes onto
   `html[data-screen]`; every layer below the top is `inert`; a SHEET over a
@@ -172,11 +174,7 @@ from a pushed page unwinds the stack first (`showTab`).
 
 ## The HUD (`app/hud.ts`)
 
-Built once, read off the sim once a frame, touching the DOM only when a
-value changed. One rule places everything: on the bearer if it changes
-during a rally, in the margin if it is only checked between them, in the
-tray if it is a COUNT. The margin, the rally, the multi-kill mark, the rail
-and the tray are [the HUD screen](../screens/hud.md).
+What sits over the board, where and why, is [the HUD screen](../screens/hud.md).
 
 ## The picker and the slots
 

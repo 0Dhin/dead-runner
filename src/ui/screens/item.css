@@ -74,8 +74,6 @@
 /* ── the one action, under the name: in view before a scroll, never over
  * the trade ────────────────────────────────────────────────────────────── */
 .it-foot { margin: 6px var(--inset) 10px; }
-/* a ball's lots, side by side */
-.it-lots { display: flex; gap: 10px; }
 
 /* ── the buy sheet ─────────────────────────────────────────────────────── */
 /* the buy sheet's picture of what is bought, beside its title */

@@ -3,7 +3,7 @@ kind: instrument
 title: smoke — the whole app in real time, pressing what a player presses
 status: current
 updated: 2026-09-25
-verified: fb85a86e78
+verified: 8f6fbfac38
 command: node scripts/smoke.mjs
 source:
   - scripts/smoke.mjs
@@ -40,17 +40,20 @@ run must be written down.
   Escape and a tap outside put it away, and the pause ignores a tap on the
   board behind it ([decision](../decisions/2026-09-25-every-sheet-is-put-away-the-same-ways.md));
 - the profile outliving the tab; buying asks first; a night opening on the
-  kit's ball, and the HUD's ball switching it while it waits and back, nothing
-  spent; giving up with nothing lost spending nothing and leaving whoever
-  went out on the road with the bag, and the next night there clears their
-  board and brings them home; the Relief driving and the thumb outranking
-  it; starting over keeping the settings; `?unlock` and `?free` unable to
-  touch the save; a siege note folded across a reload; bare hands on the
-  first board.
+  kit's ball with the bag handed to the board, and the HUD's ball switching
+  it while it waits and back, nothing spent — counted by the sim's own bag
+  (`state().bag`), since the run's is settled only when a board ends;
+  giving up with nothing lost spending nothing and leaving whoever went out
+  on the road with the bag, and the next night there clears their board and
+  brings them home; the Relief driving and the thumb outranking it;
+  starting over keeping the settings; `?unlock` and `?free` unable to touch
+  the save; a siege note folded across a reload; bare hands on the first
+  board.
 
-A context with no save is a new game on a FIXED seed (`seedGames`), so the
-crew, and the trait of whoever goes out first, is the same every run; a
-proof that rides on one board clearing plays it with a plain Sentry.
+A context with no save is a new game on a FIXED seed (`seedGames`: seed 7,
+at the save's version), so the crew, and the trait of whoever goes out
+first, is the same every run; a proof that rides on one board clearing plays
+it with a plain Sentry.
 
 **What it cannot feel.** The picture ([shots](shots.md)), a sound heard, a
 thumb's feel — it drags a sheet with a mouse, never a finger down its list

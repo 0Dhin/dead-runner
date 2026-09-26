@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALL_KINDS, CONFIG, ZOMBIE_TYPES, type BallKind } from '../src/config.ts';
-import { emptyProfile, keepFind, noBalls, spend, unlockedBalls } from '../src/meta/profile.ts';
+import { emptyProfile, keepFind, spend, unlockedBalls } from '../src/meta/profile.ts';
+import { noBalls } from '../src/meta/record.ts';
 import { Run } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
@@ -173,8 +174,8 @@ describe('the ball table', () => {
 
   it('the autopilot still reaches dawn on every row', () => {
     for (const id of BALL_KINDS) {
-      // every board on the row: a pack of them, picked afresh each board,
-      // since a ball from the pack is spent on purpose
+      // every board on the row: a bag of them, so a rally lost spends one
+      // and the next is another of its kind
       const run = new Run({ place: 'street', tier: 'easy', seed: 7, ball: id, pack: { ...noBalls(), [id]: 9 } });
       const sim = new Sim(run.seed, run.board(), run.ledger());
       const input: SimInput = { move: 0, target: NaN, launch: false };
@@ -184,7 +185,6 @@ describe('the ball table', () => {
         run.finish(sim);
         if (run.done) break;
         run.go();
-        run.ballKind = id;
         sim.startBoard(run.board(), run.ledger());
       }
       expect(run.outcome, id).toBe('dawn');

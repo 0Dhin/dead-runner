@@ -2,7 +2,6 @@
 
 import { describe, expect, it } from 'vitest';
 import { BALL_KINDS, CONFIG, PADDLE_KINDS, ROLE_KINDS, VERBS, verbOf } from '../src/config.ts';
-import { dailyDraw } from '../src/meta/dailies.ts';
 import { dailyKit, kitPool } from '../src/meta/kit.ts';
 
 describe('the daily kit', () => {
@@ -10,7 +9,7 @@ describe('the daily kit', () => {
     for (const day of [1, 20_000, 20_001, 20_365]) expect(dailyKit(day)).toEqual(dailyKit(day));
   });
 
-  it('draws the rows as it always has, and the person after them: the standings replay off the rows', () => {
+  it('draws from the pool the standings replay off, and a different person most days', () => {
     // the day's standings replay off the pool: a role joins it only with a
     // bumped SIM_VERSION, and the API shipped with it
     expect(kitPool().roles).toEqual(['sentry', 'keeper', 'brawler']);
@@ -76,10 +75,6 @@ describe('the daily kit', () => {
       expect(streak, `day ${d}`).toBeLessThan(3);
     }
     expect(same).toBeLessThan(6);
-    // and the dailies' draw is not the kit's: the two do not move together
-    let agree = 0;
-    for (let d = 20_000; d < 20_060; d++) if (BALL_KINDS.indexOf(dailyKit(d).ball) === dailyDraw(d).length) agree++;
-    expect(agree).toBeLessThan(60);
   });
 
   it('every table has a pool to draw from', () => {

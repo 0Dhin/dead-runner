@@ -58,7 +58,7 @@ export function freshSeed(): number {
 export function load(keep = true): Profile {
   if (sandboxed) return sandboxed;
   const raw = item(KEY);
-  if (raw !== null) return read(raw);
+  if (raw !== null) return read(raw, freshSeed());
 
   // no profile yet: fold the legacy best in as a v0 save
   const best = item(LEGACY_BEST);

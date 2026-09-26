@@ -3,7 +3,7 @@ kind: instrument
 title: studio — the rows' art and the places' posters, photographed
 status: current
 updated: 2026-09-25
-verified: 40625fb870
+verified: 99ba78f5c2
 command: npm run studio
 source:
   - scripts/studio.mjs
@@ -30,9 +30,12 @@ re-shoot differently every run: shoot `--only` what changed and
 `git checkout` the rest.
 
 **What it claims.** THE FRAME IS MEASURED: every shot reports its ink and
-bounding box off the drawing buffer, and a sitter that draws nothing or
-touches an edge fails — a clipped head is invisible at the size the art is
-seen. A poster fails with no crowd or ball in flight, or a mean luma
+bounding box off the drawing buffer, and a sitter that inks too little of
+its frame (nothing stood up in it), too much (the lens inside the subject)
+or touches an edge fails — a clipped head is invisible at the size the art
+is seen. A pack is shot on the tables' own bearer, never a seed's, so
+re-shooting one is the same picture
+([studio and art](../systems/studio-and-art.md)). A poster fails with no crowd or ball in flight, or a mean luma
 outside 0.035–0.45.
 
 **What it cannot feel.** Whether the picture is RIGHT: the sheet is where a

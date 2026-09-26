@@ -1,28 +1,18 @@
 // The bag (docs/systems/stash-and-fallen.md): the balls a survivor brings are
-// the ones the night plays with. A ball is spent by being lost past the
-// shield, never by being played; the next serve is another of its kind, then
-// the next kind the bag holds, then the Standard; and while the ball waits
-// on the shield a tap on the tray switches it.
+// the ones the night plays with. A ball is spent when a rally is lost with it
+// in play, never by being played; the next serve is another of its kind, then
+// the next kind the bag holds, then the Standard; and while the ball waits on
+// the shield to be served, the switch (the HUD's ball) puts in the next.
 
 import { describe, expect, it } from 'vitest';
-import { CONFIG, type BallKind } from '../src/config.ts';
+import { CONFIG } from '../src/config.ts';
+import { LODGE, siegeOpts } from '../src/meta/lodge.ts';
 import { Run, noMods } from '../src/meta/run.ts';
+import { noBalls } from '../src/meta/record.ts';
 import { Sim } from '../src/sim/sim.ts';
-import { Recorder, hashSim } from '../src/sim/replay.ts';
-import type { Ledger, SimInput } from '../src/sim/types.ts';
-import { IDLE, cal, events, loseRally, parkZombie, ticks } from './helpers.ts';
-
-const noBag = (): Record<BallKind, number> => Object.fromEntries(Object.keys(CONFIG.balls).map((k) => [k, 0])) as Record<BallKind, number>;
-
-/** a board opened on `ball` with this bag, each kind under the bag as written */
-function bagged(ball: BallKind, carried: Partial<Record<BallKind, number>>, seed = 3): Sim {
-  const c = { ...noBag(), ...carried };
-  const mods: Ledger['bag'] = { carried: c, mods: { standard: noMods() } };
-  for (const k of Object.keys(c) as BallKind[]) if (c[k] > 0) mods.mods[k] = noMods();
-  return new Sim(seed, cal(0), { lives: 3, score: 0, shield: 3, ball, mods: noMods(), bag: mods });
-}
-
-const SWAP: SimInput = { ...IDLE, swap: true };
+import { Recorder, logOf, rebuild } from '../src/sim/replay.ts';
+import type { SimInput } from '../src/sim/types.ts';
+import { IDLE, SCRIPTED_DAY, SWAP, alone, bagged, cal, events, loseRally, parkZombie, placeBall, stepN, ticks } from './helpers.ts';
 
 describe('a ball spent', () => {
   it('by a rally lost: the next serve is another of its kind, then the next kind, then the Standard', () => {
@@ -43,12 +33,36 @@ describe('a ball spent', () => {
     expect(sim.ballKind).toBe('standard');
   });
 
-  it('never without a bag: a siege\'s ball, a held board\'s, a bare sim\'s is the board\'s', () => {
+  it('never without a bag: a bare sim\'s ball is the board\'s', () => {
     const sim = new Sim(3, cal(0), { lives: 3, score: 0, shield: 3, ball: 'frost', mods: noMods() });
     expect(sim.bagged).toBe(false);
     loseRally(sim);
     expect(events(sim, 'spent')).toBe(0);
     expect(sim.ballKind).toBe('frost');
+  });
+
+  it('never on a siege: the day\'s ball is the board\'s', () => {
+    const run = new Run({ ...siegeOpts(LODGE, SCRIPTED_DAY), ball: 'frost' });
+    expect(run.ledger().bag).toBeUndefined();
+    const sim = new Sim(run.seed, run.board(), run.ledger());
+    loseRally(sim);
+    expect(events(sim, 'spent')).toBe(0);
+  });
+
+  it('only when the last ball of a rally is lost: a split lost with one still up spends nothing', () => {
+    const sim = bagged('frost', { frost: 2 });
+    sim.step({ ...IDLE, launch: true });
+    sim.step(IDLE);
+    placeBall(sim, 5, 10, 0, 8);
+    const second = sim.balls.find((b) => !b.alive)!;
+    second.alive = true;
+    second.kind = 'frost';
+    second.x = second.px = 3; second.y = second.py = CONFIG.ball.loseY - 1; second.vx = 0; second.vy = -10;
+    sim.step(IDLE);
+    expect(sim.aliveBalls()).toBe(1);
+    expect(sim.carried.frost).toBe(2);
+    loseRally(sim);
+    expect(sim.carried.frost).toBe(1);
   });
 });
 
@@ -71,14 +85,39 @@ describe('a switch at the serve', () => {
     expect(sim.attachedBall()?.kind).toBe('frost');
   });
 
-  it('only while the ball waits: in flight, a tap does nothing', () => {
+  it('only while the ball waits: in flight, the switch does nothing, and says so', () => {
     const sim = bagged('frost', { frost: 1, wildfire: 1 });
+    expect(sim.switchable).toBe(true);
     sim.step({ ...IDLE, launch: true });
     sim.step(IDLE);
     expect(sim.attachedBall()).toBeNull();
+    expect(sim.switchable).toBe(false);
     sim.step(SWAP);
     expect(sim.ballKind).toBe('frost');
     expect(events(sim, 'swap')).toBe(0);
+  });
+
+  it('never mid-rally: a ball held by a sticky catch is the rally, not a serve', () => {
+    const sim = bagged('frost', { frost: 1, wildfire: 1 }, 3, 'net');
+    sim.step({ ...IDLE, launch: true });
+    sim.step(IDLE);
+    placeBall(sim, sim.paddle.x, sim.paddle.y + 1.5, 0, -6);
+    for (let i = 0; i < 30 && !sim.attachedBall(); i++) sim.step(IDLE);
+    expect(sim.attachedBall()?.holdSpeed).toBeGreaterThan(0);
+    expect(sim.switchable).toBe(false);
+    sim.step(SWAP);
+    expect(sim.ballKind).toBe('frost');
+  });
+
+  it('with nothing to switch to, is not offered: a bag of one kind, the Standard gone round to', () => {
+    const sim = bagged('standard', {});
+    expect(sim.bagged).toBe(true);
+    expect(sim.holdsOwn).toBe(false);
+    expect(sim.switchable).toBe(false);
+    const own = bagged('frost', { frost: 1 });
+    expect(own.holdsOwn).toBe(true);
+    // the Standard is always among the switch's
+    expect(own.switchable).toBe(true);
   });
 
   it('switched away from the Wildfire, what is alight burns on; the ball in play lights nothing', () => {
@@ -98,32 +137,63 @@ describe('a switch at the serve', () => {
   });
 
   it('is replay state: a board switched and spent replays hash for hash', () => {
-    const live = bagged('frost', { frost: 1, wildfire: 1, ember: 1 }, 11);
+    const carried = { ember: 1, frost: 1, wildfire: 1 };
+    const live = bagged('frost', carried, 11);
+    const opened = { lives: 3, score: 0, shield: 3, ball: 'frost' as const, mods: noMods(), bag: { carried: { ...noBalls(), ...carried }, mods: { standard: noMods(), ember: noMods(), frost: noMods(), wildfire: noMods() } } };
     const rec = new Recorder();
-    const script: SimInput[] = [SWAP, IDLE, SWAP, IDLE, { ...IDLE, launch: true }, IDLE, IDLE, SWAP];
-    for (let t = 0; t < ticks(20); t++) {
-      const input = script[t] ?? IDLE;
+    // switched once, served, then the shield run to the wall so the ball
+    // comes down past it: the Wildfire is spent
+    const at = (t: number): SimInput => (t === 0 ? SWAP : t === 2 ? { ...IDLE, launch: true } : t > 4 ? { ...IDLE, move: live.paddle.x < 3 ? 0 : -1 } : IDLE);
+    for (let t = 0; t < ticks(20) && events(live, 'spent') === 0; t++) {
+      const input = at(t);
       rec.record(live.tick, input);
       live.step(input);
     }
-    const again = bagged('frost', { frost: 1, wildfire: 1, ember: 1 }, 11);
-    const inp: SimInput = { ...IDLE };
-    let k = 0;
-    const f = rec.frames;
-    for (let t = 0; t < ticks(20); t++) {
-      while (k + 1 < f.length && f[k + 1].tick <= again.tick) k++;
-      const x = f[k] && f[k].tick <= again.tick ? f[k] : null;
-      inp.move = x ? x.move : 0; inp.target = x ? x.target : NaN; inp.launch = x ? x.launch : false; inp.swap = x ? x.swap : false;
-      again.step(inp);
-    }
-    expect(hashSim(again)).toBe(hashSim(live));
-    expect(again.ballKind).toBe(live.ballKind);
+    expect(live.carried.wildfire).toBe(0);
+    stepN(live, 2);
+    const again = rebuild(11, cal(0), logOf(live, opened, rec.frames));
+    expect(again).not.toBeNull();
+    expect(again!.ballKind).toBe(live.ballKind);
+  });
+});
+
+describe('a ball\'s record', () => {
+  it('is what fell to it, and the board is every ball\'s that was served on it', () => {
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, ball: 'frost', pack: { ...noBalls(), frost: 1 } });
+    const sim = new Sim(run.seed, run.board(), run.ledger());
+    alone(sim);
+    sim.zombieCount = Math.max(sim.zombieCount, 2);
+    const z = parkZombie(sim.zombies[0], 'walker', 5, 8, 1);
+    // a second body far up the lane, so the first kill does not clear it
+    const y = parkZombie(sim.zombies[1], 'walker', 2, 20, 1);
+    sim.step({ ...IDLE, launch: true });
+    placeBall(sim, z.x, z.y - 1, 0, 6);
+    for (let i = 0; i < 20 && z.alive; i++) sim.step(IDLE);
+    expect(z.alive).toBe(false);
+    // the Frost is lost, and the Standard comes in to put the next one down
+    loseRally(sim);
+    expect(sim.ballKind).toBe('standard');
+    for (let i = 0; i < ticks(5) && !sim.attachedBall(); i++) sim.step(IDLE);
+    sim.step({ ...IDLE, launch: true });
+    placeBall(sim, y.x, y.y - 1, 0, 6);
+    for (let i = 0; i < 20 && y.alive; i++) sim.step(IDLE);
+    expect(y.alive).toBe(false);
+    expect(sim.stats.byBall.frost.kills).toBe(1);
+    expect(sim.stats.byBall.standard.kills).toBe(1);
+    run.finish(sim);
+    const t = run.totals;
+    expect(t.byBall.frost.kills).toBe(1);
+    expect(t.byBall.standard.kills).toBe(1);
+    expect(t.byBall.frost.boards).toBe(1);
+    expect(t.byBall.standard.boards).toBe(1);
+    expect(t.byBall.frost.ballsLost).toBe(1);
+    expect(t.byBall.frost.points + t.byBall.standard.points).toBe(t.byPaddle[sim.paddleKind].points);
   });
 });
 
 describe('the run\'s bag', () => {
   it('is handed to the board with every kind under its own numbers, and taken back at its end', () => {
-    const run = new Run({ place: 'street', tier: 'easy', seed: 3, ball: 'frost', pack: { ...noBag(), frost: 1, wildfire: 1 } });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, ball: 'frost', pack: { ...noBalls(), frost: 1, wildfire: 1 } });
     run.perks.push('kindling');
     const L = run.ledger();
     expect(L.bag?.carried.frost).toBe(1);

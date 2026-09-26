@@ -275,8 +275,8 @@ export function rememberedFrom(raw: unknown): Remembered | null {
   const who = personFrom(raw.who);
   if (!who || !ENDS.includes(raw.end as End) || !isRow(CONFIG.scenes, raw.place)) return null;
   const hour = hourFrom(raw.hour);
-  // a machine is scrapped, and only a machine
+  // a machine is scrapped, and only a machine (a kind that never turns)
   const end = raw.end as End;
-  if ((end === 'scrapped') !== (who.kind === 'robot')) return null;
+  if ((end === 'scrapped') !== !CONFIG.people.kinds[who.kind].turns) return null;
   return { who, end, place: raw.place, hour, night: count(raw.night) };
 }
