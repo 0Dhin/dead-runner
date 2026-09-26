@@ -416,11 +416,14 @@ export const RENDER = {
     /** a body's lit colour pulled back toward its kind's hue, `keep` × how
      *  night it is, so moonlight does not turn every kind one blue */
     hue: { keep: 0.6 },
-    /** The joined body (`render/shapebox.ts`): `weld` is how much of a
-     *  joint's bend its two box ends share (0 rigid boxes, 1 a closed knee,
-     *  elbow and spine); `round` how far a cloth or skin box shades as the
-     *  ellipsoid inside it (0 flat faces, 1 a pebble). Objects stay square. */
-    joints: { weld: 1, round: { cloth: 0.45, skin: 0.6 } },
+    /** The joined body (`render/shapebox.ts`, `render/body.ts`): `weld` is how
+     *  much of a joint's bend its box ends share (0 rigid boxes, 1 a closed
+     *  knee, elbow and spine); `round` how far a cloth or skin box shades as
+     *  the ellipsoid inside it (0 flat faces, 1 a pebble), objects staying
+     *  square; `overlap` how far past an ankle or a wrist the foot and hand
+     *  reach into the limb, metres at scale 1; `follow` the share of an arm's
+     *  turn its shoulder cap takes. */
+    joints: { weld: 1, round: { cloth: 0.45, skin: 0.6 }, overlap: 0.012, follow: 0.45 },
   },
   /** The shield-bearer (`render/paddle.ts`, `render/bearer.ts`), still the
    *  HUD (docs/screens/hud.md): the rim's segments are the pips, the pack's

@@ -1,11 +1,11 @@
 ---
 kind: decision
 title: A joint is welded, and a body shades round
-status: accepted
+status: superseded
 updated: 2026-09-26
 decided: 2026-09-26
 supersedes:
-superseded-by:
+superseded-by: 2026-09-26-every-joint-closes.md
 source:
   - src/render/shapebox.ts
   - src/render/body.ts#weldInto

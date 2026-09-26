@@ -14,7 +14,7 @@ import type { Sim } from '../sim/sim.ts';
 import { f32, instanced, uploadFirst } from './instanced.ts';
 import type { Stage } from './stage.ts';
 import {
-  B, BONE_COUNT, PARTS, PART_BONES_MAX, SLOT, SLOTS, boxMatrix, clothesOf, kindSkeleton, shapeInto, surfaceOf, weldInto, type Skeleton, type Slot, type Worn,
+  B, BONE_COUNT, FOLLOWS, PARTS, PART_BONES_MAX, SLOT, SLOTS, boxMatrix, clothesOf, kindSkeleton, shapeInto, surfaceOf, weldInto, type Skeleton, type Slot, type Worn,
 } from './body.ts';
 import { type LightAttributes, glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
 import { type WeldAttributes, shapeAttribute, shapedBoxGeometry, shapedDepthMaterial, shareWelds, weldAttributes } from './shapebox.ts';
@@ -33,6 +33,8 @@ const LIVE = CONFIG.pools.zombies;
 const CORPSES = CONFIG.pools.corpses;
 const N = BONE_COUNT;
 const DISMEMBER = CONFIG.render.dismember;
+/** the share of an arm's turn its shoulder cap takes (`BoneDef.follow`) */
+const FOLLOW = CONFIG.render.character.joints.follow;
 /** the thrown parts' pool leads the mesh; the packed bodies follow it */
 const PARTS_N = DISMEMBER.pool * PART_BONES_MAX;
 const PARTS_EYES = DISMEMBER.pool * 2;
@@ -323,6 +325,7 @@ export class Puppets {
   private readonly mFall = new Matrix4();
   private readonly q = new Quaternion();
   private readonly qBase = new Quaternion();
+  private readonly qTurn = new Quaternion();
   private readonly qYaw = new Quaternion();
   private readonly qFall = new Quaternion();
   private readonly v = new Vector3();
@@ -800,7 +803,7 @@ export class Puppets {
       this.vScale.setScalar(l.jitter);
       this.mRoot.compose(this.v, this.qYaw, this.vScale);
       A.swayX = ride * (1 - moving);
-      this.compose(sk, a, this.mRoot);
+      this.compose(sk, a, this.mRoot, this.lost[z.id]);
       A.lift = 0;
       this.write(z.id, this.lost[z.id]);
       const burn = sim.tick < z.burnUntil ? this.flick(z.id) : 0;
@@ -1004,7 +1007,7 @@ export class Puppets {
       this.mRoot.compose(this.v, this.qYaw, this.vScale);
       this.mRoot.premultiply(this.mFall);
       A.swayX = 0;
-      this.compose(sk, a, this.mRoot);
+      this.compose(sk, a, this.mRoot, this.lost[block]);
       // a body over the edge drops the terrace's depth, after the ground lift
       const lift = this.groundLift(block, this.lost[block]) - (c.fell ? this.dropDepth * e : 0);
       A.lift = lift;
@@ -1110,7 +1113,7 @@ export class Puppets {
     this.mRoot.premultiply(this.mFall);
     const A = this.arg;
     A.swayX = 0;
-    this.compose(sk, a, this.mRoot);
+    this.compose(sk, a, this.mRoot, this.lost[block]);
     A.lift = 0;
     this.write(block, this.lost[block]);
     this.abyssPos[j * 3] = this.mRoot.elements[12];
@@ -1148,16 +1151,20 @@ export class Puppets {
     }
   }
 
-  /** FK: bone-local = T(pivot + root ride) · R(base · euler); world = parent · local. */
-  private compose(sk: Skeleton, a: Pose, root: Matrix4): void {
+  /** FK: bone-local = T(pivot + root ride) · R(base · euler); world = parent · local.
+   *  Each bone's turn off its rest (base⁻¹ out) is kept for the welds; then a cap
+   *  takes its share of its arm's turn, unless the arm is `lost`. */
+  private compose(sk: Skeleton, a: Pose, root: Matrix4, lost: number): void {
     const swayX = this.arg.swayX;
     for (let i = 0; i < N; i++) {
       this.q.setFromEuler(this.euler.set(a[i * 3], a[i * 3 + 1], a[i * 3 + 2], 'YXZ'));
       if (sk.hasRot[i]) {
         this.qBase.set(sk.rot[i * 4], sk.rot[i * 4 + 1], sk.rot[i * 4 + 2], sk.rot[i * 4 + 3]);
         this.q.premultiply(this.qBase);
+        this.qTurn.copy(this.qBase).invert().premultiply(this.q).toArray(this.localQ, i * 4);
+      } else {
+        this.q.toArray(this.localQ, i * 4);
       }
-      this.q.toArray(this.localQ, i * 4);
       const p = sk.parent[i];
       this.v.set(
         sk.pivot[i * 3] + (p < 0 ? swayX * sk.scale : 0),
@@ -1166,6 +1173,17 @@ export class Puppets {
       );
       this.mLocal.compose(this.v, this.q, this.vScale.set(1, 1, 1));
       this.world[i].multiplyMatrices(p < 0 ? root : this.world[p], this.mLocal);
+    }
+    for (let k = 0; k < FOLLOWS.length; k++) {
+      const f = FOLLOWS[k];
+      if (lost & (1 << f.of)) continue;
+      const i = f.bone;
+      this.qTurn.fromArray(this.localQ, f.of * 4);
+      this.q.fromArray(this.localQ, i * 4).premultiply(this.qBase.identity().slerp(this.qTurn, FOLLOW));
+      this.q.toArray(this.localQ, i * 4);
+      this.v.set(sk.pivot[i * 3], sk.pivot[i * 3 + 1], sk.pivot[i * 3 + 2]);
+      this.mLocal.compose(this.v, this.q, this.vScale.set(1, 1, 1));
+      this.world[i].multiplyMatrices(this.world[sk.parent[i]], this.mLocal);
     }
   }
 

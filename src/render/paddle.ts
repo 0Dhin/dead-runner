@@ -13,7 +13,7 @@ import { CONFIG, type Look, type Motion, type PaddleKind, type PackKind } from '
 import type { Sim } from '../sim/sim.ts';
 import { approach, clamp, lerp, smoothstep } from '../math.ts';
 import {
-  B, BONES, BONE_COUNT, BONE_NAMES, SLOT, SLOTS, bearerSkeleton, bearerSlots, bearerSurface, boxMatrix, gearOn, onBox, shapeInto, weldInto, type Skeleton, type V3,
+  B, BONES, BONE_COUNT, BONE_NAMES, FOLLOWS, SLOT, SLOTS, bearerSkeleton, bearerSlots, bearerSurface, boxMatrix, gearOn, onBox, shapeInto, weldInto, type Skeleton, type V3,
 } from './body.ts';
 import { bodyLight } from './bodylight.ts';
 import {
@@ -49,6 +49,8 @@ const STUDIO_LIGHT: SceneLight = { casters: createCasters(), sky: studioSky(), s
 const POLE_OUT = [1, -0.45, -0.1] as const;
 const POLE_DOWN = [0.55, -1, 0.35] as const;
 const N = BONE_COUNT;
+/** the share of an arm's turn its shoulder cap takes (`BoneDef.follow`) */
+const FOLLOW = CONFIG.render.character.joints.follow;
 /** the kit's capacity: every look's gear fits it, the rest zeroed, so the draw
  *  count never changes with who wears it */
 const N_GEAR = CONFIG.people.gearMax;
@@ -356,6 +358,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   const q = new Quaternion();
   const qBase = new Quaternion();
   const q2 = new Quaternion();
+  const qTurn = new Quaternion();
   const v = new Vector3();
   const vScale = new Vector3(1, 1, 1);
   const euler = new Euler();
@@ -488,7 +491,9 @@ export function createPaddleRig(stage: Stage): PaddleRig {
 
   /** FK, with the arms solved onto their targets on the way past the chest,
    *  each elbow toward its pole (`POLE_OUT`, `POLE_DOWN`), and a hand given an
-   *  `aim` turned to face it palm first (a ball it holds) */
+   *  `aim` turned to face it palm first (a ball it holds); each bone's turn off
+   *  its rest kept for the welds, and then each shoulder cap given its share of
+   *  its arm's turn, since the arms are solved after the caps are passed */
   function compose(
     root: Matrix4, wL: number, wR: number, poleL: readonly number[] = POLE_OUT, poleR: readonly number[] = POLE_OUT,
     aimL: Vector3 | null = null, aimR: Vector3 | null = null,
@@ -513,9 +518,19 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       v.set(sk.pivot[i * 3], sk.pivot[i * 3 + 1], sk.pivot[i * 3 + 2]);
       const aim = i === B.handL ? aimL : i === B.handR ? aimR : null;
       if (aim && p >= 0) palmAt(world[p], v, aim, q);
-      q.toArray(localQ, i * 4);
+      if (sk.hasRot[i]) qTurn.copy(qBase).invert().premultiply(q).toArray(localQ, i * 4);
+      else q.toArray(localQ, i * 4);
       mLocal.compose(v, q, vScale.set(1, 1, 1));
       world[i].multiplyMatrices(p < 0 ? root : world[p], mLocal);
+    }
+    for (let k = 0; k < FOLLOWS.length; k++) {
+      const i = FOLLOWS[k].bone;
+      qTurn.fromArray(localQ, FOLLOWS[k].of * 4);
+      q.fromArray(localQ, i * 4).premultiply(qBase.identity().slerp(qTurn, FOLLOW));
+      q.toArray(localQ, i * 4);
+      v.set(sk.pivot[i * 3], sk.pivot[i * 3 + 1], sk.pivot[i * 3 + 2]);
+      mLocal.compose(v, q, vScale.set(1, 1, 1));
+      world[i].multiplyMatrices(world[sk.parent[i]], mLocal);
     }
   }
 

@@ -3,7 +3,7 @@ kind: system
 title: Bodies — the puppets
 status: current
 updated: 2026-09-26
-verified: 04e4368a83
+verified: c3a3f48089
 source:
   - src/render/body.ts
   - src/render/puppet.ts
@@ -60,17 +60,30 @@ that limbs, looks or sprawls exist; nothing here writes back.
   and stitch triangles that open into chamfers, still one geometry. A
   character program has no foliage, so it stays at 15 of the 16 vertex
   attributes WebGL2 promises.
-- **Welded joints** (`BoneDef.weld`, `WELDS`, `weldInto`): the knees, the
-  elbows and the spine's two joints are WELDED. Each end of the two boxes
-  that meet there turns about its own centre by HALF the bend, the parent's
-  one way and the child's back, so both land on one plane — a mitre — and
-  the joint closes as it bends. The CPU writes two quaternions an instance
-  (`weldUp`, `weldDown`) off the local rotations FK just composed, NEGATED
-  where an end is welded, which is the shader's mark; a welded end is
-  square (its sides run to the joint) and its round is across the limb
-  only, so both sides of a joint shade alike. A pivot is welded only where
-  it is the centre of both boxes' ends: the wrist, ankle, hip, shoulder and
-  neck are not ([decision](../decisions/2026-09-26-a-joint-is-welded.md)).
+- **Every joint closes** ([decision](../decisions/2026-09-26-every-joint-closes.md)).
+  A weld (`BoneDef.weld`, `WELDS`, `weldInto`) turns a box's END about its
+  own centre, and is one of three kinds. `both` — the knees, the elbows, the
+  spine's two joints — turns each of the two ends by HALF the bend, the
+  parent's one way and the child's back, so they land on one plane, a
+  mitre. `parent` — the ankles and wrists — turns only the limb's end,
+  halfway after the foot or hand, which keep their shapes (a foot's top is
+  not centred on its ankle; a hand's base turn would twist the forearm).
+  `self` — the arms — turns the arm's top end halfway back under its cap. A
+  turn is taken OFF REST (a base turn out), and the CPU writes two
+  quaternions an instance (`weldUp`, `weldDown`), NEGATED where an end is
+  welded, which is the shader's mark; a welded end is square (its sides run
+  to the joint) and its round is across the limb only.
+- **The drawn box** (`Skeleton.box`, `at`; `closeJoints`): what is DRAWN is
+  the box gear, packs and anchors are laid on (`size`, `offset`) closed at
+  every weld, since a table or a morph leaves a joint short or long of its
+  pivot (a foot hung 1–4 cm below its shin). The parent's end runs to the
+  pivot; a `parent` child reaches `joints.overlap` past it into the limb;
+  and a `both` weld's two ends take one cross-section, the mean of theirs —
+  the drawn box resized across and its taper refitted — so a chest runs
+  into its belly with no ledge. A bone no weld touches is drawn as laid.
+- **The caps follow** (`BoneDef.follow`, `FOLLOWS`): a shoulder cap takes
+  `joints.follow` of its arm's turn about the shared pivot, after FK, so a
+  reach lifts the shoulder with the arm; a lost arm's stump keeps still.
   The welds ride the packed block and a thrown part keeps the ones it had.
 - **The round** (`render.character.joints.round`): a cloth or skin box
   shades as the ellipsoid inside it — its normals leaned toward that
@@ -133,8 +146,10 @@ that limbs, looks or sprawls exist; nothing here writes back.
 - `test/parts.test.ts`: every part a closed subtree; an arm leaves at the
   shoulder; the head is a kill's alone; an arm is an L the thin rule lands
   in every pose; the break rolls pure.
-- `test/character.test.ts`: the shaped box's counts; every weld sits at the
-  centre of both boxes' ends, and a bent joint's two ends land on one ring;
+- `test/character.test.ts`: the shaped box's counts; every joint of every
+  kind and build closes as drawn, a `both` weld's two ends one width, and
+  a bent joint's ends land on one ring or halfway after it; the box gear
+  is laid on is untouched;
   plans name real bones;
   every look's soles at zero; the face rides the head; the masks fit 32
   bits; the spring hangs plumb; every look and hair colour is rolled.
@@ -146,7 +161,7 @@ that limbs, looks or sprawls exist; nothing here writes back.
 ## See also
 
 - Decisions: [the ragdoll, never built](../decisions/2026-09-14-ragdoll-not-built.md) ·
-  [a joint is welded](../decisions/2026-09-26-a-joint-is-welded.md) ·
+  [every joint closes](../decisions/2026-09-26-every-joint-closes.md) ·
   [a crowd is bodies on the board](../decisions/2026-09-18-a-difficulty-is-zombies.md)
 - Measurements: [lift](../measurements/lift.md)
 - Log: [the character pass](../log/2026-09-23-character-pass.md) ·

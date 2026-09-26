@@ -1,6 +1,6 @@
 // The characters, held in seven places: the shaped box (a box that bevels and
-// tapers in the vertex shader is a box when it does neither), the welds (both
-// ends of a bent knee, elbow or spine land on one ring), the body plans
+// tapers in the vertex shader is a box when it does neither), the welds (every
+// joint closed as drawn, and a bent joint's ends on one ring), the body plans
 // (a reshaped kind still stands on the road with every bone it names), the
 // outfits (every look is a complete set of colours and cloth), the cloth's
 // spring (it settles, overshoots, and a hitch cannot kick it out of true),
@@ -16,7 +16,7 @@ import { featuresOf, lookOf } from '../src/meta/look.ts';
 import { mix, person, type Person } from '../src/meta/people.ts';
 import { SAMPLE_PEOPLE } from './helpers.ts';
 import {
-  B, BONES, BONE_COUNT, BONE_NAMES, SLOT, SLOTS, WELDS, bearerSkeleton, bearerSlots, bearerSurface, clothesOf, compileSkeleton, kindSkeleton, onBox, weldInto, type Skeleton, type V3,
+  B, BONES, BONE_COUNT, BONE_NAMES, FOLLOWS, SLOT, SLOTS, WELDS, bearerSkeleton, bearerSlots, bearerSurface, clothesOf, compileSkeleton, kindSkeleton, onBox, weldInto, type Skeleton, type V3,
 } from '../src/render/body.ts';
 import { restPose, showPose } from '../src/render/bearer.ts';
 import { looksOf, rolledHair, rolledLook } from '../src/render/puppet.ts';
@@ -86,20 +86,13 @@ describe('the shaped box', () => {
 });
 
 describe('the welds', () => {
-  it('join the knees, the elbows and the spine, each at the centre of both boxes\' ends', () => {
-    const joined = WELDS.map((w) => BONE_NAMES[w.child]).sort();
-    expect(joined).toEqual(['belly', 'chest', 'foreArmL', 'foreArmR', 'shinL', 'shinR']);
-    for (const w of WELDS) {
-      const c = BONES[BONE_NAMES[w.child]];
-      const p = BONES[BONE_NAMES[w.parent]];
-      // the parent's end, in its bone's frame, and the child's, in its own
-      const parentEnd = [p.offset[0], p.offset[1] + (w.parentUp ? 0.5 : -0.5) * p.geom[1], p.offset[2]];
-      const childEnd = [c.offset[0], c.offset[1] + (w.childUp ? 0.5 : -0.5) * c.geom[1], c.offset[2]];
-      for (let a = 0; a < 3; a++) {
-        expect(Math.abs(parentEnd[a] - c.pivot[a]), `${BONE_NAMES[w.child]} on its parent, axis ${a}`).toBeLessThan(0.01);
-        expect(Math.abs(childEnd[a]), `${BONE_NAMES[w.child]}'s own end, axis ${a}`).toBeLessThan(0.01);
-      }
-    }
+  const byKind = (kind: string): string[] => WELDS.filter((w) => w.kind === kind).map((w) => BONE_NAMES[w.child]).sort();
+
+  it('join the knees, elbows and spine both ways, turn the ankles and wrists from above, and the arms back under their caps', () => {
+    expect(byKind('both')).toEqual(['belly', 'chest', 'foreArmL', 'foreArmR', 'shinL', 'shinR']);
+    expect(byKind('parent')).toEqual(['footL', 'footR', 'handL', 'handR']);
+    expect(byKind('self')).toEqual(['armL', 'armR']);
+    expect(FOLLOWS.map((f) => `${BONE_NAMES[f.bone]}→${BONE_NAMES[f.of]}`).sort()).toEqual(['shoulderL→armL', 'shoulderR→armR']);
     // a box welded at both ends welds them apart
     const belly = B.belly;
     const ends = WELDS.filter((w) => w.parent === belly || w.child === belly)
@@ -107,7 +100,43 @@ describe('the welds', () => {
     expect(ends.sort()).toEqual([false, true]);
   });
 
-  it('turn both ends of a bent joint onto one ring, and mark them welded', () => {
+  it('close every joint as drawn, whatever the kind or the build, and leave the box gear is laid on alone', () => {
+    const skeletons: [string, Skeleton][] = [
+      ...ZOMBIE_TYPES.map((t): [string, Skeleton] => [t, kindSkeleton(CONFIG.zombies[t])]),
+      ...(['masc', 'fem', 'unit', 'endo'] as Body[]).flatMap((b) => everyBuild(b).map((p, i): [string, Skeleton] => [`${b} ${i}`, bearerSkeleton(lookOf(p))])),
+    ];
+    const overlap = CONFIG.render.character.joints.overlap;
+    for (const [who, sk] of skeletons) {
+      const end = (i: number, up: boolean): number => sk.at[i * 3 + 1] + (up ? 0.5 : -0.5) * sk.box[i * 3 + 1];
+      // the end's width across axis a, through the taper (shapebox.ts)
+      const width = (i: number, a: number, up: boolean): number => {
+        const t = sk.shape[i * 3 + a];
+        return sk.box[i * 3 + a * 2] * (up ? 1 - Math.max(t, 0) : 1 + Math.min(t, 0));
+      };
+      for (const w of WELDS) {
+        const at = `${who}: ${BONE_NAMES[w.child]}`;
+        if (sk.box[w.child * 3 + 1] === 0 || sk.box[w.parent * 3 + 1] === 0) continue;
+        const pivot = sk.pivot[w.child * 3 + 1];
+        if (w.kind !== 'self') expect(end(w.parent, w.parentUp), `${at}, its parent's end`).toBeCloseTo(pivot, 5);
+        const reach = w.kind === 'parent' ? (w.childUp ? 1 : -1) * overlap * sk.scale : 0;
+        expect(end(w.child, w.childUp), `${at}, its own end`).toBeCloseTo(reach, 5);
+        if (w.kind === 'both') {
+          for (const a of [0, 1]) expect(width(w.parent, a, w.parentUp), `${at}, across ${a}`).toBeCloseTo(width(w.child, a, w.childUp), 5);
+        }
+      }
+      // a bone no joint closes is drawn as the box gear is laid on
+      const closed = new Set(WELDS.flatMap((w) => [w.parent, w.child]));
+      for (let i = 0; i < BONE_COUNT; i++) {
+        if (closed.has(i)) continue;
+        for (let a = 0; a < 3; a++) {
+          expect(sk.box[i * 3 + a], `${who}: ${BONE_NAMES[i]}`).toBe(sk.size[i * 3 + a]);
+          expect(sk.at[i * 3 + a], `${who}: ${BONE_NAMES[i]}`).toBe(sk.offset[i * 3 + a]);
+        }
+      }
+    }
+  });
+
+  it('turn a bent joint\'s ends onto one ring, or halfway after it, and mark them welded', () => {
     const local = new Float32Array(BONE_COUNT * 4);
     const up = new Float32Array(BONE_COUNT * 4);
     const down = new Float32Array(BONE_COUNT * 4);
@@ -121,16 +150,31 @@ describe('the welds', () => {
     for (const [x, y, z] of bends) {
       const q = new Quaternion().setFromEuler(new Euler(x, y, z, 'YXZ'));
       for (let i = 0; i < BONE_COUNT; i++) q.toArray(local, i * 4);
+      up.fill(0);
+      down.fill(0);
       weldInto(local, up, down, 0);
       for (const w of WELDS) {
-        const H = stored(w.parentUp ? up : down, w.parent);
-        const Hc = stored(w.childUp ? up : down, w.child);
+        const at = `${BONE_NAMES[w.child]} at ${[x, y, z]}`;
         // a point of the ring round the joint, in the joint's plane
         for (const ring of [new Vector3(0.06, 0, 0.07), new Vector3(-0.05, 0, 0.02)]) {
-          const onParent = turn(H, ring);
-          // the child's end turned in its own frame, then carried into the parent's by q
-          const onChild = turn(q, turn(Hc, ring));
-          expect(onChild.distanceTo(onParent), `${BONE_NAMES[w.child]} at ${[x, y, z]}`).toBeLessThan(1e-5);
+          // where the child's own end would be, carried into the parent's frame by q
+          const onChild = turn(q, ring);
+          if (w.kind === 'both') {
+            const H = stored(w.parentUp ? up : down, w.parent);
+            const Hc = stored(w.childUp ? up : down, w.child);
+            expect(turn(q, turn(Hc, ring)).distanceTo(turn(H, ring)), at).toBeLessThan(1e-5);
+          } else if (w.kind === 'parent') {
+            // halfway: turned twice, the parent's end is where the child's is
+            const H = stored(w.parentUp ? up : down, w.parent);
+            expect(turn(H, turn(H, ring)).distanceTo(onChild), at).toBeLessThan(1e-5);
+            expect((w.childUp ? up : down)[w.child * 4 + 3], `${at}, the child's end kept`).toBe(0);
+          } else {
+            // halfway back: the child's end, carried out by q, is half its turn
+            const Hc = stored(w.childUp ? up : down, w.child);
+            const half = turn(q, turn(Hc, ring));
+            expect(turn(q, turn(Hc, half)).distanceTo(onChild), at).toBeLessThan(1e-5);
+            expect((w.parentUp ? up : down)[w.parent * 4 + 3], `${at}, the parent's end kept`).toBe(0);
+          }
         }
       }
     }

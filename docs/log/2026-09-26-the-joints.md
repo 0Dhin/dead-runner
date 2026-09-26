@@ -36,3 +36,17 @@ spine bending; at the lane's distance the horde is nearly as it was, with
 no artifact. The renderer's time did not move on the desktop GPU; the cost
 is two more vec4s uploaded a box. [Bodies](../systems/render-bodies.md),
 [decision](../decisions/2026-09-26-a-joint-is-welded.md).
+
+The user liked it and asked after three seams still reading as separate
+things; measured, each was its own cause: every foot hung 1.2–4.4 cm below
+its shin in the table, a survivor's chest overhung its belly by 4–15 cm,
+and the shoulder cap stayed put while the arm swung from inside it. `joints`
+went to dev, and on it the weld took three kinds (the ankles and wrists
+turn only the limb's end, the arms turn their tops back), the drawn box was
+split from the one gear is laid on and closed at every weld as a rule, a
+both-way weld's two ends took the mean cross-section, and the caps took a
+share of their arms' turn. The one-ellipsoid torso was held back: the
+fitted ends already read as one body. Probed headless on the line-up — a
+survivor braced and walking, the walker, the runner and the brute walking
+and lunging — the feet stand in their shoes and a reach lifts its shoulder.
+[Decision](../decisions/2026-09-26-every-joint-closes.md).
