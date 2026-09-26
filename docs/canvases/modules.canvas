@@ -1,168 +1,24 @@
 {
-  "nodes": [
-    {
-      "id": "src/config",
-      "type": "text",
-      "x": 0,
-      "y": 0,
-      "width": 300,
-      "height": 150,
-      "text": "**src/config/**\nthe tables, and `math.ts` — read by every module\n\n[systems/sim.md](../../docs/systems/sim.md)"
-    },
-    {
-      "id": "src/sim",
-      "type": "text",
-      "x": -180,
-      "y": 270,
-      "width": 300,
-      "height": 150,
-      "text": "**src/sim/**\nreads only the tables\n\n[systems/sim.md](../../docs/systems/sim.md)"
-    },
-    {
-      "id": "src/meta",
-      "type": "text",
-      "x": 180,
-      "y": 270,
-      "width": 300,
-      "height": 150,
-      "text": "**src/meta/**\nreads sim\n\n[systems/run.md](../../docs/systems/run.md)"
-    },
-    {
-      "id": "src/render",
-      "type": "text",
-      "x": -540,
-      "y": 540,
-      "width": 300,
-      "height": 150,
-      "text": "**src/render/**\nreads render/set, sim\n\n[systems/render-stage-and-camera.md](../../docs/systems/render-stage-and-camera.md)"
-    },
-    {
-      "id": "src/render/set",
-      "type": "text",
-      "x": -180,
-      "y": 540,
-      "width": 300,
-      "height": 150,
-      "text": "**src/render/set/**\nreads render, sim\n\n[systems/render-set.md](../../docs/systems/render-set.md)"
-    },
-    {
-      "id": "src/audio",
-      "type": "text",
-      "x": 180,
-      "y": 540,
-      "width": 300,
-      "height": 150,
-      "text": "**src/audio/**\nreads sim\n\n[systems/audio.md](../../docs/systems/audio.md)"
-    },
-    {
-      "id": "src/studio",
-      "type": "text",
-      "x": 540,
-      "y": 540,
-      "width": 300,
-      "height": 150,
-      "text": "**src/studio/**\nreads audio, render, render/set, sim, ui, ui/kit, ui/screens\n\n[systems/studio-and-art.md](../../docs/systems/studio-and-art.md)"
-    },
-    {
-      "id": "src/ui/kit",
-      "type": "text",
-      "x": -360,
-      "y": 810,
-      "width": 300,
-      "height": 150,
-      "text": "**src/ui/kit/**\nreads ui\n\n[systems/shell-and-kit.md](../../docs/systems/shell-and-kit.md)"
-    },
-    {
-      "id": "src/ui",
-      "type": "text",
-      "x": 0,
-      "y": 810,
-      "width": 300,
-      "height": 150,
-      "text": "**src/ui/**\nreads meta, ui/kit\n\n[systems/shell-and-kit.md](../../docs/systems/shell-and-kit.md)"
-    },
-    {
-      "id": "src/ui/screens",
-      "type": "text",
-      "x": 360,
-      "y": 810,
-      "width": 300,
-      "height": 150,
-      "text": "**src/ui/screens/**\nreads app, meta, sim, ui, ui/kit\n\n[screens](../../docs/screens)"
-    },
-    {
-      "id": "src/app",
-      "type": "text",
-      "x": -360,
-      "y": 1080,
-      "width": 300,
-      "height": 150,
-      "text": "**src/app/**\nreads audio, input, meta, render, render/set, sim, ui, ui/kit, ui/screens\n\n[systems/params-and-dev.md](../../docs/systems/params-and-dev.md)"
-    },
-    {
-      "id": "src/input",
-      "type": "text",
-      "x": 0,
-      "y": 1080,
-      "width": 300,
-      "height": 150,
-      "text": "**src/input/**\nreads app, render, sim\n\n[systems/sim.md](../../docs/systems/sim.md)"
-    },
-    {
-      "id": "api",
-      "type": "text",
-      "x": 360,
-      "y": 1080,
-      "width": 300,
-      "height": 150,
-      "text": "**api/**\nreads meta, sim\n\n[systems/standings.md](../../docs/systems/standings.md)"
-    }
-  ],
-  "edges": [
-    {
-      "id": "src/config→src/sim",
-      "fromNode": "src/config",
-      "toNode": "src/sim",
-      "fromSide": "bottom",
-      "toSide": "top",
-      "color": "1",
-      "label": "reads up"
-    },
-    {
-      "id": "src/studio→src/ui",
-      "fromNode": "src/studio",
-      "toNode": "src/ui",
-      "fromSide": "bottom",
-      "toSide": "top",
-      "color": "1",
-      "label": "reads up"
-    },
-    {
-      "id": "src/studio→src/ui/kit",
-      "fromNode": "src/studio",
-      "toNode": "src/ui/kit",
-      "fromSide": "bottom",
-      "toSide": "top",
-      "color": "1",
-      "label": "reads up"
-    },
-    {
-      "id": "src/studio→src/ui/screens",
-      "fromNode": "src/studio",
-      "toNode": "src/ui/screens",
-      "fromSide": "bottom",
-      "toSide": "top",
-      "color": "1",
-      "label": "reads up"
-    },
-    {
-      "id": "src/ui/screens→src/app",
-      "fromNode": "src/ui/screens",
-      "toNode": "src/app",
-      "fromSide": "bottom",
-      "toSide": "top",
-      "color": "1",
-      "label": "reads up"
-    }
-  ]
+	"nodes":[
+		{"id":"src/config","type":"text","x":0,"y":0,"width":300,"height":150,"text":"**src/config/**\nthe tables, and `math.ts` — read by every module\n\n[systems/sim.md](../../docs/systems/sim.md)"},
+		{"id":"src/sim","type":"text","x":-180,"y":270,"width":300,"height":150,"text":"**src/sim/**\nreads only the tables\n\n[systems/sim.md](../../docs/systems/sim.md)"},
+		{"id":"src/meta","type":"text","x":180,"y":270,"width":300,"height":150,"text":"**src/meta/**\nreads sim\n\n[systems/run.md](../../docs/systems/run.md)"},
+		{"id":"src/render","type":"text","x":-540,"y":540,"width":300,"height":150,"text":"**src/render/**\nreads render/set, sim\n\n[systems/render-stage-and-camera.md](../../docs/systems/render-stage-and-camera.md)"},
+		{"id":"src/render/set","type":"text","x":-180,"y":540,"width":300,"height":150,"text":"**src/render/set/**\nreads render, sim\n\n[systems/render-set.md](../../docs/systems/render-set.md)"},
+		{"id":"src/audio","type":"text","x":180,"y":540,"width":300,"height":150,"text":"**src/audio/**\nreads sim\n\n[systems/audio.md](../../docs/systems/audio.md)"},
+		{"id":"src/studio","type":"text","x":540,"y":540,"width":300,"height":150,"text":"**src/studio/**\nreads audio, render, render/set, sim, ui, ui/kit, ui/screens\n\n[systems/studio-and-art.md](../../docs/systems/studio-and-art.md)"},
+		{"id":"src/ui/kit","type":"text","x":-360,"y":810,"width":300,"height":150,"text":"**src/ui/kit/**\nreads ui\n\n[systems/shell-and-kit.md](../../docs/systems/shell-and-kit.md)"},
+		{"id":"src/ui","type":"text","x":0,"y":810,"width":300,"height":150,"text":"**src/ui/**\nreads meta, ui/kit\n\n[systems/shell-and-kit.md](../../docs/systems/shell-and-kit.md)"},
+		{"id":"src/ui/screens","type":"text","x":360,"y":810,"width":300,"height":150,"text":"**src/ui/screens/**\nreads app, meta, sim, ui, ui/kit\n\n[screens](../../docs/screens)"},
+		{"id":"src/app","type":"text","x":-360,"y":1080,"width":300,"height":150,"text":"**src/app/**\nreads audio, input, meta, render, render/set, sim, ui, ui/kit, ui/screens\n\n[systems/params-and-dev.md](../../docs/systems/params-and-dev.md)"},
+		{"id":"src/input","type":"text","x":0,"y":1080,"width":300,"height":150,"text":"**src/input/**\nreads app, render, sim\n\n[systems/sim.md](../../docs/systems/sim.md)"},
+		{"id":"api","type":"text","x":360,"y":1080,"width":300,"height":150,"text":"**api/**\nreads meta, sim\n\n[systems/standings.md](../../docs/systems/standings.md)"}
+	],
+	"edges":[
+		{"id":"src/config→src/sim","fromNode":"src/config","toNode":"src/sim","fromSide":"bottom","toSide":"top","color":"1","label":"reads up"},
+		{"id":"src/studio→src/ui","fromNode":"src/studio","toNode":"src/ui","fromSide":"bottom","toSide":"top","color":"1","label":"reads up"},
+		{"id":"src/studio→src/ui/kit","fromNode":"src/studio","toNode":"src/ui/kit","fromSide":"bottom","toSide":"top","color":"1","label":"reads up"},
+		{"id":"src/studio→src/ui/screens","fromNode":"src/studio","toNode":"src/ui/screens","fromSide":"bottom","toSide":"top","color":"1","label":"reads up"},
+		{"id":"src/ui/screens→src/app","fromNode":"src/ui/screens","toNode":"src/app","fromSide":"bottom","toSide":"top","color":"1","label":"reads up"}
+	]
 }

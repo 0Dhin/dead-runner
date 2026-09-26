@@ -120,16 +120,16 @@ export function overview(): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
   const loopX = (i: number): number => PAD + i * (loopW + 60);
   const loop: [string, string, Color | undefined][] = [
     ['tonight', `### Tonight\nPick a place and a difficulty. A night is that place's boards, the same every time you walk them; the Last Lodge is one board that never ends.`, HUE.places],
-    ['loadout', `### Loadout\nPick a survivor. Each holds a kit of their own — a shield and a pack of balls — and the pack is packed before the night begins.`, HUE.people],
-    ['board', `### A board\nThe ball comes off the shield into the horde. A body over the line costs one of ${pips} shield pips; with none left, one of ${lives} lives.`, HUE.horde],
+    ['loadout', `### Loadout\nPick a survivor. Each carries a kit of their own — a shield, a bag, and the ball the night opens with — filled before the night begins.`, HUE.people],
+    ['board', `### A board\nThe ball comes off the shield into the horde; while it waits to be served it can be switched for another in the bag. A body over the line costs one of ${pips} shield pips; with none left, one of ${lives} lives.`, HUE.horde],
     ['cleared', `### Cleared\n${pay.board} scrap a board, times the difficulty. The board's kind pays too: a perk to take, a find, pips, or the trader's stall.`, HUE.scrap],
     ['map', `### The map\nChoose the next board. At a fork one road is the hard road: +${C.night.hardRoad.threat} threat, ${times(C.night.hardRoad.score)} score, +${C.night.hardRoad.scrap} scrap.`, HUE.places],
     ['dawn', `### Dawn\nThe night banks: +${pay.dawn} scrap and everything carried. Or walk on to the next place, +${pct(C.stash.walk.bonus)} pay a leg, and nothing is safe until you go home.`, HUE.growth],
-    ['banked', `### Banked\nThe stash pays for the balls you played, scrap and records settle, and the next difficulty or place opens.`, HUE.growth],
+    ['banked', `### Banked\nWhat is left in the bag goes back in the stash (a ball lost is gone), scrap and records settle, and the next difficulty or place opens.`, HUE.growth],
   ];
   loop.forEach(([id, md, color], i) => text(`loop-${id}`, loopX(i), y, loopW, md, color, 210));
   const lossY = y + 210 + 90;
-  text('loop-overrun', loopX(2), lossY, loopW, `### Overrun, or given up\nThe night banks ${pct(C.stash.fallen.keep)} of its scrap. The rest, every ball still packed and the shield stay with the fallen.`, HUE.horde, 190);
+  text('loop-overrun', loopX(2), lossY, loopW, `### Overrun, or given up\nThe night banks ${pct(C.stash.fallen.keep)} of its scrap. The rest, every ball still in the bag and the shield stay with the fallen.`, HUE.horde, 190);
   text('loop-fallen', loopX(1), lossY, loopW, `### The fallen\nRises with the horde on the board where you fell, ${C.stash.fallen.hp}× as hard to put down. Put them down on a later night to take it all back.`, HUE.horde, 190);
   for (let i = 0; i < loop.length - 1; i++) edge(`loop-${loop[i][0]}`, 'right', `loop-${loop[i + 1][0]}`, 'left');
   edge('loop-map', 'top', 'loop-board', 'top');
@@ -246,7 +246,7 @@ export function overview(): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
     '', `**The road** — a night that ends early leaves them holding out ${P.missing} nights, then turned; a machine is scrapped, its core rebuilt for ${num(P.rebuild)}.`,
   ].join('\n'), HUE.people);
   wrap('g-surv', 'The survivors', HUE.people, 'surv-');
-  wrap('g-pack', 'The packs', HUE.kit, 'pack-');
+  wrap('g-pack', 'The bags', HUE.kit, 'pack-');
   wrap('g-horde', 'The horde', HUE.horde, 'horde-');
   wrap('g-drop', `Drops — ${pct(C.drops.chance)} of kills leave one`, HUE.kit, 'drop-');
   y = people.y + people.height + 120;
@@ -324,7 +324,7 @@ export function overview(): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
   const stashX = sinkX + srcW + 60 + 80;
   text('scrap-stash', stashX, y, WIDTH - stashX - PAD, [
     '### The stash',
-    'Every ball but the Standard is a count you own. A night packs some into the worn pack; each board is played on the Standard or on one packed ball, and a ball played is spent, won or lost.',
+    'Every ball but the Standard is a count you own. A survivor carries some in their bag beside the ball the night opens with. A ball is spent when a rally is lost with it in play, never by being played; the next is another of its kind, then the next in the bag, then the Standard, which is free and never runs out.',
     '', 'An empty find is a cache of balls. The stash is settled only when the night banks.',
   ].join('\n'), HUE.kit);
   wrap('g-scrap', 'Scrap — where it comes from and where it goes', HUE.scrap, 'scrap-');
@@ -337,10 +337,10 @@ export function overview(): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
   for (const c of contracts) groupsOf[c.group] = (groupsOf[c.group] ?? 0) + 1;
   const growth: [string, string][] = [
     ['unlocks', ['### What opens what', `**${C.scenes.street.name}** is open from the start, and **${C.scenes.illuminati.name}** is free.`, `Beating a place on Easy opens the next place and that place's Medium; Medium opens Hard; Hard opens Dread. Never bought with scrap.`, '', `A row is earned three ways: a **feat** (a count the game already keeps), a **find** on the road, or a **price**.`].join('\n')],
-    ['perks', ['### Perks — for one night', `A board that pays a perk offers ${C.night.draft} to take one; they last until dawn.`, '', `**Common:** ${perksBy('common')}`, '', `**Scarce:** ${perksBy('scarce')}`, '', `**Prized:** ${perksBy('prized')}`, '', 'A perk for one ball is dealt only while that ball is packed.'].join('\n')],
+    ['perks', ['### Perks — for one night', `A board that pays a perk offers ${C.night.draft} to take one; they last until dawn.`, '', `**Common:** ${perksBy('common')}`, '', `**Scarce:** ${perksBy('scarce')}`, '', `**Prized:** ${perksBy('prized')}`, '', 'A perk for one ball is dealt only while that ball is carried.'].join('\n')],
     ['marks', ['### Marks — for good', 'Two upgrades on every ball and shield, bought in order once the row has cleared enough boards on it. Each deepens what the row is for (the Frost chills longer, the Arc hops further) and never adds a flat stat.'].join('\n')],
     ['contracts', ['### Contracts and dailies', `${contracts.length} contracts in ${Object.keys(groupsOf).length} groups — ${Object.entries(groupsOf).map(([g, n]) => `${g} ${n}`).join(', ')} — each shown once the one before it is paid.`, '', `${C.daily.pick} dailies a day, the same three for everyone, gone at midnight.`].join('\n')],
-    ['free', ['### Free, with one purchase', `The free game is ${C.economy.free.map((k) => C.scenes[k].name).join(' and ')}. The full game is the other places at every difficulty, the collection's buying, the contracts and the dailies. On the web, everything is open.`].join('\n')],
+    ['free', ['### Free, with one purchase', `The free game is ${C.economy.free.map((k) => C.scenes[k].name).join(' and ')}. The full game is the other places at every difficulty, the Camp's buying, the contracts and the dailies. On the web, everything is open.`].join('\n')],
   ];
   const gw = (WIDTH - 2 * PAD - 4 * GAP * 2) / 5;
   const gh = Math.max(...growth.map(([, md]) => fit(md, gw)));
@@ -352,6 +352,15 @@ export function overview(): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
 
 /** the canvas as it is written to disk */
 export function overviewCanvas(): string {
-  const { nodes, edges: e } = overview();
-  return `${JSON.stringify({ nodes, edges: e }, null, 1)}\n`;
+  return canvasJson(overview());
+}
+
+/** A canvas as Obsidian writes one — tab-indented, a card a line, geometry
+ *  in whole units, no newline at the end — so opening it in Obsidian and
+ *  letting it save changes nothing. Every generated canvas is written so. */
+export function canvasJson(doc: { nodes: object[]; edges: object[] }): string {
+  const whole = (o: object): object => Object.fromEntries(Object.entries(o).map(([k, v]) =>
+    [k, typeof v === 'number' && (k === 'x' || k === 'y' || k === 'width' || k === 'height') ? Math.round(v) : v]));
+  const list = (xs: object[]): string => xs.map((x) => `\t\t${JSON.stringify(whole(x))}`).join(',\n');
+  return `{\n\t"nodes":[\n${list(doc.nodes)}\n\t],\n\t"edges":[\n${list(doc.edges)}\n\t]\n}`;
 }

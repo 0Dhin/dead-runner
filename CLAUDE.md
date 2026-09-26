@@ -16,7 +16,8 @@ and the argument is a [decision](docs/decisions/).
 - `npm run docs:check` fails when the vault no longer matches the code: a
   note whose code changed since it was verified, a dead link, a missing
   source, a note over its cap, a date in a comment or a present-tense note,
-  a canvas out of step with the tables. `node scripts/docs.ts --verify
+  a canvas out of step with the tables, a screen missing from the screen
+  flow. `node scripts/docs.ts --verify
   <note>` signs a note once you have read it and made it true.
   `npm run docs:canvas` redraws the game at a glance
   (`docs/canvases/game.canvas`) and the module map from the code. A Stop

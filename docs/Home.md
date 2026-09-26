@@ -81,7 +81,8 @@ code comment citing a note that is gone, and a generated canvas whose words
 no longer match the code. `game.canvas` and `modules.canvas` are drawn from
 the tables and the imports (`npm run docs:canvas`); move their cards
 freely, but change them by changing the code. The screen flow is drawn by
-hand. A Stop hook (`.claude/settings.json`) runs the checker when an agent
+hand, and the checker fails a screen note no card on it links: a new
+screen is drawn where it opens from. A Stop hook (`.claude/settings.json`) runs the checker when an agent
 finishes a turn with changes in the tree, and hands any problem back.
 
 ## Maps

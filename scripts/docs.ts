@@ -17,7 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { codeOf, commentsOf, fingerprint, testTitles } from './fingerprint.ts';
-import { overviewCanvas } from './overview.ts';
+import { canvasJson, overviewCanvas } from './overview.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const DOCS = join(ROOT, 'docs');
@@ -127,11 +127,13 @@ function audit(): { fails: string[]; notes: number } {
   const files = walk(DOCS).filter((f) => !f.includes(`${sep}templates${sep}`));
   const fails: string[] = [];
   let notes = 0;
+  const screens: string[] = [];
   for (const file of files) {
     const note = read(file);
     const rel = relative(ROOT, file);
     if (!note) { fails.push(`${rel}: no frontmatter`); continue; }
     notes++;
+    if (note.kind === 'screen') screens.push(relative(DOCS, file).split(sep).join('/'));
     if (!KINDS.includes(note.kind)) fails.push(`${rel}: kind "${String(note.kind)}" is not one of ${KINDS.join(', ')}`);
     for (const key of ['title', 'status', 'updated']) if (!note.front[key]) fails.push(`${rel}: no ${key}`);
     const updated = String(note.front.updated ?? '');
@@ -172,6 +174,12 @@ function audit(): { fails: string[]; notes: number } {
         if (n.type === 'file' && n.file && !existsSync(join(ROOT, n.file))) fails.push(`${rel}: file card ${n.file} does not exist`);
         if (n.type === 'text' && n.text) for (const l of links({ file, body: n.text })) if (!existsSync(l.target)) fails.push(`${rel}: dead link [${l.text}](${relative(ROOT, l.target)})`);
       }
+    }
+    // the screen flow is drawn by hand, so a screen is checked onto it
+    const flow = join(canvasDir, 'screen-flow.canvas');
+    if (existsSync(flow)) {
+      const text = readFileSync(flow, 'utf8');
+      for (const s of screens) if (!text.includes(`../${s}`)) fails.push(`docs/canvases/screen-flow.canvas: no card links ${s} — draw where it opens from`);
     }
   }
   // the constitution and the readme: links and the cap, no frontmatter
@@ -345,7 +353,7 @@ function moduleCanvas(): string {
       return { id: key, fromNode: from, toNode: to, fromSide: 'bottom', toSide: 'top', color: '1', label: 'reads up' };
     }),
   };
-  return `${JSON.stringify(out, null, 2)}\n`;
+  return canvasJson(out);
 }
 
 /** the generated canvases, by the file each is written to */
