@@ -10,10 +10,10 @@ import { DirectionalLight, HemisphereLight, type Object3D, Vector3 } from 'three
 import { CONFIG, mergeMorph, type Look, type PackKind } from '../config.ts';
 import { Sim } from '../sim/sim.ts';
 import { celLightOf, newCelLight, writeCelLight } from '../render/cel.ts';
-import { createStage } from '../render/stage.ts';
+import { createStage, type Stage } from '../render/stage.ts';
 import { studioSky } from '../render/sky.ts';
-import { createView } from '../render/view.ts';
-import { createSprites } from '../render/vfx.ts';
+import { createView, type View } from '../render/view.ts';
+import { createSprites, type Sprites } from '../render/vfx.ts';
 import { createCasters, createGlows, type SceneLight } from '../render/set/light.ts';
 import { SUBJECTS, type Subject } from './subjects.ts';
 
@@ -83,12 +83,21 @@ export interface StudioRig {
   close(): void;
 }
 
-export function createStudio(canvas: HTMLCanvasElement): StudioRig {
+/** the studio's room: the game's own stage (alpha on, for a shot's matte),
+ *  view and a headless sim on an empty board, in the studio's light. The
+ *  studio shoots in it; the line-up (`lineup.ts`) looks at people in it */
+export interface Room {
+  stage: Stage;
+  sim: Sim;
+  sprites: Sprites;
+  view: View;
+}
+
+export function createRoom(canvas: HTMLCanvasElement): Room {
   // 'wide' whatever the window, for the better shadow map
   const stage = createStage(canvas, 'wide', { studio: true });
-  const { renderer, scene } = stage;
   // the clear is transparent, so the stage's painted sky goes too
-  scene.background = null;
+  stage.scene.background = null;
 
   const sim = new Sim(1);
   // every slot on the board and empty, so a sitter's slot (`studio.slot`)
@@ -107,13 +116,19 @@ export function createStudio(canvas: HTMLCanvasElement): StudioRig {
   stage.fill.groundColor.set(sky.fillGround);
   stage.fill.intensity = sky.fillIntensity;
   stage.atmosphere(sky.fog, sky.haze, sky.fogSpan);
-  scene.background = null; // `atmosphere` painted it again
+  stage.scene.background = null; // `atmosphere` painted it again
   // grounding off: it darkens toward a road there is none of, and reads as
   // blue paint up a body's shins
   writeCelLight(celLightOf(sky, newCelLight()));
 
   const light: SceneLight = { casters: createCasters(), sky, steady: 0, flicker: 0, glows: createGlows() };
   view.show(sim.encounter, light);
+  return { stage, sim, sprites, view };
+}
+
+export function createStudio(canvas: HTMLCanvasElement): StudioRig {
+  const { stage, sim, sprites, view } = createRoom(canvas);
+  const { renderer, scene } = stage;
 
   // ── the lens ─────────────────────────────────────────────────────────────
   const stand = { x: CONFIG.arena.w / 2, y: CONFIG.arena.h / 2 };

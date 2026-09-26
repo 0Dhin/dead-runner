@@ -6,7 +6,7 @@
 		{"id":"src/render","type":"text","x":-540,"y":540,"width":300,"height":150,"text":"**src/render/**\nreads render/set, sim\n\n[systems/render-stage-and-camera.md](../../docs/systems/render-stage-and-camera.md)"},
 		{"id":"src/render/set","type":"text","x":-180,"y":540,"width":300,"height":150,"text":"**src/render/set/**\nreads render, sim\n\n[systems/render-set.md](../../docs/systems/render-set.md)"},
 		{"id":"src/audio","type":"text","x":180,"y":540,"width":300,"height":150,"text":"**src/audio/**\nreads sim\n\n[systems/audio.md](../../docs/systems/audio.md)"},
-		{"id":"src/studio","type":"text","x":540,"y":540,"width":300,"height":150,"text":"**src/studio/**\nreads audio, render, render/set, sim, ui, ui/kit, ui/screens\n\n[systems/studio-and-art.md](../../docs/systems/studio-and-art.md)"},
+		{"id":"src/studio","type":"text","x":540,"y":540,"width":300,"height":150,"text":"**src/studio/**\nreads audio, meta, render, render/set, sim, ui, ui/kit, ui/screens\n\n[systems/studio-and-art.md](../../docs/systems/studio-and-art.md)"},
 		{"id":"src/ui/kit","type":"text","x":-360,"y":810,"width":300,"height":150,"text":"**src/ui/kit/**\nreads ui\n\n[systems/shell-and-kit.md](../../docs/systems/shell-and-kit.md)"},
 		{"id":"src/ui","type":"text","x":0,"y":810,"width":300,"height":150,"text":"**src/ui/**\nreads meta, ui/kit\n\n[systems/shell-and-kit.md](../../docs/systems/shell-and-kit.md)"},
 		{"id":"src/ui/screens","type":"text","x":360,"y":810,"width":300,"height":150,"text":"**src/ui/screens/**\nreads app, meta, sim, ui, ui/kit\n\n[screens](../../docs/screens)"},

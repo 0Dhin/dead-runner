@@ -5,11 +5,12 @@
 // can keep.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { BUILD_KINDS, CONFIG, KINDS, ROLE_KINDS, TRAIT_IDS, type BuildKind, type Gear, type RunMods } from '../src/config.ts';
+import { BUILD_KINDS, CONFIG, FACIAL_HAIR, HAIR_STYLES, KINDS, ROLE_KINDS, TRAIT_IDS, type BuildKind, type Gear, type RunMods } from '../src/config.ts';
 import { B, bearerSkeleton, gearOn, type V3 } from '../src/render/body.ts';
 import { featuresOf, lookOf } from '../src/meta/look.ts';
 import { bearerOf, cleanName, crew, fullName, grown, livesOf, mix, person, personFrom, rankOf, rememberedFrom, traitPool, type Person } from '../src/meta/people.ts';
 import { faceOf, paintFaces, type Held } from '../src/ui/faces.ts';
+import { SAMPLE_PEOPLE } from './helpers.ts';
 
 const P = CONFIG.people;
 /** a spread of seeds wide enough to meet every kind, body and style */
@@ -408,5 +409,26 @@ describe('a person off a disk', () => {
     expect(rememberedFrom({ who: human, end: 'scrapped', place: 'street', hour: 1.5, night: 3 })).toBeNull();
     expect(rememberedFrom({ who: robot, end: 'rest', place: 'street', hour: 1.5, night: 3 })).toBeNull();
     expect(rememberedFrom({ who: robot, end: 'scrapped', place: 'nowhere', hour: 1, night: 1 })).toBeNull();
+  });
+});
+
+describe('a pin (the line-up)', () => {
+  const people = SAMPLE_PEOPLE.filter((p) => p.kind !== 'robot').slice(0, 10);
+
+  it('sets its feature, and every other the seed chose is the seed\'s', () => {
+    for (const p of people) {
+      const own = featuresOf(p);
+      for (const build of BUILD_KINDS) expect(featuresOf(p, { build })).toEqual({ ...own, build });
+      for (const facial of FACIAL_HAIR) expect(featuresOf(p, { facial })).toEqual({ ...own, facial });
+      // a plate sits on the hair's top, and an afro or a slick has none to sit on
+      for (const hair of HAIR_STYLES) {
+        const f = featuresOf(p, { hair });
+        expect({ ...f, plate: own.plate }).toEqual({ ...own, hair });
+      }
+    }
+  });
+
+  it('left empty, is the person as drawn', () => {
+    for (const p of people) expect(JSON.stringify(lookOf(p, {}))).toBe(JSON.stringify(lookOf(p)));
   });
 });

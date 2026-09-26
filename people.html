@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Zombie Breakout — the line-up</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- The line-up (docs/instruments/lineup.md). Dev only: Vite builds
+         index.html alone. `npm run dev` then /people.html -->
+    <style>
+      html, body { margin: 0; background: var(--bg-base, #08090c); color: var(--label-primary, #f5f5f7); }
+      .lu-page { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
+      .lu-head h1 { margin: 0 0 4px; }
+      .lu-note { color: var(--label-secondary); margin: 4px 0 0; }
+      .lu-controls { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-end; margin: 18px 0; }
+      .lu-control { display: flex; flex-direction: column; gap: 4px; color: var(--label-tertiary); }
+      .lu-select, .lu-button {
+        font: inherit; color: var(--label-primary); background: var(--bg-card2, #23252e);
+        border: 0; border-radius: 10px; padding: 8px 12px;
+      }
+      .lu-button { cursor: pointer; }
+      .lu-button.is-on { background: var(--tint, #ff9f0a); color: #000; }
+      .lu-ref { display: flex; align-items: center; gap: 16px; margin: 0 0 12px; }
+      .lu-strip { margin: 22px 0 0; }
+      .lu-strip__title { color: var(--label-tertiary); margin: 0 0 8px; }
+      .lu-strip__cards { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+      .lu-wall-head { display: flex; align-items: center; justify-content: space-between; }
+      .lu-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
+      .lu-card {
+        flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px;
+        width: 148px; padding: 8px 6px; border: 0; border-radius: var(--radius-card, 14px);
+        background: var(--bg-card, #14161b); color: var(--label-primary); cursor: pointer; font: inherit;
+      }
+      .lu-card--small { width: auto; }
+      .lu-card__art { width: 132px; height: 176px; object-fit: contain; }
+      .lu-card__title { color: var(--label-secondary); text-align: center; }
+      /* the open person, over the page's right side */
+      .lu-live {
+        position: fixed; top: 12px; right: 12px; bottom: 12px; width: 440px; overflow-y: auto;
+        display: flex; flex-direction: column; gap: 10px; padding: 14px;
+        border-radius: 20px; background: var(--bg-material, rgba(28, 30, 36, 0.96)); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+      }
+      .lu-live[hidden] { display: none; }
+      .lu-live__head { display: flex; justify-content: space-between; gap: 12px; }
+      .lu-live__plate { width: 412px; height: 550px; border-radius: 14px; background: #14161b; }
+      .lu-live__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+      .lu-range { flex: 1; }
+    </style>
+  </head>
+  <body>
+    <script type="module" src="/src/studio/lineup.ts"></script>
+  </body>
+</html>

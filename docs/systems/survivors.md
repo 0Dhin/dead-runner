@@ -3,7 +3,7 @@ kind: system
 title: The survivors
 status: current
 updated: 2026-09-25
-verified: 63f082971c
+verified: 8e7eed3706
 source:
   - src/config/roles.ts
   - src/config/people.ts
@@ -123,7 +123,11 @@ not the wearer's own (`Look.cut`, the masc body's), and the skin's bones
 skeleton and fitting the gear to the wearer are
 [the rig's](render-bodies.md). A look is memoised by sitter, the least
 recently read going first past the cap, since the rig dresses by identity
-(`PaddleRig.wear`); every look fits `people.gearMax`.
+(`PaddleRig.wear`); every look fits `people.gearMax`. A `Pin` sets one of
+the seed's choices by hand — a build, a head, a kit, a skin, a hair style,
+what grows on the face, a mark — for [the line-up](../instruments/lineup.md):
+the stream is drawn whole either way, so every feature it leaves alone is
+the seed's.
 
 **Steel.** A cyborg's augment is the bare endoskeleton on the model: a
 forearm of rods and a piston with a steel hand, worn in place of whatever

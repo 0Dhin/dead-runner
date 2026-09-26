@@ -39,6 +39,25 @@ export interface Features {
   plate: boolean;
 }
 
+/** Some of what the seed draws, set by hand (the line-up, `people.html`): an
+ *  index into the body's heads, the role's palettes or the skins, or a
+ *  feature itself. The stream is drawn whole either way, so every feature a
+ *  pin leaves alone is the seed's; only where what is built after it lands
+ *  may move. A pin is worn as set, whatever the body's weights say; a
+ *  machine wears none of a person's (hair, a face, skin). */
+export interface Pin {
+  build?: BuildKind;
+  head?: number;
+  palette?: number;
+  skin?: number;
+  hair?: HairStyle;
+  facial?: FacialHair | 'none';
+  scar?: boolean;
+  glasses?: boolean;
+  plate?: boolean;
+}
+const NO_PIN: Pin = {};
+
 const LOOK_SALT = 0x7c3a91e5;
 const P = CONFIG.people;
 /** the body a role's garment is cut for: its gear is laid out on this body's
@@ -91,38 +110,42 @@ const MADE_MAX = 256;
 /** who a look is drawn for, as a key: two people who look alike are one */
 export const sitterKey = (s: Sitter): string => `${s.seed}|${s.kind}|${s.body}|${s.role}|${s.augment ?? ''}`;
 
-function memo(s: Sitter): { look: Look; features: Features } {
-  const key = sitterKey(s);
+function memo(s: Sitter, pin: Pin): { look: Look; features: Features } {
+  const key = pin === NO_PIN ? sitterKey(s) : `${sitterKey(s)}|${JSON.stringify(pin)}`;
   let m = made.get(key);
   if (m) made.delete(key);
   else {
     if (made.size >= MADE_MAX) for (const oldest of made.keys()) { made.delete(oldest); break; }
-    m = draw(s);
+    m = draw(s, pin);
   }
   made.set(key, m);
   return m;
 }
 
 /** how a person looks, the same object on every read */
-export const lookOf = (s: Sitter): Look => memo(s).look;
-/** what their seed chose */
-export const featuresOf = (s: Sitter): Features => memo(s).features;
+export const lookOf = (s: Sitter, pin: Pin = NO_PIN): Look => memo(s, pin).look;
+/** what their seed chose, and what a pin set */
+export const featuresOf = (s: Sitter, pin: Pin = NO_PIN): Features => memo(s, pin).features;
 
-function draw(s: Sitter): { look: Look; features: Features } {
+function draw(s: Sitter, pin: Pin): { look: Look; features: Features } {
   const r = new Prng((s.seed ^ LOOK_SALT) >>> 0);
   const role = CONFIG.roles[s.role];
   const body = P.bodies[s.body];
   const bevelK = role.garment.bevel;
-  const [jacket, own, gloves, trim] = r.pick(role.palettes);
+  const kit = r.pick(role.palettes);
+  const [jacket, own, gloves, trim] = pin.palette !== undefined ? role.palettes[pin.palette % role.palettes.length] : kit;
   // trousers off another of the role's kits now and then, so two people in
-  // one kit are rarely dressed alike
-  const trousers = r.next() < 0.45 ? r.pick(role.palettes)[1] : own;
+  // one kit are rarely dressed alike; a pinned kit is worn whole
+  const other = r.next() < 0.45 ? r.pick(role.palettes)[1] : own;
+  const trousers = pin.palette !== undefined ? own : other;
   const tone = (t: Tone): number => (t === 'jacket' ? jacket : t === 'trousers' ? trousers : t === 'gloves' ? gloves : t === 'trim' ? trim : t);
   const coloured = (g: GarmentGear): Gear => ({ ...g, color: g.color === 'jacket' || g.color === 'trousers' || g.color === 'gloves' || g.color === 'trim' ? tone(g.color) : g.color });
 
-  const build = drawn(r, BUILD_KINDS, body.builds);
+  const seedBuild = drawn(r, BUILD_KINDS, body.builds);
+  const build = pin.build ?? seedBuild;
   const frame = P.builds[build];
-  const shape = weighted(r, body.heads, (h) => h.weight).shape;
+  const seedShape = weighted(r, body.heads, (h) => h.weight).shape;
+  const shape = pin.head !== undefined ? body.heads[pin.head % body.heads.length].shape : seedShape;
   // the body's hardware and the role's garment over it; the build is a frame
   // the rig lays on with the bone table, carrying what is worn with each bone
   const morph = mergeMorph(body.morph, role.garment.morph);
@@ -148,7 +171,7 @@ function draw(s: Sitter): { look: Look; features: Features } {
   const features: Features = { build, hair: null, facial: 'none', scar: false, glasses: false, plate: false };
   if (body.chassis === 'unit') unit(look, r, shape, trim);
   else if (body.chassis === 'endo') endo(look, r, shape, tone('gloves'), trim);
-  else person(look, r, s, shape, body, bevelK, features);
+  else person(look, r, s, shape, body, bevelK, features, pin);
   return { look, features };
 }
 
@@ -184,7 +207,7 @@ function cutOf(role: RoleDef): Record<string, V3> {
 
 /** a person's head: their skin, face, hair, what grows on the face, a scar
  *  or glasses, and a cyborg's steel */
-function person(look: Look, r: Prng, s: Sitter, shape: HeadShape, body: BodyDef, bevelK: number, f: Features): void {
+function person(look: Look, r: Prng, s: Sitter, shape: HeadShape, body: BodyDef, bevelK: number, f: Features, pin: Pin): void {
   const morph = look.morph!;
   // a head a little wider or narrower than its shape, never deeper: the face's plane holds
   const w = shape.size[0] * within(r, [0.97, 1.03]);
@@ -192,7 +215,8 @@ function person(look: Look, r: Prng, s: Sitter, shape: HeadShape, body: BodyDef,
   morph.head = { size: [w, H.h, H.d], offset: shape.offset, taper: [shape.taper, 0], bevel: shape.bevel };
   // a face of their own: the horde's is the fallen's
   for (const bone of ['eyeL', 'eyeR', 'maw', 'brow', 'jaw']) morph[bone] = { hide: true };
-  const [skin, neck] = r.pick(P.skins);
+  const seedSkin = r.pick(P.skins);
+  const [skin, neck] = pin.skin !== undefined ? P.skins[pin.skin % P.skins.length] : seedSkin;
   look.skin = skin;
   // the nape a shade down, unless the garment has a collar there
   if (!morph.neck?.color) {
@@ -201,13 +225,21 @@ function person(look: Look, r: Prng, s: Sitter, shape: HeadShape, body: BodyDef,
   }
   look.eyes = r.pick(P.irises);
   const hairColour = r.pick(P.hairColours);
-  f.hair = drawn(r, HAIR_STYLES, body.hair);
-  f.facial = drawn(r, FACIAL_HAIR, body.facial);
-  f.scar = r.next() < body.scar;
-  f.glasses = r.next() < body.glasses && s.augment !== 'optic';
-  f.plate = s.kind === 'cyborg' && r.next() < 0.5;
-  // a crest dyed now and then; brows and beards keep the hair's own colour
-  const crest = f.hair === 'mohawk' && r.next() < 0.35 ? r.pick(P.dyes) : hairColour;
+  const seedHair = drawn(r, HAIR_STYLES, body.hair);
+  const seedFacial = drawn(r, FACIAL_HAIR, body.facial);
+  const seedScar = r.next() < body.scar;
+  const seedGlasses = r.next() < body.glasses;
+  const seedPlate = s.kind === 'cyborg' && r.next() < 0.5;
+  f.hair = pin.hair ?? seedHair;
+  f.facial = pin.facial ?? seedFacial;
+  f.scar = pin.scar ?? seedScar;
+  // an optic lens has no room for glasses
+  f.glasses = (pin.glasses ?? seedGlasses) && s.augment !== 'optic';
+  f.plate = (pin.plate ?? seedPlate) && s.kind === 'cyborg';
+  // a crest dyed now and then (drawn off the seed's own style, so a pin
+  // moves nothing after it); brows and beards keep the hair's own colour
+  const dye = seedHair === 'mohawk' && r.next() < 0.35 ? r.pick(P.dyes) : null;
+  const crest = f.hair === 'mohawk' && dye !== null ? dye : hairColour;
   const side = r.next() < 0.5 ? -1 : 1;
 
   const bearded = f.facial === 'beard' || f.facial === 'full' || f.facial === 'goatee';

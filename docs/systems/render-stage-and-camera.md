@@ -3,7 +3,7 @@ kind: system
 title: The stage and the camera
 status: current
 updated: 2026-09-25
-verified: e6100cb8ea
+verified: 75029d1e34
 source:
   - src/render/stage.ts
   - src/render/camera.ts
@@ -87,7 +87,10 @@ chrome's depth lift, the dissolve between places, and the live hero.
   render paints over an unpreserved buffer. `View.hero(on)` shows the rig
   for the pass, in its display pose ([the bearer](render-bearer.md)); the
   lens orbits the survivor, not the paddle (`render.hero`), centred on him
-  and the shield planted behind him. The pass borrows the studio's light: `lend(sky)`
+  and the shield planted behind him. The pass borrows the studio's light,
+  or a sky it is handed, and may be turned round him or closed in on his
+  face (`HeroLens`: the [line-up](../instruments/lineup.md)'s midnight, noon,
+  turntable and close-ups): `lend(sky)`
   swaps the key and fill, casts no shadow and leaves the shadow map
   neither redrawn nor its pending redraw spent, and the cel light is read,
   written and given back (`CelLight`). The board under the page wears the

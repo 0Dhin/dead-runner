@@ -356,11 +356,16 @@ export function overviewCanvas(): string {
 }
 
 /** A canvas as Obsidian writes one — tab-indented, a card a line, geometry
- *  in whole units, no newline at the end — so opening it in Obsidian and
- *  letting it save changes nothing. Every generated canvas is written so. */
+ *  in whole units, the groups first and the largest first (so a smaller one
+ *  draws over a larger), no newline at the end — so opening it in Obsidian
+ *  and letting it save changes nothing. Every generated canvas is written so. */
 export function canvasJson(doc: { nodes: object[]; edges: object[] }): string {
   const whole = (o: object): object => Object.fromEntries(Object.entries(o).map(([k, v]) =>
     [k, typeof v === 'number' && (k === 'x' || k === 'y' || k === 'width' || k === 'height') ? Math.round(v) : v]));
   const list = (xs: object[]): string => xs.map((x) => `\t\t${JSON.stringify(whole(x))}`).join(',\n');
-  return `{\n\t"nodes":[\n${list(doc.nodes)}\n\t],\n\t"edges":[\n${list(doc.edges)}\n\t]\n}`;
+  type Box = { type?: string; width?: number; height?: number };
+  const area = (n: Box): number => (n.width ?? 0) * (n.height ?? 0);
+  const groups = (doc.nodes as Box[]).filter((n) => n.type === 'group').sort((a, b) => area(b) - area(a));
+  const nodes = [...groups, ...(doc.nodes as Box[]).filter((n) => n.type !== 'group')];
+  return `{\n\t"nodes":[\n${list(nodes)}\n\t],\n\t"edges":[\n${list(doc.edges)}\n\t]\n}`;
 }

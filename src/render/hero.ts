@@ -9,7 +9,7 @@
 import { Color, PerspectiveCamera, Vector2, Vector3, type Light, type Object3D } from 'three';
 import { CONFIG } from '../config.ts';
 import { celLightOf, newCelLight, readCelLight, writeCelLight } from './cel.ts';
-import { studioSky } from './sky.ts';
+import { studioSky, type SkyState } from './sky.ts';
 import type { Stage } from './stage.ts';
 
 /** the one layer the hero camera sees: the rig, the balls, the lights */
@@ -17,15 +17,27 @@ export const HERO_LAYER = 3;
 
 const DEG = Math.PI / 180;
 
+/** the lens turned, closed in and the light changed, for a page that looks
+ *  at people (the line-up): `yaw` degrees round the survivor past the
+ *  studio's, a framing in place of `render.hero`'s (a face's close-up), and
+ *  a sky to light them by in place of the studio's */
+export interface HeroLens {
+  yaw?: number;
+  frame?: { zoom: number; lift: number };
+  sky?: SkyState;
+}
+
+const NO_LENS: HeroLens = {};
+
 export interface Hero {
   /** draw the rig at the paddle's sim (px, py) onto `plate`, standing on CSS colour
    *  `card`; false when nothing could be drawn */
-  render(plate: HTMLCanvasElement, px: number, py: number, card: string): boolean;
+  render(plate: HTMLCanvasElement, px: number, py: number, card: string, lens?: HeroLens): boolean;
   /** A still of the rig at (px, py) with its alpha, at the studio's master size
    *  (`studio.size`), for a portrait nobody shot (a person is generated). The
    *  game's buffer has no alpha, so the rig is drawn twice, on black and on
    *  white, and the difference is its coverage. Null when nothing could be drawn. */
-  still(px: number, py: number): HTMLCanvasElement | null;
+  still(px: number, py: number, lens?: HeroLens): HTMLCanvasElement | null;
 }
 
 function isHeroes(o: Object3D): boolean {
@@ -51,6 +63,7 @@ export function createHero(stage: Stage): Hero {
   const sky = studioSky();
   const studioCel = celLightOf(sky, newCelLight());
   const hourCel = newCelLight();
+  const lentCel = newCelLight();
 
   /** enable the hero layer on what it sees; the rig is built at boot, so once is enough */
   function arm(): void {
@@ -61,14 +74,14 @@ export function createHero(stage: Stage): Hero {
   /** The studio's lens on the rig at (px, py), `w`×`h` CSS px, into the
    *  corner of the game's buffer on `clear`: the source rectangle to copy, in
    *  the buffer's pixels, before the frame's own render paints over it. */
-  function pass(w: number, h: number, px: number, py: number, clear: Color, look: { zoom: number; lift: number }): { sx: number; sy: number; sw: number; sh: number } {
+  function pass(w: number, h: number, px: number, py: number, clear: Color, look: { zoom: number; lift: number }, lens: HeroLens = NO_LENS): { sx: number; sy: number; sw: number; sh: number } {
     if (!armed) arm();
     // on the survivor, turned to the lens: up the lane from the paddle's centre,
     // his shield centred behind him
     const pivotX = stage.wx(px);
     const pivotY = frame.h / 2 - frame.floor + look.lift;
     const pivotZ = stage.wz(py) - CONFIG.render.paddle.shield.rest.standOff;
-    const yaw = S.camera.yaw * DEG;
+    const yaw = (S.camera.yaw + (lens.yaw ?? 0)) * DEG;
     const pitch = S.camera.pitch * DEG;
     eye.set(
       pivotX + Math.sin(yaw) * Math.cos(pitch) * S.camera.dist,
@@ -95,8 +108,8 @@ export function createHero(stage: Stage): Hero {
     renderer.setViewport(0, 0, cw, ch);
     renderer.setClearColor(clear, 1);
     readCelLight(hourCel);
-    writeCelLight(studioCel);
-    stage.lend(sky);
+    writeCelLight(lens.sky ? celLightOf(lens.sky, lentCel) : studioCel);
+    stage.lend(lens.sky ?? sky);
     renderer.render(stage.scene, camera);
     stage.lend(null);
     writeCelLight(hourCel);
@@ -115,7 +128,7 @@ export function createHero(stage: Stage): Hero {
   const onWhite = document.createElement('canvas');
 
   return {
-    render(plate, px, py, card) {
+    render(plate, px, py, card, lens) {
       if (stage.lost()) return false;
       const w = plate.clientWidth;
       const h = plate.clientHeight;
@@ -129,13 +142,13 @@ export function createHero(stage: Stage): Hero {
       let colour = cards.get(card);
       if (!colour) { colour = new Color().setStyle(card); cards.set(card, colour); }
       // framed for a wide plate or a tall poster
-      const r = pass(w, h, px, py, colour, h > w ? CONFIG.render.hero.tall : CONFIG.render.hero);
+      const r = pass(w, h, px, py, colour, lens?.frame ?? (h > w ? CONFIG.render.hero.tall : CONFIG.render.hero), lens);
       // …copied before the frame's render
       ctx.drawImage(stage.renderer.domElement, r.sx, r.sy, r.sw, r.sh, 0, 0, pw, ph);
       return true;
     },
 
-    still(px, py) {
+    still(px, py, lens) {
       if (stage.lost()) return null;
       const { w: W, h: H } = CONFIG.studio.size;
       const pr = stage.renderer.getPixelRatio();
@@ -149,7 +162,7 @@ export function createHero(stage: Stage): Hero {
         const ctx = c.getContext('2d', { willReadFrequently: true });
         if (!ctx) return null;
         for (let tries = 0; tries < 3; tries++) {
-          const r = pass(W / pr, H / pr, px, py, clear, CONFIG.render.hero);
+          const r = pass(W / pr, H / pr, px, py, clear, lens?.frame ?? CONFIG.render.hero, lens);
           stage.renderer.getContext().finish();
           ctx.drawImage(stage.renderer.domElement, r.sx, r.sy, r.sw, r.sh, 0, 0, W, H);
           const d = ctx.getImageData(0, 0, W, H).data;

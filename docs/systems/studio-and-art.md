@@ -3,7 +3,7 @@ kind: system
 title: The studio and the art
 status: current
 updated: 2026-09-25
-verified: ebc61f03d8
+verified: 9bc3c79155
 source:
   - src/studio/studio.ts
   - src/studio/subjects.ts
@@ -31,9 +31,10 @@ has no file: their portrait is drawn at runtime by the app's own rig
 
 ## The shape
 
-- **The room** (`createStudio`): the stage with `{ studio: true }` — the
-  game's only transparent clear and preserved buffer — a `Sim`, the sprite
-  pools and the view. No scenery; one light (`studioSky`, off
+- **The room** (`createRoom`, which `createStudio` shoots in and [the
+  line-up](../instruments/lineup.md) looks at people in): the stage with
+  `{ studio: true }` — the game's only transparent clear and preserved
+  buffer — a `Sim` on an empty board, the sprite pools and the view. No scenery; one light (`studioSky`, off
   `STUDIO.sky`, the same the live hero borrows); the grounding OFF, since
   it darkens the last half-unit above a road there is none of.
 - **One frame per family** (`STUDIO.frame`): `body` for the horde, `energy`
@@ -97,6 +98,8 @@ gives up (`done(null)`): the plate keeps its ground and the key is freed, so
 the next ask sits again. The still is kept for the session by who the
 person looks like (`sitterKey`) and the shield and paint they sit with, so
 two plates of one person are one sitting. A person stands on their jacket (`standOf`).
+Every way a person varies is looked at side by side, through this same
+path, in [the line-up](../instruments/lineup.md).
 
 ## The rules it keeps
 

@@ -3,7 +3,7 @@ kind: screen
 title: A person's page — the character sheet, W13 / W23
 status: current
 updated: 2026-09-25
-verified: 68e2fcb1e8
+verified: 06839a45ca
 figma: W13, W23
 source:
   - src/ui/screens/people.ts#personPage
