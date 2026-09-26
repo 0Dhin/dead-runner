@@ -1105,17 +1105,19 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.5, voices: 2, priority: 1, coalesce: 0.07, send: 0.15, spatial: true,
     velocity: { gain: 0.5, pitch: 0 }, jitter: { pitch: 3, decay: 0.3, gain: 0.3 },
   },
-  /** the Relief: a servo's whine, a clank, and a heavier foot */
+  /** the Relief: a machine's cartoon feet — a soft blip in the board's key,
+   *  the two feet a third apart (`audio.ts` alternates the degree), a dull
+   *  tock and a soft foot, every other stride (`STEP_STRIDE`). Nothing high
+   *  and nothing hissed: a shield moving all board must never turn to static. */
   servo: {
     bus: 'sfx',
     layers: [
-      { kind: 'tone', wave: 'sine', freq: 1800, to: 2600, glide: 0.07, attack: 0.01, gain: 0.12, decay: 0.08 },
-      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 3000, q: 2, gain: 0.12, decay: 0.06 },
-      { kind: 'modal', material: 'steel', excite: 0.003, gain: 0.12, decay: 0.2, delay: 0.07 },
-      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 400, attack: 0.002, gain: 0.3, decay: 0.05, delay: 0.07 },
+      { kind: 'tone', wave: 'triangle', freq: 392, to: 370, glide: 0.05, attack: 0.004, gain: 0.1, decay: 0.08, tuned: true },
+      { kind: 'modal', material: 'shield', excite: 0.004, gain: 0.07, decay: 0.08, delay: 0.01 },
+      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 320, attack: 0.002, gain: 0.2, decay: 0.045 },
     ],
-    gain: 0.55, voices: 2, priority: 1, coalesce: 0.1, send: 0.2, spatial: true,
-    velocity: { gain: 0.4, pitch: 0 }, jitter: { pitch: 2, decay: 0.2, gain: 0.2 },
+    gain: 0.42, voices: 2, priority: 1, coalesce: 0.12, send: 0.1, spatial: true,
+    velocity: { gain: 0.4, pitch: 0 }, jitter: { pitch: 0, decay: 0.15, gain: 0.15 },
   },
 };
 
@@ -1205,6 +1207,8 @@ export const KILL: SoundDef = {
 };
 
 export const STEPS: Record<RoleKind, SoundKey> = { sentry: 'step', keeper: 'stepLight', relief: 'servo', brawler: 'step', scout: 'stepLight' };
+/** …and how many strides of `MIX.stride` a footfall is heard every: a machine's every other */
+export const STEP_STRIDE: Record<RoleKind, number> = { sentry: 1, keeper: 1, relief: 2, brawler: 1, scout: 1 };
 
 // ── the ball rows' voices ─────────────────────────────────────────────────
 

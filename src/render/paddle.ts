@@ -9,7 +9,7 @@
 import {
   BoxGeometry, Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3,
 } from 'three';
-import { CONFIG, type Look, type Motion, type PaddleKind, type PackKind } from '../config.ts';
+import { CONFIG, PLAIN_MANNER, type Look, type Manner, type Motion, type PaddleKind, type PackKind } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { approach, clamp, lerp, smoothstep } from '../math.ts';
 import {
@@ -17,11 +17,11 @@ import {
 } from './body.ts';
 import { bodyLight } from './bodylight.ts';
 import {
-  CANISTER, bashPose, bouncePose, bracePose, catchPose, divePose, downPose, glancePose, leanPose, regripPose,
-  restPose, showPose, sideStep, skidPose, slumpPose, snapPose, solveArm,
+  CANISTER, bashPose, bouncePose, bracePose, carriagePose, catchPose, cheerPose, divePose, downPose, glancePose, habitPose, hopPose,
+  joltPose, leanPose, regripPose, restPose, showIdlePose, showPose, sideStep, skidPose, slumpPose, snapPose, solveArm, toesPose, weavePose,
 } from './bearer.ts';
 import { glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
-import { lookPose, makePose, swingPiece, type Pose } from './gait.ts';
+import { addX, lookPose, makePose, swingPiece, type Pose } from './gait.ts';
 import { shapeAttribute, shapedBoxGeometry, shapedDepthMaterial, weldAttributes } from './shapebox.ts';
 import { type Glow, type Lamp, type SceneLight, type Shadow, createCasters, createGlows, glowAt, lampAt, shadowAt } from './set/light.ts';
 import { studioSky } from './sky.ts';
@@ -114,6 +114,8 @@ export interface PaddleRig {
   shield(kind: PaddleKind | null): void;
   /** who is driving, for a look with a visor: the unit (lit) or the thumb (dim) */
   drive(unit: boolean): void;
+  /** whether the board is past midnight, for a person slow in their low hours (`Manner.drowsy`) */
+  hour(pastMidnight: boolean): void;
   /** the studio's: the shield without the bearer, turned to face the lens. Never on in the game. */
   alone(on: boolean): void;
   /** the harness's way to see a dive to `side` (±1) without the sim producing one */
@@ -193,6 +195,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   // ── the body: the table's, bare (`PLAIN`), until `wear` dresses it ──
   let row: Look = PLAIN;
   let M: Motion = row.motion;
+  let MN: Manner = row.manner ?? PLAIN_MANNER;
   let sk: Skeleton = bearerSkeleton(row);
   let s = sk.scale;
   let g = s * row.build.girth;
@@ -236,6 +239,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   function dress(def: Look): void {
     row = def;
     M = def.motion;
+    MN = def.manner ?? PLAIN_MANNER;
     sk = bearerSkeleton(def);
     s = sk.scale;
     g = s * def.build.girth;
@@ -415,6 +419,11 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   /** the ready bounce on the toes (`Motion.bounce`), and the stepped scan (`Motion.idle`) */
   let bouncePhase = 0;
   let scanT = 0;
+  /** a machine's stop-motion clock (`Motion.step` 'tick'), and the cheer's since the board cleared */
+  let tickT = 0;
+  let cheerT = 99;
+  let wasCleared = false;
+  let pastMidnight = false;
   let scanIdx = 0;
   /** the dive: seconds since the save, its side, and where the glove met the ball */
   let diveT = 99;
@@ -653,7 +662,24 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     const bash = bashT < 0.12 ? smoothstep(bashT / 0.12) : 1 - smoothstep((bashT - 0.12) / 0.45);
     // a glance comes round and goes; a snap arrives in 40 ms and holds its fix
     const glance = (M.breach === 'snap' ? hold(glanceT, 0.04, 0.7, 0.15) : hold(glanceT, 0.14, 0.45, 0.45)) * glanceMag;
-    const slump = M.loss === 'slump' ? hold(slumpT, 0.2, 0.5, 0.6) : 0;
+    const slump = M.loss === 'slump' && !MN.stoic ? hold(slumpT, 0.2, 0.5, 0.6) : 0;
+    const jolt = M.loss === 'jolt' ? hold(slumpT, 0.03, 0.35, 0.2) : 0;
+    // their low hours (`Manner.drowsy`): slower, the head a little down, in play
+    const drowsy = MN.drowsy !== null && !show && (MN.drowsy === 'after') === pastMidnight ? 1 : 0;
+    // a cleared board: the cheer, from the moment it clears
+    const cleared = sim.phase === 'cleared';
+    if (cleared && !wasCleared) cheerT = 0;
+    wasCleared = cleared;
+    cheerT += dt;
+    const CH = BR.cheer;
+    const cheer = cleared && !show ? hold(cheerT, CH.in, CH.on, CH.out) : 0;
+    // on show, between tosses, the role's idle or the person's habit
+    const SI = SHOW.idle;
+    const idleU = ((time % SHOW.toss.every) - SI.at) / SI.time;
+    const idleOn = show && !sitting && idleU > 0 && idleU < 1;
+    const idleK = idleOn ? smoothstep(idleU / 0.2) * (1 - smoothstep((idleU - 0.8) / 0.2)) : 0;
+    const roleIdle = Math.floor(time / SHOW.toss.every) % 2 === 0;
+    const patK = roleIdle && M.show === 'pat' ? idleK : 0;
     const serve = ring(serveT, 0.05, 9, 14) * 0.35;
     const shove = ring(shoveT, 0.06, 8, 12) * 0.5;
     flash *= 1 - approach(P.flashEase, dt);
@@ -690,11 +716,20 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     }
     let drop = (dropB + (dropA - dropB) * set);
     drop += (dropC - drop) * down;
-    const bob = sideStep(t, phase, amp, vx < 0 ? -1 : 1, moving * set * (1 - dive));
+    // the feet in the role's style (`Motion.step`): how high each foot lifts, a
+    // keeper's hop on a quick move, a boxer's weave, a scout up on the toes;
+    // a heavy body dips deeper (`Manner.weight`)
+    const ST = BR.steps;
+    const [liftLead, liftTrail] = ST.lift[M.step];
+    const stepW = moving * set * (1 - dive);
+    let bob = sideStep(t, phase, amp, vx < 0 ? -1 : 1, stepW, liftLead, liftTrail) * MN.weight;
+    if (M.step === 'hop') bob += hopPose(t, phase, ST.hop.h, ST.hop.tuck, stepW * smoothstep((speed - ST.hop.from) / (ST.hop.full - ST.hop.from)));
+    if (M.step === 'weave') weavePose(t, time, ST.weave.hz, ST.weave.roll, ST.weave.duck, set * (1 - dive) * (0.5 + 0.5 * moving));
+    if (M.step === 'cross') bob += toesPose(t, ST.toes * set * (1 - dive));
     drop += skidPose(t, leanN * (1 - dive)) * set;
     if (M.bounce > 0) {
       bouncePhase += Math.PI * 2 * D.bounceHz * dt;
-      drop += bouncePose(t, bouncePhase, M.bounce, set * (1 - moving) * (1 - dive) * (1 - restBlend));
+      drop += bouncePose(t, bouncePhase, M.bounce / MN.weight, set * (1 - moving) * (1 - dive) * (1 - restBlend));
     }
     leanPose(t, lean * (0.4 + 0.6 * set) * (1 - dive));
     catchPose(t, Math.max(0, kick) * set, catchU < 0 ? -1 : 1);
@@ -702,13 +737,23 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     if (M.breach === 'snap') snapPose(t, glanceSide, glance);
     else glancePose(t, glanceSide, glance);
     slumpPose(t, slump);
+    joltPose(t, jolt, time);
+    carriagePose(t, MN, set);
+    if (drowsy) { addX(t, B.head, -0.1 * set); addX(t, B.chest, -0.04 * set); }
+    cheerPose(t, M.cheer, Math.min(1, cheerT / (CH.in + CH.on + CH.out)), cheer, time);
+    if (roleIdle) showIdlePose(t, M.show, idleU, idleK, time);
+    else if (MN.habit) habitPose(t, MN.habit, idleU, idleK);
     regripPose(t, regrip);
     divePose(t, diveSide, kOut, kDown);
 
     // the head watches the nearest ball in flight, a held one, else the nearest body;
     // with nothing, a drift or a sensor's scan
     const by = p.y - BR.standOff;
-    let wantLook = 0.3 * Math.sin(time * 0.4);
+    // with nothing to watch, a drift as wide as they are restless, and a restless
+    // one's glance away now and then, held (`Manner.restless`)
+    const gk = Math.floor(time * 0.55);
+    const glanceAway = MN.restless > 1 && scatter(gk + 17) > 0.55 ? (scatter(gk + 29) * 2 - 1) * 0.6 * (MN.restless - 1) : 0;
+    let wantLook = 0.3 * MN.restless * Math.sin(time * 0.4) + glanceAway;
     let wantPitch = 0;
     let best = Infinity;
     let inFlight = false;
@@ -771,7 +816,13 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     const gaze = clamp((show ? LENS_YAW - look : FC.lead * (lookTo - look)) / FC.range, -1, 1);
     const brow = show ? tossK : clamp(glance - 0.5 * set * (1 - moving), -1, 1);
 
-    const ease = snap ? 1 : approach(M.ease, dt);
+    // a heavy body and a drowsy one settle slower; a machine's stop-motion holds
+    // the pose and snaps to it `steps.tick` times a second
+    let ease = snap ? 1 : approach(M.ease / Math.sqrt(MN.weight) * (1 - 0.25 * drowsy), dt);
+    if (M.step === 'tick' && !snap) {
+      tickT += dt;
+      if (tickT >= 1 / ST.tick) { tickT %= 1 / ST.tick; ease = 1; } else ease = 0;
+    }
     for (let k = 0; k < t.length; k++) angles[k] += (t[k] - angles[k]) * ease;
     if (snap) { cloth.fill(0); clothVx = vx; }
     swingCloth(dt, kick, bob);
@@ -850,6 +901,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
         heldLocal.set(-SHOW.hold.x, SHOW.hold.y, -SHOW.hold.z).applyMatrix4(mRoot);
         // the wrist behind the ball, so it rests on the palm's middle and not the wrist
         handL.copy(heldLocal).add(v.set(0, follow - (r + SHOW.palm.under), SHOW.palm.back));
+        // a keeper's pat: the other hand on top of it, patting
+        if (patK > 0) handR.copy(heldLocal).add(v.set(0.02, r + 0.035 + 0.03 * Math.abs(Math.sin(time * 13)), SHOW.palm.back * 0.5));
       }
       heldLocal.y += toss;
     } else if (hands) {
@@ -877,12 +930,14 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       near.lerp(pushPt, kPush);
     }
     // at rest the right arm keeps its solve for the shield's top; bare, only for the recall
-    if (!show) compose(mRoot, set * (1 - down), (hands ? Math.max(set, recall) : 1) * (1 - down));
+    if (!show) compose(mRoot, set * (1 - down) * (1 - cheer), (hands ? Math.max(set, recall) : 1) * (1 - down));
     // on show the hands carry the ball, palm to it, and a free arm hangs: the
     // shield stands behind him
     else {
       const aim = held > 0 ? ballAt.copy(heldLocal) : null;
-      compose(mRoot, held, hands ? held : 0, POLE_DOWN, POLE_DOWN, aim, hands ? aim : null);
+      // a bare-handed idle lets go with the right; a keeper's pat takes it to the ball
+      const wR = hands ? held * (1 - idleK * (roleIdle && M.show !== 'pat' ? 1 : 0)) : patK;
+      compose(mRoot, held, wR, POLE_DOWN, POLE_DOWN, aim, hands ? aim : null);
     }
 
     // ── the cel draw: the body, its gear, the pack, the shield's parts ──
@@ -1068,8 +1123,10 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     // lost ball; on show (the hero, a sitting) whatever the board under the screen did
     if (row.visor) {
       const blink = blinkT < 0.14 ? 1 : 0;
+      // a machine's self-test on show flickers it
+      const selfTest = roleIdle && M.show === 'diagnose' && idleK > 0.3 && Math.floor(time * 12) % 3 === 0;
       if (!show && (sim.phase === 'over' || blink)) color.set(0x000000);
-      else color.set(driving ? row.visor.lit : row.visor.dim);
+      else color.set(driving && !selfTest ? row.visor.lit : row.visor.dim);
       lights.setColorAt(I_VISOR, color);
       lights.setColorAt(I_VISOR + 1, color);
     }
@@ -1171,6 +1228,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     paint(body) { painted = body; },
     shield(kind) { shieldOverride = kind; },
     drive(unit) { driving = unit; },
+    hour(after) { pastMidnight = after; },
     // turned in `update`, about the paddle's centre: the face that met the horde meets the lens
     alone(on) { alone = on; },
     showcase(on) { showcase = on; },

@@ -124,6 +124,8 @@ the reason.
 - The paddle is a shield-bearer and the shield is an object; the back is
   the pack's, fitted to whoever wears it; a survivor wears their own face
   and no hat, and the fallen wears your shield and the horde's face.
+- A survivor moves as their role, build and traits say, and the board never
+  sees how.
 - The chrome hides under a screen; the live hero is the one renderer in
   the shell, and it faces the lens in the studio's light.
 - The phone is the budget: nothing is built or thrown away mid-play, and a

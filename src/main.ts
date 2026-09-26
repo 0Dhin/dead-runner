@@ -14,7 +14,7 @@ import { lookOf } from './meta/look.ts';
 import { dailyKit } from './meta/kit.ts';
 import { dailiesReady, rolloverDaily } from './meta/dailies.ts';
 import { dayIndex } from './meta/daily.ts';
-import { isSiege } from './meta/night.ts';
+import { afterMidnight, isSiege } from './meta/night.ts';
 import { LODGE, siegeOpts } from './meta/lodge.ts';
 import { paintFaces, type Held } from './ui/faces.ts';
 import { noteOf, readNote, runOfNote } from './meta/siege.ts';
@@ -1058,6 +1058,7 @@ function frame(now: number): void {
   // who has the shield: the visor, the tray's glyph, a card on the handover
   const unit = unitDrives();
   view.drive(unit);
+  view.hour(afterMidnight(run.node.hour));
   hud.watch(running ? watchState(unit) : null);
   if (live && run.watch === 'relief' && unit !== saidUnit && now - saidAt > 1500) {
     saidUnit = unit;

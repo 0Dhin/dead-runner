@@ -3,7 +3,7 @@ kind: system
 title: The survivors
 status: current
 updated: 2026-09-26
-verified: 49934091e6
+verified: f90a5ec7ec
 source:
   - src/config/roles.ts
   - src/config/people.ts
@@ -37,8 +37,9 @@ the person, drawn from a seed and kept on the ROSTER, and theirs to lose.
 survivor plays as. A role carries at most ONE verb (`RoleVerb`), what it
 costs on the board (`mods`, folded with the traits' in `Run.mods`, and
 on a siege too, where the role is the day's), its words, its nicknames, its
-motion, the garment it is known by and the palettes that garment is drawn
-in, and the kinds of person who may take it.
+motion — how it steps, idles on show and cheers ([the bearer](render-bearer.md)) —
+the garment it is known by and the palettes that garment is drawn in, and
+the kinds of person who may take it.
 
 | Role | Verb | Played in | Its price | Who |
 |---|---|---|---|---|
@@ -113,7 +114,8 @@ a stream of its own, so adding a draw to who a person is never moves how
 they look. The stream draws the role's garment first, in one of its
 palettes (trousers now and then from another), then the FEATURES
 (`featuresOf`): a BUILD the body weights (`people.builds`: a height, a
-girth and parts scaled, `BuildPart` — lean, broad, heavy, stocky), a head
+girth, a weight it moves with and parts scaled, `BuildPart` — lean, broad,
+heavy, stocky), a head
 of the body's shapes, skin, irises, a hair style (bald and balding
 among them, a crest dyed now and then), what grows on the face (stubble to a
 full beard hanging below the jaw), now and then a scar or glasses.
@@ -151,7 +153,11 @@ roster trait changes a rule the profile keeps (`roster.heal`, `roster.hold`)
 and pays on the board. Only dials that fold without a ceiling — width, knock
 and drops multiply, blast adds, pierce is a floor — never the pips. A
 cyborg's augment is its first trait. A siege folds none: the day is the same
-contest for everyone.
+contest for everyone. A trait also SHOWS in how they move (`TraitDef.manner`:
+the deadeye still, the scrounger restless, the night owl slow before
+midnight), folded with their build's weight into `Look.manner` (`mannerOf`),
+which is presentation and never reaches the board; a look is keyed on its
+sitter's traits, so a new one re-draws it.
 
 **Ranks** come with dawns survived (`people.ranks`): a title, a trait slot at
 Veteran and at Legend drawn off the seed, and a nickname at
@@ -218,6 +224,8 @@ A person is not a row and has no file: their portrait is drawn at runtime
 - Rest and wounds, the road, the gate and bunks, mending and rebuilding,
   the traits in the mods, the save from before people — `test/roster.test.ts`.
 - The day's person — `test/kit.test.ts`.
+- Every role steps, idles and cheers unlike every other; a machine ticks and
+  jolts; a manner folds the same way every time — `test/manner.test.ts`.
 - A real-time watch is `scripts/smoke.mjs`'s to prove.
 
 ## See also

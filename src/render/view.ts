@@ -46,6 +46,8 @@ export interface View {
   /** the shield drawn, if not the sim's (the live hero's) */
   shield(kind: PaddleKind | null): void;
   drive(unit: boolean): void;
+  /** whether the board is past midnight, for the bearer's low hours */
+  hour(pastMidnight: boolean): void;
   /** the studio's: the shield without the bearer, facing the lens… */
   alone(on: boolean): void;
   /** …and the pack without either */
@@ -579,6 +581,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
     presence(j) { return puppets.presence(j); },
     bodyAt(block) { return puppets.bodyAt(block); },
     drive(unit) { paddle.drive(unit); },
+    hour(pastMidnight) { paddle.hour(pastMidnight); },
     alone(on) { paddle.alone(on); },
     packOnly(on) { paddle.packOnly(on); },
     showcase(on) { paddle.showcase(on); },

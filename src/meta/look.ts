@@ -11,7 +11,8 @@
 
 import {
   BUILD_KINDS, CONFIG, FACIAL_HAIR, HAIR_STYLES, mergeMorph, type Augment, type Body, type BodyDef, type BoneMorph, type BuildDef, type BuildKind,
-  type FacialHair, type GarmentGear, type Gear, type HairStyle, type HeadShape, type Kind, type Look, type RoleDef, type RoleKind, type Tone,
+  PLAIN_MANNER, type FacialHair, type GarmentGear, type Gear, type HairStyle, type HeadShape, type Kind, type Look, type Manner, type RoleDef,
+  type RoleKind, type Tone, type TraitId,
 } from '../config.ts';
 import { mixHex, scaleHex } from '../math.ts';
 import { Prng } from '../sim/prng.ts';
@@ -24,6 +25,8 @@ export interface Sitter {
   body: Body;
   role: RoleKind;
   augment: Augment | null;
+  /** a person's traits, for how they move (`Manner`); a sitter without them moves plainly */
+  traits?: readonly TraitId[];
 }
 
 /** what the seed chose, before anything is built: what a test or a probe
@@ -108,7 +111,7 @@ const made = new Map<string, { look: Look; features: Features }>();
 const MADE_MAX = 256;
 
 /** who a look is drawn for, as a key: two people who look alike are one */
-export const sitterKey = (s: Sitter): string => `${s.seed}|${s.kind}|${s.body}|${s.role}|${s.augment ?? ''}`;
+export const sitterKey = (s: Sitter): string => `${s.seed}|${s.kind}|${s.body}|${s.role}|${s.augment ?? ''}|${s.traits?.join(',') ?? ''}`;
 
 function memo(s: Sitter, pin: Pin): { look: Look; features: Features } {
   const key = pin === NO_PIN ? sitterKey(s) : `${sitterKey(s)}|${JSON.stringify(pin)}`;
@@ -126,6 +129,26 @@ function memo(s: Sitter, pin: Pin): { look: Look; features: Features } {
 export const lookOf = (s: Sitter, pin: Pin = NO_PIN): Look => memo(s, pin).look;
 /** what their seed chose, and what a pin set */
 export const featuresOf = (s: Sitter, pin: Pin = NO_PIN): Features => memo(s, pin).features;
+
+/** How a person moves past their role: their build's weight, and each trait's
+ *  mannerism (`TraitDef.manner`) folded in the order they were held — weight
+ *  and restlessness multiply, a tilt and a proud chest add, a habit or a low
+ *  hour is the last trait's to name one. Pure. */
+export function mannerOf(weight: number, traits: readonly TraitId[] = []): Manner {
+  const m: Manner = { ...PLAIN_MANNER, weight };
+  for (const id of traits) {
+    const t = CONFIG.traits[id].manner;
+    if (!t) continue;
+    m.weight *= t.weight ?? 1;
+    m.restless *= t.restless ?? 1;
+    m.tilt += t.tilt ?? 0;
+    m.proud += t.proud ?? 0;
+    if (t.stoic) m.stoic = true;
+    if (t.habit) m.habit = t.habit;
+    if (t.drowsy) m.drowsy = t.drowsy;
+  }
+  return m;
+}
 
 function draw(s: Sitter, pin: Pin): { look: Look; features: Features } {
   const r = new Prng((s.seed ^ LOOK_SALT) >>> 0);
@@ -166,6 +189,7 @@ function draw(s: Sitter, pin: Pin): { look: Look; features: Features } {
     // a garment's gear on a body it was not cut for; a machine's is its own
     ...(!body.chassis && s.body !== CUT ? { cut: cutOf(role) } : {}),
     motion: role.motion,
+    manner: mannerOf(frame.weight, s.traits),
     cloth: { ...role.garment.cloth },
   };
   const features: Features = { build, hair: null, facial: 'none', scar: false, glasses: false, plate: false };

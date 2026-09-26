@@ -48,6 +48,8 @@ export interface Look {
    *  worn on another. The rig lays the gear from it onto the wearer's box. */
   cut?: Record<string, [number, number, number]>;
   motion: Motion;
+  /** their build's weight and their traits' mannerisms; absent, `PLAIN_MANNER` */
+  manner?: Manner;
   /** how each sized cloth bone swings, and whether it hangs plumb (`ClothPiece`) */
   cloth?: Partial<Record<'hair' | 'strap' | 'tail', ClothPiece>>;
 }
@@ -91,8 +93,8 @@ export interface Motion {
   ring: [number, number, number];
   /** a breach: a glance over the shoulder, or the head snapped round and held */
   breach: 'glance' | 'snap';
-  /** a lost ball: the shoulders slump, or nothing */
-  loss: 'slump' | 'none';
+  /** a lost ball: the shoulders slump, or a machine jolts */
+  loss: 'slump' | 'jolt';
   /** the idle break: a re-grip of the shield, or a stepped scan of the street */
   idle: 'grip' | 'scan';
   /** 1/s the head tracks what it watches */
@@ -101,4 +103,39 @@ export interface Motion {
   bounce: number;
   /** weight shifting hip to hip at rest, 1 a person, 0 a machine */
   sway: number;
+  /** how the feet carry the shield (`render/bearer.ts`): `plant` a drag-step
+   *  that keeps the hips low, `hop` both feet off the ground on a quick move,
+   *  `weave` a boxer's shuffle with the head bobbing, `cross` light and up on
+   *  the toes, `tick` a machine's stop-motion, the pose held and snapped */
+  step: 'plant' | 'hop' | 'weave' | 'cross' | 'tick';
+  /** on show (the live hero), the free hand's idle every so often: a tap on
+   *  the chest, a pat on the ball, a jab, a hand over the eyes, a diagnostic */
+  show: 'tap' | 'pat' | 'shadow' | 'shade' | 'diagnose';
+  /** a cleared board: the free arm's cheer before the result */
+  cheer: 'fist' | 'pump' | 'flex' | 'salute' | 'spin';
 }
+
+/** a habit a trait gives a person on show, between the role's own idles */
+export type Habit = 'strap' | 'shoulder' | 'flex' | 'yawn';
+
+/** How a person carries themself past their role's motion: their build's
+ *  weight and their traits' mannerisms, summed by `meta/look.ts`. */
+export interface Manner {
+  /** the build's heft: over 1 settles slower, bobs deeper and stands wider */
+  weight: number;
+  /** the head's restlessness: 1 a person's; under it stiller, over it glancing about */
+  restless: number;
+  /** a head held tilted (rad, + to their right) */
+  tilt: number;
+  /** the chest carried proud (rad) */
+  proud: number;
+  /** a lost ball does not bow them */
+  stoic: boolean;
+  /** what they do between the role's idles on show, if anything */
+  habit: Habit | null;
+  /** slow in their low hours: before midnight (a night owl) or after it (an early riser) */
+  drowsy: 'before' | 'after' | null;
+}
+
+/** a person with no traits of note, of an average build */
+export const PLAIN_MANNER: Manner = { weight: 1, restless: 1, tilt: 0, proud: 0, stoic: false, habit: null, drowsy: null };

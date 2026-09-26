@@ -83,6 +83,8 @@ export type BuildPart = 'chest' | 'belly' | 'pelvis' | 'shoulder' | 'arm' | 'for
 export interface BuildDef {
   height: number;
   girth: number;
+  /** how heavily they move (`Manner.weight`): 1 average, over it slower and planted */
+  weight: number;
   scale: Partial<Record<BuildPart, [number, number, number]>>;
 }
 
@@ -361,25 +363,25 @@ export const PEOPLE: PeopleConfig = {
   },
 
   builds: {
-    average: { height: 1, girth: 1, scale: {} },
+    average: { height: 1, girth: 1, weight: 1, scale: {} },
     // tall and spare
     lean: {
-      height: 1.04, girth: 0.9,
+      height: 1.04, girth: 0.9, weight: 0.85,
       scale: { chest: [0.9, 1, 0.86], belly: [0.8, 1, 0.8], pelvis: [0.92, 1, 0.92], shoulder: [0.9, 1, 0.9], arm: [0.86, 1, 0.86], foreArm: [0.86, 1, 0.86], thigh: [0.86, 1, 0.86], shin: [0.86, 1, 0.86] },
     },
     // big in the shoulders and the arms, narrow at the waist
     broad: {
-      height: 1.02, girth: 1.03,
+      height: 1.02, girth: 1.03, weight: 1.1,
       scale: { chest: [1.2, 1.04, 1.08], shoulder: [1.3, 1.14, 1.2], arm: [1.18, 1, 1.14], foreArm: [1.14, 1, 1.1], belly: [0.92, 1, 0.94], pelvis: [0.96, 1, 0.96] },
     },
     // a belly, a deep chest, heavy legs
     heavy: {
-      height: 0.99, girth: 1.08,
+      height: 0.99, girth: 1.08, weight: 1.3,
       scale: { belly: [1.38, 1.1, 1.6], chest: [1.14, 1.02, 1.24], pelvis: [1.18, 1, 1.2], shoulder: [1.1, 1, 1.1], arm: [1.14, 1, 1.14], foreArm: [1.08, 1, 1.08], thigh: [1.2, 1, 1.16], shin: [1.1, 1, 1.1] },
     },
     // short and solid
     stocky: {
-      height: 0.9, girth: 1.08,
+      height: 0.9, girth: 1.08, weight: 1.15,
       scale: { chest: [1.1, 0.95, 1.1], belly: [1.1, 0.95, 1.12], shoulder: [1.12, 1, 1.12], arm: [1.14, 0.93, 1.14], foreArm: [1.1, 0.93, 1.1], thigh: [1.14, 0.92, 1.1], shin: [1.1, 0.92, 1.08] },
     },
   },

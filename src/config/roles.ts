@@ -111,6 +111,8 @@ export const ROLES: Record<RoleKind, RoleDef> = {
       stance: { thigh: 0.9, knee: 1.5, wide: 0.32 },
       breathe: 1, stride: { step: 0.2, gain: 0.14, cadenceMax: 4.5 }, ease: 18, absorb: 1, ring: [0.04, 7, 19],
       breach: 'glance', loss: 'slump', idle: 'grip', look: 5, bounce: 0, sway: 1,
+      // a riot line's drag-step, a hand to the chest, a fist up
+      step: 'plant', show: 'tap', cheer: 'fist',
     },
     nicknames: ['Brick', 'Anvil', 'Iron', 'Bulwark', 'Tank', 'Stoic', 'Bastion', 'Flint'],
     garment: {
@@ -157,6 +159,8 @@ export const ROLES: Record<RoleKind, RoleDef> = {
       stance: { thigh: 0.72, knee: 1.22, wide: 0.44 },
       breathe: 1, stride: { step: 0.24, gain: 0.16, cadenceMax: 4.2 }, ease: 24, absorb: 1, ring: [0.04, 7, 19],
       breach: 'glance', loss: 'slump', idle: 'grip', look: 6, bounce: 0.022, sway: 1,
+      // a keeper hops to the ball, pats it, pumps a fist
+      step: 'hop', show: 'pat', cheer: 'pump',
     },
     verb: { kind: 'dive', reach: 0.55, speed: 9, down: 0.55 },
     nicknames: ['Gloves', 'Cat', 'Spider', 'Safe Hands', 'Fingertips', 'Sweeper', 'Wall', 'Magnet'],
@@ -219,7 +223,9 @@ export const ROLES: Record<RoleKind, RoleDef> = {
       // a mech's crouch that never breathes, and a short quick servo shuffle
       stance: { thigh: 0.42, knee: 0.75, wide: 0.3 },
       breathe: 0, stride: { step: 0.16, gain: 0.06, cadenceMax: 6 }, ease: 30, absorb: 0.35, ring: [0.025, 14, 30],
-      breach: 'snap', loss: 'none', idle: 'scan', look: 14, bounce: 0, sway: 0,
+      breach: 'snap', loss: 'jolt', idle: 'scan', look: 14, bounce: 0, sway: 0,
+      // stop-motion, a self-test, the head spun right round
+      step: 'tick', show: 'diagnose', cheer: 'spin',
     },
     verb: { kind: 'relief' },
     nicknames: ['Old Faithful', 'Tin', 'Clockwork', 'Patience', 'Sparky', 'Tick'],
@@ -253,6 +259,8 @@ export const ROLES: Record<RoleKind, RoleDef> = {
       stance: { thigh: 0.95, knee: 1.55, wide: 0.4 },
       breathe: 1, stride: { step: 0.18, gain: 0.12, cadenceMax: 4 }, ease: 16, absorb: 0.8, ring: [0.05, 6, 16],
       breach: 'glance', loss: 'slump', idle: 'grip', look: 4, bounce: 0.012, sway: 1,
+      // a boxer's shuffle, a jab at the air, both arms up
+      step: 'weave', show: 'shadow', cheer: 'flex',
     },
     verb: { kind: 'bash', every: 1.5, force: 3, stagger: 0.4 },
     mods: { pace: 0.85 },
@@ -296,6 +304,8 @@ export const ROLES: Record<RoleKind, RoleDef> = {
       stance: { thigh: 0.7, knee: 1.15, wide: 0.3 },
       breathe: 1, stride: { step: 0.26, gain: 0.18, cadenceMax: 5 }, ease: 26, absorb: 0.9, ring: [0.04, 8, 20],
       breach: 'glance', loss: 'slump', idle: 'scan', look: 8, bounce: 0.018, sway: 1,
+      // light on the toes, a hand over the eyes, a salute
+      step: 'cross', show: 'shade', cheer: 'salute',
     },
     verb: { kind: 'scout' },
     mods: { paddle: 0.97 },

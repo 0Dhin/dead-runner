@@ -3,7 +3,7 @@ kind: system
 title: The bearer — the paddle rig
 status: current
 updated: 2026-09-26
-verified: 6d4cbe3961
+verified: 88c3c80a89
 source:
   - src/render/paddle.ts
   - src/render/bearer.ts
@@ -36,6 +36,26 @@ takes a light of its own at night.
   SPRUNG LEAN that skids past what feet can do, the catch, the bash, the
   glance, the slump, the dive, the look. BOTH ARMS ARE SOLVED onto the
   shield's handles every frame (`solveArm`, a two-bone IK with a pole).
+- **Each role moves its own way** ([decision](../decisions/2026-09-26-a-survivor-moves-as-who-they-are.md)),
+  off `Motion`: its STEP (`steps`) — the Sentry's drag-step that barely
+  lifts the trailing foot, the Keeper's hop with both feet off the road on a
+  quick move, the Brawler's shuffle under a weave of the trunk, the Scout up
+  on the toes with the feet lifted high, the machine's STOP-MOTION: the pose
+  held and snapped `steps.tick` times a second while the hands stay on the
+  handles and the root glides with the sim. On show, between tosses, its
+  IDLE with the free right hand (`show.idle`): a tap on the chest, a pat on
+  the ball (the arm solved to it), a jab at the air, a hand over the eyes, a
+  self-test with the visor flickering. A cleared board, its CHEER with the
+  free left arm while the right rests on the rim (`cheer`): a fist up, a
+  pump, a flex, a salute, the machine's head spun right round. A lost ball
+  slumps a person and JOLTS a machine.
+- **Each person moves their own way** (`Look.manner`, summed by
+  `mannerOf`): their build's WEIGHT settles slower, dips deeper and stands
+  wider; their traits make them stiller or more restless (the head's drift
+  and a held glance away), tilt the head, carry the chest proud, keep a lost
+  ball from bowing them, give them a HABIT on show between the role's idles
+  (a strap checked, a shoulder rolled, a steel hand flexed, a yawn), and
+  slow them in their low hours past or before midnight (`PaddleRig.hour`).
 - **Events are envelopes**: a catch is an absorb that rings down (× the
   row's `give`), and a cut after it a FOLLOW-THROUGH, the face turned after
   the ball the way it was swung (`shield.follow`, × the swing's share); a bash a lunge (the Ram's pulse, the Brawler's shove); a breach a glance over the shoulder it went

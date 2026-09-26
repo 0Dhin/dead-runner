@@ -503,6 +503,24 @@ export const RENDER = {
       /** the stepped scan (`Motion.idle`, the Relief's and the Scout's):
        *  `steps` fixes across ±`arc`, one every `every` s, at rest */
       scan: { steps: 7, arc: 0.7, every: 0.9 },
+      /** the feet's styles (`Motion.step`): how much the lead and the trailing
+       *  foot lift in a side-step; the keeper's `hop`, `h` metres at scale 1
+       *  and the knees tucked `tuck` rad, from `from` to `full` u/s; the
+       *  boxer's `weave` (Hz, and the roll and duck in rad); the scout up on
+       *  the `toes` (rad); a machine's stop-motion, `tick` poses a second */
+      steps: {
+        lift: {
+          plant: [0.45, 0.08] as [number, number], hop: [0.7, 0.7] as [number, number], weave: [0.85, 0.85] as [number, number],
+          cross: [1.3, 1.15] as [number, number], tick: [0.7, 0.7] as [number, number],
+        },
+        hop: { h: 0.06, tuck: 0.35, from: 1.2, full: 2.6 },
+        weave: { hz: 1.3, roll: 0.09, duck: 0.05 },
+        toes: 0.2,
+        tick: 11,
+      },
+      /** a cleared board's cheer (`Motion.cheer`) with the arm off the shield:
+       *  seconds in, held, out */
+      cheer: { in: 0.15, on: 0.7, out: 0.35 },
       /** a face's parts (`Gear.face`). A blink every `every` s (a
        *  spread, never on a beat), `time` s shut to `shut` of the eye's
        *  height, one in `double` a blink twice. The irises lead the head by
@@ -559,6 +577,10 @@ export const RENDER = {
       both: { y: 0.3, z: 0.3 },
       toss: { h: 0.34, every: 3.6, time: 0.62, follow: 0.3 },
       look: { yaw: 0.32, pitch: 0.06, toss: 0.16 },
+      /** between tosses, `at` s after one, an idle of `time` s: the role's
+       *  (`Motion.show`) every other toss, a trait's habit (`Manner.habit`)
+       *  on the ones between */
+      idle: { at: 0.9, time: 2.2 },
     },
   },
   /** Light on the ground (`render/groundlight.ts`): every light on the road is

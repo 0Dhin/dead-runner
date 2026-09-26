@@ -3,7 +3,7 @@ kind: system
 title: The sound
 status: current
 updated: 2026-09-26
-verified: 4d39fe1886
+verified: ca48079008
 source:
   - src/audio/audio.ts
   - src/audio/plan.ts
@@ -54,7 +54,7 @@ is only ever an attack. A layer marked `tuned` is quantized onto the key
 and drops its jitter and velocity pitch, because out of tune is worse than
 repeated.
 
-The tables: `SOUNDS`, `UI`, `KILLS` + `KILL`, `BALL_VOICES`, `STEPS`,
+The tables: `SOUNDS`, `UI`, `KILLS` + `KILL`, `BALL_VOICES`, `STEPS` + `STEP_STRIDE`,
 `EVENTS`, `DROP_CATCH`, `THROATS`, `PROP_VOICES`, `MATERIALS`, `VOWELS`,
 `ROOMS`, `MIX`, `MUSIC`, and the air's `BED`, `AMBIENCE`, `FINALE`.
 
@@ -115,7 +115,8 @@ answers force a `bright` lowpass and a `vary` per secondary layer.
   plus the step's offset; then `kick` stamps each ball's last contact for
   the wakes' flourish.
 - **`update` each frame** steers the key, the wakes, the feet (as hard as
-  the swing), the music
+  the swing; a machine's every other stride, `STEP_STRIDE`, its tuned blip
+  a third higher on the other foot), the music
   (wanted when its level is up and the board is not live or `musicInPlay`)
   and the bed ([the score and the air](audio-score-and-air.md)).
 - **The unlock**: capture listeners for the first gesture resume the
@@ -173,6 +174,9 @@ every row and skip the track ([params and dev](params-and-dev.md));
   (`test/audio.test.ts`).
 - Every row keeps the engine's bounds; every material rings; every
   role has feet (`STEPS`), every place air and a room (test).
+- A machine's footfall is short, low and tuned, and never a hiss or a
+  whine, since the shield moves all board (`test/manner.test.ts`,
+  [decision](../decisions/2026-09-26-a-machines-footfall-is-a-note.md)).
 - A sound never stops the game (test,
   [decision](../decisions/2026-09-22-a-sound-never-stops-the-game.md)).
 - Nothing in flight is static: a wake's noise is brown or under 500 Hz, a

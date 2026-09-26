@@ -8,7 +8,7 @@
 import {
   CONFIG, type AudioBus, type BallKind, type FinaleCue, type Key, type SceneKind, type SoundKey, type RoleKind, type UiKey,
 } from '../config.ts';
-import { AMBIENCE, BALL_VOICES, FINALE, MIX, MUSIC, ROOMS, SOUNDS, STEPS, UI } from '../config/audio.ts';
+import { AMBIENCE, BALL_VOICES, FINALE, MIX, MUSIC, ROOMS, SOUNDS, STEPS, STEP_STRIDE, UI } from '../config/audio.ts';
 import { keyFor } from './key.ts';
 import { PLACES, SOUND_KEYS, UI_KEYS } from '../config/rows.ts';
 import { clamp } from '../math.ts';
@@ -130,6 +130,8 @@ export function createAudio(tier: AudioTier): Audio {
   const kickAt = new Float64Array(CONFIG.ball.maxBalls).fill(-Infinity);
   const rooms = new Map<SceneKind, AudioBuffer>();
   let walked = 0;
+  /** footfalls heard, which foot is which */
+  let footfalls = 0;
   let lastX = NaN;
   let auditionAt = -1;
   let airAt = 0;
@@ -424,18 +426,20 @@ export function createAudio(tier: AudioTier): Audio {
     const x = sim.paddle.x;
     if (!Number.isNaN(lastX) && w.live) walked += Math.abs(x - lastX);
     lastX = x;
-    if (walked < MIX.stride) return;
+    if (walked < MIX.stride * STEP_STRIDE[w.role]) return;
     walked = 0;
-    const key = STEPS[w.role];
-    const def = SOUNDS[key];
+    // the feet alternate: a tuned step is the key's root, then its third
+    footfalls++;
+    const stepKey = STEPS[w.role];
+    const def = SOUNDS[stepKey];
     const force = clamp(Math.abs(sim.paddle.swing) / 24, 0.25, 1);
     const j = def.jitter;
     const r = Math.random;
     const cue: Cue = {
-      name: key, def, layers: def.layers,
+      name: stepKey, def, layers: def.layers,
       gain: def.gain * (1 + (r() * 2 - 1) * j.gain) * (1 - def.velocity.gain + def.velocity.gain * force),
       pitch: (r() * 2 - 1) * j.pitch, decay: 1 + (r() * 2 - 1) * j.decay,
-      pan: clamp(((x / CONFIG.arena.w) * 2 - 1) * SP.width, -1, 1), depth: 0, at: 0, duck: false, key: null, degree: 0, tune: 0,
+      pan: clamp(((x / CONFIG.arena.w) * 2 - 1) * SP.width, -1, 1), depth: 0, at: 0, duck: false, key, degree: footfalls % 2 === 0 ? 0 : 2, tune: 0,
     };
     play(g, cue, g.ctx.currentTime + MIX.lookahead, g.buses.sfx);
   }
