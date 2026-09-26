@@ -6,7 +6,7 @@
 // See docs/systems/render-bearer.md.
 
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
-import { CONFIG, type Habit, type Manner, type Motion } from '../config.ts';
+import { CONFIG, type Habit, type Manner, type Motion, type ShieldReact } from '../config.ts';
 import { clamp } from '../math.ts';
 import { B, type Skeleton } from './body.ts';
 import { type Pose, addX, addXPair, addY, addZ, set, setFingersX, setX } from './gait.ts';
@@ -617,6 +617,79 @@ export function showHold(sk: Skeleton, hands: boolean, pat: number, follow: numb
   if (pat > 0) right.set(ball.x + r + 0.02 + 0.03 * tap, ball.y - 0.03, ball.z + SHOW.palm.back * 0.5);
 }
 
+// ── the shield answers a catch ──
+
+/** how one part of a shield is moved off its place this frame */
+export interface PartReact {
+  dx: number;
+  dy: number;
+  dz: number;
+  /** a turn about its own y and z, radians */
+  ry: number;
+  rz: number;
+  /** its height and depth, scaled */
+  sy: number;
+  sz: number;
+}
+
+const TAU_R = Math.PI * 2;
+
+/** What a catch `t` s ago does to one part of the object (`ShieldBuild.react`):
+ *  `m` the absorb's size times the part's `flex`, `i` its place in the build
+ *  (a rattle's phase), `x0`..`x1` its span and `cx` where the ball landed,
+ *  across the shield. Presentation: the sim's box does not move. */
+export function shieldReact(R: ShieldReact, m: number, t: number, i: number, x0: number, x1: number, cx: number, out: PartReact): void {
+  out.dx = out.dy = out.dz = out.ry = out.rz = 0;
+  out.sy = out.sz = 1;
+  if (m <= 0 || t > 6) return;
+  switch (R.kind) {
+    case 'ring':
+      out.dz = R.amp * m * Math.exp(-R.decay * t) * Math.sin(TAU_R * R.hz * t);
+      break;
+    case 'bulge': {
+      // back and down round where the ball landed, then sprung out past it
+      const e = R.depth * m * Math.exp(-R.decay * t) * Math.cos(TAU_R * R.hz * t);
+      const z0 = e * Math.exp(-(((x0 - cx) / R.reach) ** 2));
+      const z1 = e * Math.exp(-(((x1 - cx) / R.reach) ** 2));
+      out.dz = (z0 + z1) / 2;
+      out.dy = -0.5 * out.dz;
+      out.ry = x1 - x0 > 1e-3 ? -Math.atan2(z1 - z0, x1 - x0) : 0;
+      break;
+    }
+    case 'squash': {
+      // sunk in at once, and slow to come back
+      const e = m * (t < 0.06 ? t / 0.06 : Math.exp((-(t - 0.06) * 3) / R.recover));
+      const g = e * Math.exp(-((((x0 + x1) / 2 - cx) / R.reach) ** 2));
+      out.dz = R.depth * g;
+      out.sy = 1 - 0.18 * g;
+      out.sz = 1 - 0.3 * g;
+      break;
+    }
+    case 'rattle': {
+      // each part on its own phase: bars in a frame, glass in a sash
+      const e = R.amp * m * Math.exp(-R.decay * t);
+      const ph = i * 2.39996;
+      out.dx = 0.5 * e * Math.sin(TAU_R * R.hz * t + ph);
+      out.dy = 0.4 * e * Math.sin(TAU_R * R.hz * 1.31 * t + ph * 1.7);
+      out.dz = e * Math.sin(TAU_R * R.hz * 0.87 * t + ph * 0.6);
+      out.rz = 2 * e * Math.sin(TAU_R * R.hz * 1.13 * t + ph * 2.3);
+      break;
+    }
+    case 'flicker':
+    case 'still':
+      break;
+  }
+}
+
+/** a flicker's stutter on the lit parts after a catch `t` s ago of size `m`: 1 steady */
+export function shieldShine(R: ShieldReact, m: number, t: number): number {
+  if (R.kind !== 'flicker') return 1;
+  const e = m * Math.exp(-R.decay * t);
+  if (e < 0.05) return 1;
+  const off = Math.sin(TAU_R * R.hz * t) + Math.sin(TAU_R * R.hz * 1.7 * t + 1) > 0.4;
+  return off ? 1 - R.amp * Math.min(1, e) : 1;
+}
+
 // ── the arm solve ──
 
 /** where an arm solve puts the elbow when nothing else says, in the chest's
@@ -639,7 +712,7 @@ const mBack = new Matrix4();
  *  the PALM that lands there, not the wrist inside the body. A palm laid on
  *  the box draws it back along the box's face, as fingers lie on it: drawn
  *  toward a shoulder behind that face, the wrist would sink the forearm. */
-export function reachPoint(sk: Skeleton, world: readonly Matrix4[], r: Reach, arm: number, out: Vector3): void {
+function reachPoint(sk: Skeleton, world: readonly Matrix4[], r: Reach, arm: number, out: Vector3): void {
   const b = r.bone;
   out.set(
     sk.offset[b * 3] + r.x * sk.size[b * 3],

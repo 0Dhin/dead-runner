@@ -3,7 +3,7 @@ kind: system
 title: The bearer — the paddle rig
 status: current
 updated: 2026-09-26
-verified: 8a0b8c2910
+verified: 8052e74c20
 source:
   - src/render/paddle.ts
   - src/render/bearer.ts
@@ -29,7 +29,8 @@ takes a light of its own at night.
   boxes, the largest pack, the widest shield's parts. The bones weld and
   shade round as the horde's do ([bodies](render-bodies.md)), the solved
   elbows among them; gear, the pack and the shield's parts keep their
-  ends, and the shield, an object, stays square.
+  ends, and a shield's parts take their finish's edges, an object's round
+  where soft, never the character light.
 - **Posed, not animated** ([decision](../decisions/2026-09-15-the-paddle-is-a-shield-bearer.md)):
   three BASE poses blended by the phase — braced (sagging as the pips run
   out), rested on a cleared board, down on an overrun — and OVERLAYS that
@@ -81,12 +82,30 @@ takes a light of its own at night.
   watches the nearest ball.
 - **The shield as an object** (`ShieldBuild`): `parts` as boxes in the
   shield's own frame, every x riding the LIVE width so a perk widens the
-  whole thing; a `rim` as a strip or a row of lamps; `caps`; the handles;
-  `give`; `swing` (the Door turns about its hinge on the lean; the sim's box
-  does not). A catch's material is `voice`, what it throws is `fx`
+  whole thing, a run's pieces (`tile`) as wide as their place and a gate's
+  scissor links (`cross`) flattening as it opens; a `rim` as a strip or a
+  row of lamps; `caps` on a row with an active, the rest standing on their
+  own ends; the handles; `give`; `swing` (the Door turns about its hinge on
+  the lean; the sim's box does not). A catch's material is `voice`, what it
+  throws is `fx`
   ([decision, the Door swings](../decisions/2026-09-22-a-shield-row-is-an-object.md)).
   The body is the row's or a wardrobe paint; the rim is never painted; gear
   coloured `'row'` takes the shield's body as the kit's one accent.
+- **Each shield is the object itself**
+  ([decision](../decisions/2026-09-26-a-shield-answers-as-its-object.md)):
+  its own outline from this camera, no part past its width or before its
+  face. Its parts are shaped by the set's finishes
+  ([set](render-set.md)) and shade round as an OBJECT (`shape.w` 3 and 4),
+  which takes none of the character light. A catch moves them as the object
+  would (`react`, `shieldReact`): a RING shivers the face, a BULGE bows it
+  back and down round where the ball landed and springs it out, a SQUASH
+  sinks and flattens it there and lets it come back slowly, a RATTLE shakes
+  each part on its own phase, a FLICKER stutters its lights and the light
+  it throws (`PaddleRig.shine`). A part's `flex` is its share: a post holds
+  still. The Barrier judders and flashes its lamps where it hurts a body.
+  It WEARS as the pips go: a part is gone from `whole` and there only from
+  `worn`, a share of the pips lost — a crack, a torn strand, a split
+  panel, stuffing out. On show and in a portrait it is whole.
 - **The HUD on the bearer** ([hud](../screens/hud.md)): the SHIELD PIPS
   are the rim's lit segments in two spans either side of the head
   (`rim.headGap`), so no pip is behind it; their colour is pulled
@@ -218,6 +237,10 @@ takes a light of its own at night.
   (`test/people.test.ts`).
 - A pack's harness lies on the front of every wearer's chest
   (`test/character.test.ts`).
+- Every shield's reaction is still at rest and after, and seen when it
+  answers, three pixels on a phone at least; every object shows its wear;
+  a net gives where the ball landed, a mattress sinks and comes back
+  (`test/paddles.test.ts`).
 - A reaching or holding arm — an idle, a habit, a pat, a cheer, the ball in
   one hand or two — sinks no deeper into the trunk or the head than it does
   hanging, but at the armpit, on every build of every body its role is drawn
@@ -235,4 +258,6 @@ takes a light of its own at night.
 - Log: [the camera pass](../log/2026-09-16-camera-pass.md) ·
   [the character pass](../log/2026-09-23-character-pass.md) ·
   [bare hands, the marks and the packs](../log/2026-09-24-bare-hands-the-marks-and-the-packs.md) ·
-  [the survivors' faces](../log/2026-09-25-the-survivors-faces.md)
+  [the survivors' faces](../log/2026-09-25-the-survivors-faces.md) ·
+  [extras, parts and reaches](../log/2026-09-26-extras-parts-and-reaches.md) ·
+  [the shields as objects](../log/2026-09-26-the-shields-as-objects.md)

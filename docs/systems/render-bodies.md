@@ -3,7 +3,7 @@ kind: system
 title: Bodies — the puppets
 status: current
 updated: 2026-09-26
-verified: 27428ca78a
+verified: 69bc954010
 source:
   - src/render/body.ts
   - src/render/puppet.ts
@@ -90,7 +90,9 @@ that limbs, looks or sprawls exist; nothing here writes back.
   shades as the ellipsoid inside it — its normals leaned toward that
   ellipsoid's, which in the unit box is the sphere's — so the ramp's band
   wraps round a head or a torso while the silhouette stays a box; an
-  object stays square. The weld and the round are one uniform
+  object stays square unless its finish rounds it — a shield's rope, a
+  mattress (`shape.w` 3 and 4) — and then takes none of the character
+  light ([bearer](render-bearer.md)). The weld and the round are one uniform
   (`setShapeLook`), and at zero a body is the rigid flat boxes it was: the
   dev key `j` and the line-up's *Joined* compare the two.
 - **The horde is a CARTOON** ([decision](../decisions/2026-09-26-the-horde-is-a-cartoon.md)),

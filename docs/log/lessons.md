@@ -119,6 +119,11 @@ number a [measurement](../measurements/), a choice a [decision](../decisions/).
 
 ## The code
 
+- **Pick a part by its index, never by where arithmetic put it** (09-26):
+  a gate's ninth bar sits at 0.39999999999999991, so `x === 0.4` never
+  matched, and its bent replacement drew beside it. Only a still of the
+  worn shield showed two bars.
+
 - **Reopen what has not ticked; never compare to decide** (09-25): a check
   that reopens a board when a few fields differ misses every field added
   after it. A board that has not ticked is simply opened again.

@@ -3,7 +3,7 @@ kind: system
 title: The shields
 status: current
 updated: 2026-09-26
-verified: bc46a5993e
+verified: abe8089cc6
 source:
   - src/config/paddles.ts#PADDLES
   - src/config/paddles.ts#PADDLE
@@ -32,7 +32,9 @@ player begins with them. Ten shields and the hands.
   `h`, `maxAngle`, `gain`, `slide`, `contact`, `sticky`, `pips`, `weight`)
   and at most one verb; its two colours (`body`, and the rim's `edge`,
   which no two rows share); a `build`, a `voice` and an `fx`, which are
-  [the bearer rig's](render-bearer.md) and [the audio's](audio.md).
+  [the bearer rig's](render-bearer.md) and [the audio's](audio.md). The
+  build is the object itself: its outline, how it answers a catch and how
+  it wears as the pips go, all drawn and none of it felt.
 - **What every row shares** is `CONFIG.paddle`: where the bar sits,
   `maxSpeed`, the `lag` per unit of weight and the `heaviest` allowed,
   `maxReturn`, the ceiling on any return (inside the anti-stall floor,
@@ -124,11 +126,13 @@ and rarely spends a pip, so a shield's ladder is small
   [a row has a weight, and what weight is not](../decisions/2026-09-22-a-row-has-a-weight.md) ·
   [hands are the floor, and sticky](../decisions/2026-09-24-hands-are-the-floor.md) ·
   [a shield's marks are the thumb's](../decisions/2026-09-24-the-marks-are-a-rows-own-upgrades.md) ·
-  [every catch can be swung](../decisions/2026-09-26-every-catch-can-be-swung.md)
+  [every catch can be swung](../decisions/2026-09-26-every-catch-can-be-swung.md) ·
+  [a shield answers as its object](../decisions/2026-09-26-a-shield-answers-as-its-object.md)
 - Measurements: [shields](../measurements/shields.md) · [hands](../measurements/hands.md) ·
   [marks](../measurements/marks.md) · [english](../measurements/english.md)
 - Log: [2026-09-15](../log/2026-09-15-the-paddle-table.md) ·
   [2026-09-22](../log/2026-09-22-the-shield-pass-and-weight.md) ·
   [2026-09-24](../log/2026-09-24-bare-hands-the-marks-and-the-packs.md) ·
-  [2026-09-26](../log/2026-09-26-the-swing.md)
+  [2026-09-26](../log/2026-09-26-the-swing.md) ·
+  [the shields as objects](../log/2026-09-26-the-shields-as-objects.md)
 - Screens: [item shield](../screens/item-shield.md) · [hud](../screens/hud.md)

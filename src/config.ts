@@ -34,7 +34,7 @@ export type { Earned } from './config/earned.ts';
 export type { BoneMorph, ClothPiece, Counter, Outfit, Paint, ZombieDef, ZombieType } from './config/zombies.ts';
 export { mergeMorph } from './config/zombies.ts';
 export type { BallDef, BallGood, BallKind } from './config/balls.ts';
-export type { PaddleDef, PaddleKind } from './config/paddles.ts';
+export type { PaddleDef, PaddleKind, ShieldBuild, ShieldPart, ShieldReact } from './config/paddles.ts';
 export type { Gear, Habit, Look, Manner, Motion } from './config/look.ts';
 export { PLAIN_MANNER } from './config/look.ts';
 export type { GarmentGear, RoleDef, RoleKind, RoleVerb, Tone, VerbKind } from './config/roles.ts';

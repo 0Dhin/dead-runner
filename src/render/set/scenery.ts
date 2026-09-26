@@ -162,7 +162,8 @@ interface Batch {
   lamp: LightAttributes;
   /** the balls' light on each instance (`Scenery.glow`) */
   glow: LightAttributes;
-  leaf: FoliageAttributes;
+  /** a crown's and a leaf's (not the bark's, whose program has none) */
+  leaf: FoliageAttributes | null;
   s: Float32Array;
   f: Float32Array;
   /** where each instance stands (sim x, y, middle height) and its footprint's
@@ -265,7 +266,7 @@ export function createScenery(stage: Stage): Scenery {
   const makeBatch = (geometry: BufferGeometry, cap: number, welded: boolean): Batch => {
     const lamp = lampAttribute(geometry, cap);
     const glow = glowAttribute(geometry, cap);
-    const leaf = foliageAttribute(geometry, cap);
+    const leaf = welded ? null : foliageAttribute(geometry, cap);
     const shape = shapeAttribute(geometry, cap);
     const weld = welded ? weldAttributes(geometry, cap) : null;
     const mesh = instanced(scene, geometry, makeCelMaterial(welded ? { bark: true } : { shaped: true }), cap);
@@ -506,10 +507,12 @@ export function createScenery(stage: Stage): Scenery {
       const pd = f32(b.lamp.dir);
       pd[k * 3] = D.lampDx[i]; pd[k * 3 + 1] = D.lampDh[i]; pd[k * 3 + 2] = -D.lampDy[i];
       // no sway under reduced motion
-      const cr = f32(b.leaf.crown);
-      cr[k * 4] = wx(D.crownX[i]); cr[k * 4 + 1] = D.crownH[i]; cr[k * 4 + 2] = wz(D.crownY[i]); cr[k * 4 + 3] = D.crownA[i];
-      const lf = f32(b.leaf.leaf);
-      lf[k * 3] = D.leafK[i]; lf[k * 3 + 1] = D.leafPhase[i]; lf[k * 3 + 2] = reduceMotion ? 0 : D.leafAmp[i];
+      if (b.leaf) {
+        const cr = f32(b.leaf.crown);
+        cr[k * 4] = wx(D.crownX[i]); cr[k * 4 + 1] = D.crownH[i]; cr[k * 4 + 2] = wz(D.crownY[i]); cr[k * 4 + 3] = D.crownA[i];
+        const lf = f32(b.leaf.leaf);
+        lf[k * 3] = D.leafK[i]; lf[k * 3 + 1] = D.leafPhase[i]; lf[k * 3 + 2] = reduceMotion ? 0 : D.leafAmp[i];
+      }
       // movers are boxes only: the pose writes into the box mesh by instance
       if (b === boxes && D.flap[i] && M.n < 64) {
         const m = M.n++;
@@ -529,7 +532,7 @@ export function createScenery(stage: Stage): Scenery {
       b.fhi = -1;
       for (let i = 0; i < b.n; i++) if (b.f[i] !== 0) { if (b.fhi < 0) b.flo = i; b.fhi = i; }
       b.lamp.dir.needsUpdate = true;
-      b.leaf.crown.needsUpdate = b.leaf.leaf.needsUpdate = true;
+      if (b.leaf) b.leaf.crown.needsUpdate = b.leaf.leaf.needsUpdate = true;
       b.shape.needsUpdate = true;
       if (b.weld) b.weld.up.needsUpdate = b.weld.down.needsUpdate = true;
       if (b.mesh.instanceColor) b.mesh.instanceColor.needsUpdate = true;
@@ -666,8 +669,11 @@ export function createScenery(stage: Stage): Scenery {
 
   const hopRng = new Prng(0x51ab);
 
+  // the props' mesh carries the crowns; the bark's alone has none
+  const crowns = boxes.leaf;
+  if (!crowns) throw new Error('the props mesh carries the foliage');
   const react = createReact({
-    D, slot: slotOf, boxes: boxes.mesh, lit, leaf: f32(boxes.leaf.leaf), markLeaf: () => { boxes.leaf.leaf.needsUpdate = true; },
+    D, slot: slotOf, boxes: boxes.mesh, lit, leaf: f32(crowns.leaf), markLeaf: () => { crowns.leaf.needsUpdate = true; },
     markBox: (i) => boxes.moved.mark(i), markLit: (i) => litMoved.mark(i),
     lensAdd, glowMul, weather, life, wx, wz,
   }, (key, x, y) => say(key, x, y));

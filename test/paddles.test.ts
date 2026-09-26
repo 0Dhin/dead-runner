@@ -10,6 +10,7 @@ import { Sim } from '../src/sim/sim.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
 import { hashSim } from '../src/sim/replay.ts';
 import type { SimInput } from '../src/sim/types.ts';
+import { type PartReact, shieldReact, shieldShine } from '../src/render/bearer.ts';
 import { alone, cal, events, parkZombie, placeBall, speedOf, stepN, ticks } from './helpers.ts';
 
 const DEG = Math.PI / 180;
@@ -377,6 +378,74 @@ describe('how a paddle is earned', () => {
 });
 
 describe('a shield is an object', () => {
+  const OBJECTS = PADDLE_KINDS.filter((id) => id !== 'hands');
+  const moved = (): PartReact => ({ dx: 0, dy: 0, dz: 0, ry: 0, rz: 0, sy: 1, sz: 1 });
+  /** how far a part is thrown off its place, units */
+  const off = (r: PartReact, h = 0.5): number => Math.hypot(r.dx, r.dy + (1 - r.sy) * h, r.dz) + Math.abs(r.ry) * 0.1 + Math.abs(r.rz) * 0.1;
+  /** the most a part at x is thrown over a catch's first second */
+  const peak = (id: PaddleKind, x: number, cx: number, i = 0): number => {
+    let most = 0;
+    for (let t = 0; t <= 1; t += 1 / 120) {
+      const r = moved();
+      shieldReact(CONFIG.paddles[id].build.react, 1, t, i, x - 0.1, x + 0.1, cx, r);
+      most = Math.max(most, off(r));
+    }
+    return most;
+  };
+
+  it('every part is finished, a run and a link are whole, and wear is a share of the pips', () => {
+    const finishes = Object.keys(CONFIG.set.finish);
+    for (const id of PADDLE_KINDS) {
+      const b = CONFIG.paddles[id].build;
+      expect(finishes, `${id}'s finish`).toContain(b.finish);
+      for (const p of b.parts) {
+        if (p.finish) expect(finishes, `${id}: a part's finish`).toContain(p.finish);
+        for (const k of [p.whole, p.worn]) if (k !== undefined) { expect(k).toBeGreaterThan(0); expect(k).toBeLessThanOrEqual(1); }
+        if (p.cross) expect(p.size[0] > 0 && p.size[1] > 0, `${id}: a link has a bay and a rise`).toBe(true);
+        if (p.flex !== undefined) { expect(p.flex).toBeGreaterThanOrEqual(0); expect(p.flex).toBeLessThanOrEqual(1); }
+      }
+    }
+  });
+
+  it('every object wears as its pips go: something shows only once it is worn', () => {
+    for (const id of OBJECTS) expect(CONFIG.paddles[id].build.parts.some((p) => p.worn !== undefined), id).toBe(true);
+  });
+
+  it('every object answers a catch where this camera sees it, and holds still at rest and after', () => {
+    for (const id of OBJECTS) {
+      const R = CONFIG.paddles[id].build.react;
+      for (const [m, t] of [[0, 0.05], [1, 6.5]]) {
+        const r = moved();
+        shieldReact(R, m, t, 3, -0.2, 0.2, 0, r);
+        expect(off(r), `${id} at rest`).toBe(0);
+      }
+      if (R.kind === 'flicker') {
+        // a light stutters, and is steady at rest
+        const dips = Array.from({ length: 60 }, (_, k) => shieldShine(R, 1, k / 120));
+        expect(Math.min(...dips), `${id} stutters`).toBeLessThan(0.6);
+        expect(shieldShine(R, 1, 4)).toBe(1);
+        continue;
+      }
+      // at least three pixels on a phone, where the shield is about 86 to the unit
+      expect(peak(id, 0, 0), `${id} is seen to answer`).toBeGreaterThan(3 / 86);
+    }
+  });
+
+  it('a net gives where the ball landed and not at its ends; a mattress sinks there and comes back', () => {
+    expect(peak('net', 0.9, 0.9)).toBeGreaterThan(4 * peak('net', -0.9, 0.9));
+    const R = CONFIG.paddles.mattress.build.react;
+    if (R.kind !== 'squash') throw new Error('the mattress squashes');
+    const at = (t: number): PartReact => { const r = moved(); shieldReact(R, 1, t, 0, -0.1, 0.1, 0, r); return r; };
+    expect(at(0.06).sy).toBeLessThan(0.9);
+    expect(at(3 * R.recover).sy).toBeGreaterThan(0.98);
+    // a rattle's parts each go their own way
+    const a = moved();
+    const b = moved();
+    shieldReact(CONFIG.paddles.gate.build.react, 1, 0.03, 1, -0.1, 0.1, 0, a);
+    shieldReact(CONFIG.paddles.gate.build.react, 1, 0.03, 2, -0.1, 0.1, 0, b);
+    expect(a.dx).not.toBeCloseTo(b.dx, 4);
+  });
+
   it('every row has a build, and no part stands in front of the face the ball meets', () => {
     for (const id of PADDLE_KINDS) {
       const b = CONFIG.paddles[id].build;

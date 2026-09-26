@@ -9,7 +9,7 @@
 import {
   BoxGeometry, Color, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3,
 } from 'three';
-import { CONFIG, PLAIN_MANNER, type Look, type Manner, type Motion, type PaddleKind, type PackKind } from '../config.ts';
+import { CONFIG, PLAIN_MANNER, type Look, type Manner, type Motion, type PaddleDef, type PaddleKind, type PackKind, type ShieldBuild } from '../config.ts';
 import type { Sim } from '../sim/sim.ts';
 import { approach, clamp, lerp, smoothstep } from '../math.ts';
 import {
@@ -18,7 +18,7 @@ import {
 import { bodyLight } from './bodylight.ts';
 import {
   CANISTER, bashPose, bouncePose, bracePose, carriagePose, catchPose, cheerPose, cheerReach, divePose, downPose, glancePose, habitPose, habitReach, hopPose,
-  idleReach, joltPose, leanPose, palmAt, POLE_HOLD, POLE_OUT, reachOver, regripPose, showHold, FRONT as POLE_FRONT, restPose, showIdlePose, showPose, sideStep, skidPose, slumpPose, snapPose, solveArm, toesPose,
+  idleReach, joltPose, leanPose, palmAt, POLE_HOLD, POLE_OUT, reachOver, regripPose, shieldReact, shieldShine, showHold, FRONT as POLE_FRONT, type PartReact, restPose, showIdlePose, showPose, sideStep, skidPose, slumpPose, snapPose, solveArm, toesPose,
   weavePose, type Reach,
 } from './bearer.ts';
 import { glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
@@ -45,6 +45,10 @@ const BR = P.bearer;
 const SHOW = CONFIG.render.hero.show;
 const STUDIO_LIGHT: SceneLight = { casters: createCasters(), sky: studioSky(), steady: 0, flicker: 0, glows: createGlows() };
 const N = BONE_COUNT;
+/** the set's finishes, which a shield's parts take too */
+const FINISH = CONFIG.set.finish;
+/** a scissor link's thickness across its slope, units (`ShieldPart.cross`) */
+const CROSS = 0.026;
 /** the share of an arm's turn its shoulder cap takes (`BoneDef.follow`) */
 const FOLLOW = CONFIG.render.character.joints.follow;
 /** the kit's capacity: every look's gear fits it, the rest zeroed, so the draw
@@ -103,6 +107,9 @@ export interface PaddleRig {
   /** where a waiting ball is drawn (the bearer's hand) and how far the hand has it,
    *  0 in flight to 1 held: the sim's own spot is behind him from this camera */
   held(out: Vector3): number;
+  /** how bright the shield's own lights are this frame, 1 steady: a flicker's
+   *  stutter, for the light it throws (`view.ts`) */
+  shine(): number;
   reset(): void;
   chrome(on: boolean): void;
   /** dress it; a look is compared by identity, so a caller keeps one per person */
@@ -164,6 +171,8 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   const lampAttr = lampAttribute(geo, N_CEL);
   const glowAttr = glowAttribute(geo, N_CEL);
   const shapeAttr = shapeAttribute(geo, N_CEL);
+  /** the build the shield's parts were last shaped for (`shapeShield`); a dressing clears it */
+  let shapedBuild: ShieldBuild | null = null;
   const weldAttr = weldAttributes(geo, N_CEL);
   const boxes = new InstancedMesh(geo, makeCelMaterial({ character: true }), N_CEL);
   boxes.frustumCulled = false;
@@ -299,6 +308,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     const bevelK = def.build.bevel ?? 1;
     const sa = f32(shapeAttr);
     sa.fill(0);
+    shapedBuild = null;
     // skin where the colour is the skin's: the face, bare arms, the nape
     for (let i = 0; i < N; i++) shapeInto(sk, i, bearerSurface(def, sk, slots, i), sa, i);
     for (let j = 0; j < N_GEAR; j++) {
@@ -411,6 +421,12 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   let catchT = 99;
   let catchMag = 0;
   let catchU = 0;
+  /** the object's own answer (`ShieldBuild.react`): seconds since, how hard,
+   *  and where across the bar — a catch's, or a hurt body's on a bar that
+   *  hurts, which must not move the bearer as a catch does */
+  let reactT = 99;
+  let reactMag = 0;
+  let reactU = 0;
   /** the last catch's cut: the side it went, and how hard it was swung */
   let cutSide = 0;
   let cutShare = 0;
@@ -556,6 +572,37 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     }
   }
 
+  /** the shield's parts shaped by their finish, written when the row changes:
+   *  its edges and surface, never a clump's `grow`, which is the set's
+   *  footprint's (a part is drawn the size it is written) */
+  function shapeShield(build: ShieldBuild, row: PaddleDef): void {
+    const sa = f32(shapeAttr);
+    let ci = 0;
+    for (const part of build.parts) {
+      if (part.lit) continue;
+      const k = (I_SHIELD + ci++) * 4;
+      const F = FINISH[part.finish ?? build.finish];
+      const across = part.cross ? CROSS : part.span !== undefined ? row.w - part.span : part.size[0];
+      const thin = Math.min(across, part.cross ? CROSS : part.size[1], part.size[2]);
+      sa[k] = part.taper?.[0] ?? 0;
+      sa[k + 1] = part.taper?.[1] ?? 0;
+      sa[k + 2] = Math.min(F.max, F.rel * thin);
+      // an object shades round as cloth or skin and takes none of the character light
+      sa[k + 3] = F.surface === 0 ? 0 : F.surface + 2;
+    }
+    for (; ci < N_PART; ci++) {
+      const k = (I_SHIELD + ci) * 4;
+      sa[k] = sa[k + 1] = sa[k + 2] = sa[k + 3] = 0;
+    }
+    shapeAttr.needsUpdate = true;
+    shapedBuild = build;
+  }
+
+  /** what a catch does to each part, and the flicker on the lit ones (`shieldReact`) */
+  const react: PartReact = { dx: 0, dy: 0, dz: 0, ry: 0, rz: 0, sy: 1, sz: 1 };
+  const partRot: [number, number, number] = [0, 0, 0];
+  let shine = 1;
+
   /** a box in the shield's frame, turned about its own centre if `rot` says */
   function shieldPart(index: number, mesh: InstancedMesh, at: Vector3, size: Vector3, rot?: readonly [number, number, number]): void {
     if (rot) {
@@ -670,7 +717,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     if (show) held = waiting && !sitting ? 1 : 0;
 
     // ── the events' envelopes, each the role's (`Look.motion`) ──
-    catchT += dt; bashT += dt; glanceT += dt; slumpT += dt; serveT += dt; shoveT += dt; diveT += dt; blinkT += dt;
+    catchT += dt; reactT += dt; bashT += dt; glanceT += dt; slumpT += dt; serveT += dt; shoveT += dt; diveT += dt; blinkT += dt;
     const kick = ring(catchT, M.ring[0], M.ring[1], M.ring[2]) * catchMag * M.absorb;
     const bash = bashT < 0.12 ? smoothstep(bashT / 0.12) : 1 - smoothstep((bashT - 0.12) / 0.45);
     // a glance comes round and goes; a snap arrives in 40 ms and holds its fix
@@ -989,14 +1036,47 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       mDraw.multiplyMatrices(world[packBoneOf[k]], packLocal[k]);
       boxes.setMatrixAt(I_PACK + k, mDraw);
     }
-    // a spanning part is the live width less its margin
+    // a spanning part is the live width less its margin; each part answers the
+    // catch as its object would, and wears as the pips go
     const capW = SH.cap.w;
+    if (build !== shapedBuild) shapeShield(build, shieldRow);
+    const lost = show || alone || sim.maxShield <= 0 ? 0 : 1 - sim.shield / sim.maxShield;
+    const cx = reactU * w / 2;
+    shine = shieldShine(build.react, reactMag, reactT);
     let ci = 0;
     let li = 0;
+    let pi = 0;
     for (const part of build.parts) {
-      const pw = part.span !== undefined ? Math.max(0.05, w - part.span) : part.size[0];
-      if (part.lit) shieldPart(I_LITPART + li++, lights, vPart.set(part.at[0] * kw, part.at[1], part.at[2]), sPart.set(pw, part.size[1], part.size[2]), part.rot);
-      else shieldPart(I_SHIELD + ci++, boxes, vPart.set(part.at[0] * kw, part.at[1], part.at[2]), sPart.set(pw, part.size[1], part.size[2]), part.rot);
+      const slot = part.lit ? I_LITPART + li++ : I_SHIELD + ci++;
+      const mesh = part.lit ? lights : boxes;
+      if ((part.whole !== undefined && lost >= part.whole) || (part.worn !== undefined && lost < part.worn)) {
+        mesh.setMatrixAt(slot, zeroM);
+        pi++;
+        continue;
+      }
+      let pw = part.span !== undefined ? Math.max(0.05, w - part.span) : part.tile ? part.size[0] * kw : part.size[0];
+      let ph = part.size[1];
+      let rz = part.rot?.[2] ?? 0;
+      if (part.cross) {
+        // a scissor link: its bay rides the live width, so the lattice flattens as it opens
+        const bay = part.size[0] * kw;
+        pw = Math.hypot(bay, part.size[1]);
+        ph = CROSS;
+        rz = part.cross * Math.atan2(part.size[1], bay);
+      }
+      const x = part.at[0] * kw;
+      shieldReact(build.react, (part.flex ?? 1) * reactMag, reactT, pi++, x - pw / 2, x + pw / 2, cx, react);
+      const sy = ph * react.sy;
+      const rx = part.rot?.[0] ?? 0;
+      const ry = (part.rot?.[1] ?? 0) + react.ry;
+      rz += react.rz;
+      partRot[0] = rx; partRot[1] = ry; partRot[2] = rz;
+      shieldPart(
+        slot, mesh,
+        vPart.set(x + react.dx, part.at[1] + react.dy - (ph - sy) / 2, part.at[2] + react.dz),
+        sPart.set(pw, sy, part.size[2] * react.sz),
+        rx || ry || rz ? partRot : undefined,
+      );
     }
     for (; ci < N_PART; ci++) boxes.setMatrixAt(I_SHIELD + ci, zeroM);
     for (; li < N_LITPART; li++) lights.setMatrixAt(I_LITPART + li, zeroM);
@@ -1104,7 +1184,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     li = 0;
     for (const part of build.parts) {
       const c = part.colour === 'body' ? painted ?? shieldRow.body : part.colour === 'edge' ? shieldRow.edge : part.colour === 'frame' ? frameC : part.colour;
-      if (part.lit) lights.setColorAt(I_LITPART + li++, color.set(c).multiplyScalar(part.colour === 'edge' ? SH.rim.glow : 1));
+      if (part.lit) lights.setColorAt(I_LITPART + li++, color.set(c).multiplyScalar((part.colour === 'edge' ? SH.rim.glow : 1) * shine));
       else boxes.setColorAt(I_SHIELD + ci++, color.set(c));
     }
     if (boxes.instanceColor) boxes.instanceColor.needsUpdate = true;
@@ -1170,6 +1250,9 @@ export function createPaddleRig(stage: Stage): PaddleRig {
           catchMag = (v > 0 ? 0.55 + 0.45 * Math.min(1, v / sim.ball.cap) : 0.8) * (CONFIG.paddles[sim.paddleKind].build.give ?? 1);
           catchU = e.value;
           catchT = 0;
+          reactT = 0;
+          reactMag = catchMag;
+          reactU = catchU;
           cutShare = 0;
           flash = 1;
           hit = v > 0 ? 0.6 + 0.4 * Math.min(1, v / sim.ball.cap) : 0.6;
@@ -1199,8 +1282,17 @@ export function createPaddleRig(stage: Stage): PaddleRig {
           break;
         case 'lifeLost': slumpT = 0; blinkT = 0; break;
         case 'hit':
-          // a body hurt leaning on the bar is the only damage sent straight up the lane from it
-          if (e.nx === 0 && e.ny === 1 && Math.abs(e.x - p.x) < p.w / 2 + 0.7 && e.y < p.y + 1.2) shoveT = 0;
+          // a body hurt leaning on the bar is the only damage sent straight up the lane from it;
+          // a bar that hurts it judders there and flashes its lamps
+          if (e.nx === 0 && e.ny === 1 && Math.abs(e.x - p.x) < p.w / 2 + 0.7 && e.y < p.y + 1.2) {
+            shoveT = 0;
+            if (p.contact > 0 && reactT > 0.15) {
+              reactT = 0;
+              reactMag = 0.5;
+              reactU = clamp((e.x - p.x) / (p.w / 2), -1, 1);
+              flash = Math.max(flash, 0.7);
+            }
+          }
           break;
         default: break;
       }
@@ -1210,6 +1302,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   return {
     update,
     consume,
+    shine: () => shine,
     held(out) {
       out.copy(heldWorld);
       return held;
@@ -1218,12 +1311,12 @@ export function createPaddleRig(stage: Stage): PaddleRig {
      *  timers, or the last board's ending (a sag, the Keeper's bounce) carries over */
     reset() {
       flash = breachFlash = 0;
-      catchT = bashT = glanceT = slumpT = serveT = shoveT = diveT = blinkT = 99;
+      catchT = reactT = bashT = glanceT = slumpT = serveT = shoveT = diveT = blinkT = 99;
       // the first blink is a spread away, never on the board's first frame
       blinkIn = FC.blink.every[0];
       blinks = 0;
       blinkAge = 99;
-      catchMag = catchU = glanceMag = cutShare = hit = 0;
+      catchMag = catchU = reactMag = reactU = glanceMag = cutShare = hit = 0;
       lean = leanVel = vx = 0;
       held = 0;
       recall = 0;

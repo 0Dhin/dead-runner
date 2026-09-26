@@ -262,7 +262,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
       const i = g.n++;
       const p = sim.paddle;
       const px = lerp(p.px, p.x, alpha);
-      const dark = light.sky.night;
+      const dark = light.sky.night * paddle.shine();
       beaconTint.set(CONFIG.paddles[sim.paddleKind].edge);
       g.x[i] = px;
       g.y[i] = p.y + 0.4;

@@ -103,7 +103,9 @@ export function shapedBoxGeometry(): BufferGeometry {
   return g;
 }
 
-/** per instance: taper x, taper z, bevel (world units), surface (0 object, 1 cloth, 2 skin) */
+/** per instance: taper x, taper z, bevel (world units), surface: 0 flat, 1 cloth,
+ *  2 skin, or an OBJECT shaded round as cloth (3) or skin (4) — a character's
+ *  shield, which takes the round and none of the character light */
 export function shapeAttribute(geometry: BufferGeometry, count: number): InstancedBufferAttribute {
   const a = new InstancedBufferAttribute(new Float32Array(count * 4), 4);
   a.setUsage(DynamicDrawUsage);
@@ -252,7 +254,8 @@ export const SHAPE_NORMAL = /* glsl */ `
 #ifdef USE_INSTANCING
 {
 	vec3 p0 = position - shapeInsetAt();
-	float roundK = shape.w > 1.5 ? uShapeK.z : shape.w > 0.5 ? uShapeK.y : 0.0;
+	float surf = shape.w > 2.5 ? shape.w - 2.0 : shape.w;
+	float roundK = surf > 1.5 ? uShapeK.z : surf > 0.5 ? uShapeK.y : 0.0;
 	vec3 toward = vec3( p0.x, p0.y * ( 1.0 - shapeWelded() ), p0.z );
 	objectNormal = normalize( mix( objectNormal, normalize( toward ), roundK ) );
 	vec2 st = shapeTaper( p0.y + 0.5 );
