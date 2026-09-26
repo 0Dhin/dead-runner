@@ -508,33 +508,143 @@ describe('the Frame is open in the middle', () => {
   });
 });
 
-describe('the Door bends with the swing', () => {
+describe('every shield bends with the swing', () => {
   const top = (sim: Sim): number => sim.paddle.y + sim.paddle.h / 2;
+  const SW = CONFIG.paddle.swing;
+  const english = (kind: PaddleKind): { per: number; max: number } => CONFIG.paddles[kind].english ?? CONFIG.paddle.english;
+  const swingers = PADDLE_KINDS.filter((k) => !CONFIG.paddles[k].sticky);
 
-  it('a still catch is the offset rule; a moving one bends the way the bar was moving, and never over the horizontal', () => {
-    const row = CONFIG.paddles.door;
-    // still: the ball onto the middle goes straight up
-    const still = on('door');
-    const a = placeBall(still, still.paddle.x, top(still) + CONFIG.ball.r + 0.05, 0, -9);
-    stepN(still, 3, { move: 0, target: still.paddle.x, launch: false });
-    expect(a.vy).toBeGreaterThan(0);
-    expect(Math.abs(Math.atan2(a.vx, a.vy))).toBeLessThan(0.01);
-    // moving right at full drag: bent right by the row's most
-    const moving = on('door');
-    const b = placeBall(moving, moving.paddle.x + 0.6, top(moving) + CONFIG.ball.r + 0.05, 0, -9);
-    stepN(moving, 3, { move: 0, target: moving.paddle.x + 3, launch: false });
-    expect(b.vy).toBeGreaterThan(0);
-    const bent = Math.atan2(b.vx, b.vy);
-    expect(bent).toBeGreaterThan(0.1);
-    expect(bent).toBeLessThanOrEqual(CONFIG.paddle.maxReturn + 1e-6);
-    expect(bent).toBeLessThanOrEqual(row.maxAngle + row.english!.max + 1e-6);
+  /** a ball arriving this tick at offset `u` on a bar that has been swinging
+   *  at `pace` u/s for the whole window; returns the ball after the catch */
+  function swungCatch(kind: PaddleKind, u: number, pace: number): { sim: Sim; angle: number } {
+    const sim = on(kind);
+    const p = sim.paddle;
+    const dt = sim.dt;
+    // the trail as a steady swing left it, and the bar holding where it is
+    for (let i = 0; i < p.trail.length; i++) p.trail[i] = p.x - pace * (p.trail.length - i) * dt;
+    const b = placeBall(sim, p.x + u * p.w / 2, top(sim) + CONFIG.ball.r + 0.05, 0, -9);
+    sim.step({ move: 0, target: p.x, launch: false });
+    return { sim, angle: Math.atan2(b.vx, b.vy) };
+  }
+
+  it('a still catch, and a correction under `still`, is the offset rule alone', () => {
+    for (const kind of swingers) {
+      const row = CONFIG.paddles[kind];
+      for (const pace of [0, SW.still * 0.9, -SW.still * 0.9]) {
+        const { sim, angle } = swungCatch(kind, 0.5, pace);
+        expect(angle, `${kind} at ${pace}`).toBeCloseTo(0.5 * row.maxAngle, 6);
+        expect(events(sim, 'cut'), kind).toBe(0);
+      }
+    }
   });
 
-  it('every row with english still lands under the horizontal at its own edge, and every row keeps the cap', () => {
-    for (const id of PADDLE_KINDS) {
-      const row = CONFIG.paddles[id];
-      const most = row.maxAngle + (row.english ? row.english.max : 0);
-      expect(most, `${id} can bend a return over the horizontal`).toBeLessThanOrEqual(CONFIG.paddle.maxReturn);
+  it('a swung catch bends the way the bar was going, by the swing over `still`, to the row\'s most', () => {
+    for (const kind of swingers) {
+      const row = CONFIG.paddles[kind];
+      const e = english(kind);
+      // on a panel, clear of the Frame's open middle
+      const pace = SW.still + (e.max / e.per) / 2;
+      const right = swungCatch(kind, 0.6, pace);
+      const left = swungCatch(kind, 0.6, -pace);
+      expect(right.angle, kind).toBeCloseTo(0.6 * row.maxAngle + e.max / 2, 6);
+      expect(left.angle, kind).toBeCloseTo(0.6 * row.maxAngle - e.max / 2, 6);
+      // …and no swing bends it further than the row's english
+      const hard = swungCatch(kind, 0.6, CONFIG.paddle.maxSpeed);
+      expect(hard.angle, kind).toBeCloseTo(Math.min(0.6 * row.maxAngle + e.max, CONFIG.paddle.maxReturn), 6);
+    }
+  });
+
+  it('says so: a cut after the catch, with the side it went and the swing\'s share', () => {
+    const e = english('cordon');
+    const { sim } = swungCatch('cordon', 0, -(SW.still + (e.max / e.per) / 4));
+    const cut = sim.events.slice(0, sim.eventCount).find((x) => x.kind === 'cut')!;
+    expect(cut.nx).toBe(-1);
+    expect(cut.value).toBeCloseTo(0.25, 6);
+    expect(sim.events.slice(0, sim.eventCount).findIndex((x) => x.kind === 'paddle')).toBeLessThan(sim.events.slice(0, sim.eventCount).indexOf(cut));
+  });
+
+  it('never bends a return over `maxReturn`, the steepest row swung hardest at its very edge', () => {
+    for (const kind of swingers) {
+      const { angle } = swungCatch(kind, 1, CONFIG.paddle.maxSpeed);
+      expect(angle, kind).toBeLessThanOrEqual(CONFIG.paddle.maxReturn + 1e-9);
+    }
+  });
+
+  it('a held catch takes none: the Net and bare hands serve by where it sits', () => {
+    for (const kind of PADDLE_KINDS.filter((k) => CONFIG.paddles[k].sticky)) {
+      const { sim } = swungCatch(kind, 0.5, CONFIG.paddle.maxSpeed);
+      expect(events(sim, 'cut'), kind).toBe(0);
+      const b = sim.attachedBall()!;
+      expect(b.hold, kind).toBeCloseTo(0.5, 6);
+      stepN(sim, 1, { move: 0, target: sim.paddle.x, launch: true });
+      expect(Math.atan2(b.vx, b.vy), kind).toBeCloseTo(0.5 * CONFIG.paddles[kind].maxAngle, 6);
+    }
+  });
+
+  it('the Door\'s english is twice everyone\'s, and its words say so', () => {
+    const door = CONFIG.paddles.door;
+    expect(door.english!.per).toBeCloseTo(2 * CONFIG.paddle.english.per, 12);
+    expect(door.english!.max).toBeCloseTo(2 * CONFIG.paddle.english.max, 12);
+    expect(PADDLE_KINDS.filter((k) => CONFIG.paddles[k].english)).toEqual(['door']);
+    expect(door.hook).toMatch(/twice/i);
+    expect(door.line).toMatch(/twice/i);
+  });
+
+  it('no return is flatter than the anti-stall floor, however hard a row is swung at its edge', () => {
+    expect(Math.cos(CONFIG.paddle.maxReturn)).toBeGreaterThanOrEqual(CONFIG.ball.minVertical);
+    for (const kind of swingers) {
+      const { angle } = swungCatch(kind, 1, CONFIG.paddle.maxSpeed);
+      expect(Math.cos(angle), kind).toBeGreaterThanOrEqual(CONFIG.ball.minVertical - 1e-12);
+    }
+  });
+
+  it('reads a steady drag as steady at 60, 90 and 120 Hz, where one tick\'s pace flickers', () => {
+    const pace = 9;
+    for (const fps of [60, 90, 120]) {
+      const sim = on('cordon');
+      const p = sim.paddle;
+      const x0 = 2;
+      const input: SimInput = { move: 0, target: x0, launch: false };
+      stepN(sim, 30, input);
+      // ticks and frames on one clock of 1/360 s: a tick is 3, a 60 Hz frame
+      // 6, a 90 Hz frame 4; the target moves on a frame, the sim reads the last
+      const tick = 360 / CONFIG.sim.hz;
+      const frame = 360 / fps;
+      const swings: number[] = [];
+      const vxs: number[] = [];
+      for (let j = 1; j <= 60; j++) {
+        const k = Math.floor((j * tick) / frame);
+        input.target = x0 + (pace * k) / fps;
+        sim.step(input);
+        if (j > SW.ticks + 2) { swings.push(p.swing); vxs.push(p.vx); }
+      }
+      for (const s of swings) expect(Math.abs(s - pace), `${fps} Hz`).toBeLessThan(0.1);
+      if (fps < CONFIG.sim.hz) expect(Math.max(...vxs) - Math.min(...vxs), `${fps} Hz`).toBeGreaterThan(pace);
+    }
+  });
+
+  it('the reference swings for what the offset cannot reach, and lands the catch it planned', () => {
+    for (const kind of ['cordon', 'door'] as const) {
+      const sim = on(kind);
+      alone(sim);
+      parkZombie(sim.zombies[0], 'brute', 8.7, 3.8, 99);
+      const b = placeBall(sim, 4.5, top(sim) + 10, 0, -10);
+      const input: SimInput = { move: 0, target: NaN, launch: false };
+      let cut = 0;
+      let u = NaN;
+      for (let t = 0; t < ticks(3) && Number.isNaN(u); t++) {
+        sim.step(autopilot(sim, input, true, true));
+        for (let i = 0; i < sim.eventCount; i++) {
+          const e = sim.events[i];
+          if (e.kind === 'paddle') u = e.value;
+          if (e.kind === 'cut') cut = e.value;
+        }
+      }
+      const row = CONFIG.paddles[kind];
+      const e = english(kind);
+      expect(cut, kind).toBeGreaterThan(0);
+      expect(u, kind).toBeCloseTo(0.9, 2);
+      expect(Math.atan2(b.vx, b.vy), kind).toBeCloseTo(0.9 * row.maxAngle + cut * e.max, 2);
     }
   });
 });

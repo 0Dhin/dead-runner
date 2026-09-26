@@ -155,6 +155,16 @@ export function createPlanner(rng: () => number): Planner {
           force = clamp(Math.sqrt(e.nx * e.nx + e.ny * e.ny) / cap, 0, 1);
           break;
         }
+        case 'cut': {
+          // as hard as it was swung; the note climbs `mix.cutRise` degrees
+          // over the catch's at a full swing
+          name = EVENTS.cut!;
+          def = SOUNDS[name as SoundKey];
+          layers = def.layers;
+          force = e.value;
+          rise = Math.round(e.value * CONFIG.audio.mix.cutRise);
+          break;
+        }
         case 'wall':
         case 'hazard': {
           // the set names what stands there; nothing named is concrete

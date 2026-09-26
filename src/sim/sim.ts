@@ -197,9 +197,15 @@ export class Sim {
     // the horde's pull toward it (`lure`), a moving catch's bend
     // (`english`), and the fraction of the ball's top speed a catch never
     // sends it over (`ceiling`)
-    lure: 0, englishPer: 0, englishMax: 0, ceiling: 1,
+    lure: 0, englishPer: CONFIG.paddle.english.per, englishMax: CONFIG.paddle.english.max, ceiling: 1,
     // `PaddleDef.weight`: top speed, and seconds to reach it (0: no lag)
     top: CONFIG.paddle.maxSpeed, lag: 0,
+    /** u/s: the bar's travel over the last `PADDLE.swing.ticks`, what a
+     *  catch and a dive read of the thumb (`vx` is one tick's, and flickers
+     *  with the screen's rate) */
+    swing: 0,
+    /** where the bar stood each of the last `swing.ticks` ticks, oldest first */
+    trail: new Float64Array(CONFIG.paddle.swing.ticks).fill(CONFIG.arena.w / 2),
   };
   /** the row's active (`PaddleDef.active`): charges a tap spends while a
    *  ball is in flight, and their recharge. `max` 0 is a row without one */
@@ -403,8 +409,9 @@ export class Sim {
     p.w = p.w0 * p.unfoldFrom;
     p.hole = (row.hole ?? 0) * (m ? m.paddle : 1);
     p.lure = row.lure ?? 0;
-    p.englishPer = row.english ? row.english.per : 0;
-    p.englishMax = row.english ? row.english.max : 0;
+    const english = row.english ?? CONFIG.paddle.english;
+    p.englishPer = english.per;
+    p.englishMax = english.max;
     p.ceiling = row.ceiling ?? 1;
     // the cap is over the root of the weight, because a bar that cannot cross
     // the lane in time loses balls; the lag is what the thumb feels. Measured
@@ -499,6 +506,8 @@ export class Sim {
     this.respawnAt = -1;
     this.paddle.x = this.paddle.px = this.W / 2;
     this.paddle.vx = 0;
+    this.paddle.swing = 0;
+    this.paddle.trail.fill(this.paddle.x);
     this.syncBox();
 
     this.scheduleHorde(enc);
@@ -941,7 +950,7 @@ export class Sim {
   private updatePaddle(input: SimInput): void {
     const p = this.paddle;
     // down after a dive: the shield goes nowhere, the price of the save
-    if (this.tick < this.diveUntil) { p.vx = 0; this.syncBox(); return; }
+    if (this.tick < this.diveUntil) { p.vx = 0; this.swingOn(); this.syncBox(); return; }
     let target = p.x;
     // the drag on its grid, so what the recorder logs is what the sim took
     if (!Number.isNaN(input.target)) target = snapTarget(input.target);
@@ -969,7 +978,18 @@ export class Sim {
     // the lane's edge stops it dead, whatever pace it carried
     if (p.x < half) { p.x = half; p.vx = 0; }
     else if (p.x > this.W - half) { p.x = this.W - half; p.vx = 0; }
+    this.swingOn();
     this.syncBox();
+  }
+
+  /** The swing: this tick's place against the oldest in the trail, then the
+   *  trail moves on a tick. */
+  private swingOn(): void {
+    const p = this.paddle;
+    const t = p.trail;
+    p.swing = (p.x - t[0]) / (t.length * this.dt);
+    t.copyWithin(0, 1);
+    t[t.length - 1] = p.x;
   }
 
   private syncBox(): void {
@@ -1701,9 +1721,9 @@ export class Sim {
     }
 
     // The dive (the role's verb, `RoleVerb`): a ball crossing the shield's top plane
-    // past an end by at most `reach`, the shield moving toward it at `speed`
-    // or more, is caught at the edge at the full angle, and the bearer goes
-    // down for `downTicks`. The crossing reads `py` (the tick's opening
+    // past an end by at most `reach`, the shield swinging toward it at `speed`
+    // or more (`paddle.swing`), is caught at the edge at the full angle, bent
+    // by that swing, and the bearer goes down for `downTicks`. The crossing reads `py` (the tick's opening
     // position), so a ball put back on the plane cannot dive twice.
     const sv = this.verb;
     if (sv.reach > 0 && this.tick >= this.diveUntil && b.vy < 0 && !b.attached) {
@@ -1713,7 +1733,7 @@ export class Sim {
         const xc = b.px + (b.x - b.px) * t;
         const miss = xc < px0 ? px0 - xc : xc > px1 ? xc - px1 : 0;
         const side = xc < p.x ? -1 : 1;
-        if (miss > 0 && miss <= sv.reach && p.vx * side >= sv.speed) {
+        if (miss > 0 && miss <= sv.reach && p.swing * side >= sv.speed) {
           b.x = xc;
           b.y = plane + NUDGE;
           this.paddleBounce(b);
@@ -1808,10 +1828,15 @@ export class Sim {
     if (u < -1) u = -1;
     else if (u > 1) u = 1;
     let a = u * p.maxAngle;
-    // the Door (`PaddleDef.english`): a catch on the move bends the return by
-    // the bar's speed, never past `maxReturn`
-    if (p.englishMax > 0) {
-      a = clamp(a + clamp(p.vx * p.englishPer, -p.englishMax, p.englishMax), -CONFIG.paddle.maxReturn, CONFIG.paddle.maxReturn);
+    // the english (`PADDLE.english`, a row's own over it): a catch on the
+    // move bends the return the way the bar was going, by the swing over
+    // `still`, never past `maxReturn`. A held catch serves by the offset alone
+    const over = Math.abs(p.swing) - CONFIG.paddle.swing.still;
+    let share = 0;
+    if (over > 0 && !p.sticky) {
+      const bend = Math.min(p.englishMax, over * p.englishPer);
+      share = bend / p.englishMax;
+      a = clamp(a + (p.swing < 0 ? -bend : bend), -CONFIG.paddle.maxReturn, CONFIG.paddle.maxReturn);
     }
     // the paddle's gain, under the ball row's cap times the row's `ceiling`
     let speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy) + p.gain * this.ball.gain;
@@ -1830,7 +1855,9 @@ export class Sim {
     }
     b.vx = speed * dsin(a);
     b.vy = speed * dcos(a);
+    this.minVertical(b);
     this.emit('paddle', b.x, b.y, b.vx, b.vy, b.id, u);
+    if (share > 0) this.emit('cut', b.x, b.y, p.swing < 0 ? -1 : 1, 0, b.id, share);
   }
 
   private loseBall(b: Ball): void {

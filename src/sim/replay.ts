@@ -257,6 +257,7 @@ export function hashSim(sim: Sim): number {
   f(sim.paddle.x);
   f(sim.paddle.w); // a gate's, which the rally moves (`PaddleDef.unfold`)
   f(sim.paddle.vx); // a heavy row's, which carries over a tick (`PaddleDef.weight`)
+  for (const x of sim.paddle.trail) f(x); // the swing's, which a catch reads
   // the bag and the ball in play: a loss spends it, the switch changes it
   mix(BALL_KINDS.indexOf(sim.ballKind));
   for (const k of BALL_KINDS) mix(sim.carried[k]);

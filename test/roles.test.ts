@@ -36,6 +36,12 @@ function pastTheEdge(sim: Sim, past: number, vx = 0): void {
 const RIGHT: SimInput = { move: 1, target: NaN, launch: false };
 const LEFT: SimInput = { move: -1, target: NaN, launch: false };
 
+/** the bar driven by `input` for the window the dive reads it over
+ *  (`PADDLE.swing`), the ball still on it */
+function runUp(sim: Sim, input: SimInput): void {
+  for (let i = 0; i < CONFIG.paddle.swing.ticks; i++) sim.step(input);
+}
+
 describe('the role table', () => {
   it('every role has a hook of five words or fewer and a line of at most two sentences', () => {
     for (const [id, role] of Object.entries(CONFIG.roles)) {
@@ -109,6 +115,7 @@ describe('the role table', () => {
 describe('the dive', () => {
   it('saves a ball going past the edge when the shield is moving hard toward it', () => {
     const sim = as('keeper');
+    runUp(sim, RIGHT);
     pastTheEdge(sim, 0.3, CONFIG.paddle.keySpeed);
     const b = sim.balls.find((x) => x.alive)!;
     sim.step(RIGHT);
@@ -123,6 +130,7 @@ describe('the dive', () => {
     const reach = (CONFIG.roles.keeper.verb as Extract<RoleVerb, { kind: 'dive' }>).reach;
     for (const [input, past, why] of [[IDLE, 0.3, 'still'], [LEFT, 0.3, 'moving away'], [RIGHT, reach + 0.2, 'beyond reach']] as const) {
       const sim = as('keeper');
+      runUp(sim, input);
       pastTheEdge(sim, past, input.move * CONFIG.paddle.keySpeed);
       const b = sim.balls.find((x) => x.alive)!;
       sim.step(input);
@@ -134,6 +142,7 @@ describe('the dive', () => {
 
   it('is the Keeper\'s alone: the same ball past the Sentry is lost', () => {
     const sim = as('sentry');
+    runUp(sim, RIGHT);
     pastTheEdge(sim, 0.3, CONFIG.paddle.keySpeed);
     const b = sim.balls.find((x) => x.alive)!;
     sim.step(RIGHT);
@@ -141,8 +150,18 @@ describe('the dive', () => {
     expect(b.vy).toBeLessThan(0);
   });
 
+  it('reads the swing, never one tick\'s pace: a lunge from standing is not yet a dive', () => {
+    const sim = as('keeper');
+    pastTheEdge(sim, 0.3, CONFIG.paddle.keySpeed);
+    sim.step(RIGHT);
+    expect(sim.paddle.vx).toBeGreaterThanOrEqual(sim.verb.speed);
+    expect(sim.paddle.swing).toBeLessThan(sim.verb.speed);
+    expect(events(sim, 'dive')).toBe(0);
+  });
+
   it('costs the shield: frozen and open for `down`, then solid again', () => {
     const sim = as('keeper');
+    runUp(sim, RIGHT);
     pastTheEdge(sim, 0.3, CONFIG.paddle.keySpeed);
     sim.step(RIGHT);
     expect(events(sim, 'dive')).toBe(1);

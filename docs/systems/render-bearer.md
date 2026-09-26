@@ -2,8 +2,8 @@
 kind: system
 title: The bearer — the paddle rig
 status: current
-updated: 2026-09-25
-verified: 02bb99db90
+updated: 2026-09-26
+verified: 4d18b8ee2d
 source:
   - src/render/paddle.ts
   - src/render/bearer.ts
@@ -34,7 +34,8 @@ takes a light of its own at night.
   glance, the slump, the dive, the look. BOTH ARMS ARE SOLVED onto the
   shield's handles every frame (`solveArm`, a two-bone IK with a pole).
 - **Events are envelopes**: a catch is an absorb that rings down (× the
-  row's `give`); a bash a lunge (the Ram's pulse, the Brawler's shove); a breach a glance over the shoulder it went
+  row's `give`), and a cut after it a FOLLOW-THROUGH, the face turned after
+  the ball the way it was swung (`shield.follow`, × the swing's share); a bash a lunge (the Ram's pulse, the Brawler's shove); a breach a glance over the shoulder it went
   past; a lost life a slump. A cleared board stands him up and grounds the
   shield for the 900 ms before the result; an overrun sinks him. The head
   watches the nearest ball.
@@ -49,7 +50,9 @@ takes a light of its own at night.
 - **The HUD on the bearer** ([hud](../screens/hud.md)): the SHIELD PIPS
   are the rim's lit segments in two spans either side of the head
   (`rim.headGap`), so no pip is behind it; their colour is pulled
-  toward the drop state's glow. BLAST CHARGES are canisters on the worn pack;
+  toward the drop state's glow. A catch flares them, and where the ball
+  struck they take its light (`paddle.hit`), falling off along the rim —
+  the offset a catch was made at, on show where this camera looks. BLAST CHARGES are canisters on the worn pack;
   an ACTIVE's charges are the caps. The counts are the tray's.
 - **The held ball** (`shield.hold`): drawn in the near hand beside the
   head, because the sim's waiting ball sits behind the shield AND the

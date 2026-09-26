@@ -2,8 +2,8 @@
 kind: instrument
 title: lift — the chrome lift's two bounds, from the live camera
 status: current
-updated: 2026-09-24
-verified: 1e03873615
+updated: 2026-09-26
+verified: 8e6e72e53f
 command: npm run lift
 source:
   - scripts/lift.mjs
@@ -35,4 +35,5 @@ demand and its living allow. `render.chromeLift`'s numbers are its
 
 **What it cannot feel.** A SHAPED box: it casts against whole unit boxes and
 a shaped one is inside its own, so what it prints is a floor. Occlusion is
-decided at the same SCREEN POSITION, never the same z.
+decided at the same SCREEN POSITION, never the same z. The shield: the lift
+stops at its face by geometry (`shieldLift`), not by anything measured here.

@@ -2,7 +2,7 @@
 kind: log
 title: Lessons — how this repo learned to work
 status: current
-updated: 2026-09-25
+updated: 2026-09-26
 date: 2026-09-24
 source:
   - scripts/lib/server.mjs
@@ -80,6 +80,17 @@ number a [measurement](../measurements/), a choice a [decision](../decisions/).
 - **A check that reads a copy updated only at the end can never fail**
   (09-25): the run's `carried` mid-board is the bag as the board opened,
   whatever the sim has spent. Read the live one.
+- **One tick's pace is the screen's rate, not the thumb** (09-26): a 60 Hz
+  target moves every other tick, so a steady drag reads double, then
+  nothing. Read travel over a window a whole number of frames long.
+- **Nudge an irrelevant number before trusting a reference** (09-26): a
+  thousandth of the shield's width moved the swinging autopilot ten lives
+  and the plain one two. A reference built of thresholds is chaotic, and
+  every table read on it is noise; the probe it failed (the Rift) passed
+  on the plain one. Read the reference that can miss across `--salt`s too.
+- **Holding the sim does not hold the sprites** (09-26): a staged still of a
+  0.3 s streak finds nothing; stretch its life for the look, and spawn an
+  effect where this camera sees — the face of a shield is hidden from behind.
 
 ## The deploy
 

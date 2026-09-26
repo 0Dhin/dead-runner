@@ -364,7 +364,7 @@ export type SoundKey =
   | 'catchPanel' | 'catchOak' | 'catchMattress' | 'catchHands' | 'holdHands'
   | 'wallHit' | 'plankHit' | 'plankBreak'
   | 'bodyHit' | 'fall' | 'fallVoid' | 'breach' | 'lifeLost' | 'moan' | 'roar'
-  | 'blast' | 'ignite' | 'burn' | 'burnOut' | 'arc' | 'surge' | 'rift' | 'pulse' | 'dive' | 'bash' | 'swap'
+  | 'blast' | 'ignite' | 'burn' | 'burnOut' | 'arc' | 'surge' | 'rift' | 'pulse' | 'dive' | 'bash' | 'swap' | 'cut'
   | 'drop' | 'catchMulti' | 'catchPierce' | 'catchBlast' | 'pierceEnd'
   | 'serve' | 'launch' | 'ballLost' | 'ballDown' | 'cleared' | 'over'
   | 'step' | 'stepLight' | 'servo' | 'streak' | 'wave' | 'rest' | 'recover'
@@ -988,6 +988,18 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.5, voices: 1, priority: 1, coalesce: 0.05, send: 0.2, spatial: true,
     velocity: NO_V, jitter: J,
   },
+  /** a catch bent by the swing, over the catch's own: the whip of the swing,
+   *  and a music-box note a beat after, a step higher the harder the swing
+   *  (`plan.ts`) — so a swing is heard as meant */
+  cut: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 900, to: 4200, glide: 0.05, q: 2, attack: 0.006, gain: 0.5, decay: 0.07 },
+      { kind: 'modal', material: 'tine', excite: 0.003, gain: 0.3, decay: 0.22, delay: 0.035, tuned: true },
+    ],
+    gain: 0.55, voices: 2, priority: 5, coalesce: 0.05, send: 0.3, spatial: true,
+    velocity: { gain: 0.8, pitch: 0 }, jitter: J,
+  },
   /** the throw: the air it moves, and nothing from the bearer's throat */
   launch: {
     bus: 'sfx',
@@ -1135,7 +1147,7 @@ export const EVENTS: Record<EventKind, SoundKey | null> = {
   // a throat is resolved by the body (`THROATS`); a flinch is silent
   enter: null, commit: null, near: null, breach: 'breach', ballLost: null, lifeLost: 'lifeLost',
   drop: 'drop', catch: null, pierceEnd: 'pierceEnd',
-  pulse: 'pulse', dive: 'dive', bash: 'bash',
+  pulse: 'pulse', dive: 'dive', bash: 'bash', cut: 'cut',
   // a ball spent is already heard as the ball lost
   spent: null, swap: 'swap',
   gapCrack: 'plankHit', gapBreak: 'plankBreak', fall: 'fall',
@@ -1573,6 +1585,8 @@ export const MIX = {
   contact: { soft: 2600, hard: 16000, vary: 0.3, wallTrim: 0.55 },
   /** the Arc's chain as a run: a hop a scale step up and this many seconds after the last */
   arcStep: 0.065,
+  /** a full swing's note sits this many scale steps over the catch's (`SOUNDS.cut`) */
+  cutRise: 2,
   /** lifts every throat to its stated gain; three formants pass a fifth of a saw */
   voiceBoost: 3.5,
 };

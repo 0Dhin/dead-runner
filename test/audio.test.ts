@@ -320,6 +320,14 @@ describe('the planner', () => {
     expect(seeded().consume(sim([ev('ballLost', 4, 1, 0, 0, 0, 0)]), 0)[0].name).toBe('ballLost');
   });
 
+  it('a cut is heard over its catch: louder, and a note higher, the harder the swing', () => {
+    const soft = seeded(3).consume(sim([ev('cut', 4, 2, 1, 0, 0, 0.2)]), 0)[0];
+    const full = seeded(3).consume(sim([ev('cut', 4, 2, 1, 0, 0, 1)]), 0)[0];
+    expect(full.name).toBe('cut');
+    expect(full.gain).toBeGreaterThan(soft.gain);
+    expect(full.degree - soft.degree).toBe(CONFIG.audio.mix.cutRise);
+  });
+
   it('a contact rides the ball\'s speed against its cap', () => {
     const cap = CONFIG.balls.standard.cap;
     const slow = seeded(9).consume(sim([ev('paddle', 4, 2, 0, cap * 0.2)]), 0)[0];

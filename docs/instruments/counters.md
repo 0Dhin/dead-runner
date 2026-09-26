@@ -2,8 +2,8 @@
 kind: instrument
 title: counters — the right ball for the board, and the marks
 status: current
-updated: 2026-09-25
-verified: ece1b718c0
+updated: 2026-09-26
+verified: 9226a07bef
 command: npm run counters
 source:
   - scripts/counters.ts
@@ -44,7 +44,8 @@ shield's held to the ceiling and to costing nothing. `test/marks.test.ts`
 holds every dial to the largest measured under the ceiling.
 
 **What it cannot feel.** Width and pips — this reference rarely spends a
-pip and cannot feel a wider bar. The bag: a board is handed none, so the
+pip and cannot feel a wider bar. The swing: it catches by the offset alone
+([english](../measurements/english.md)). The bag: a board is handed none, so the
 ball a row is played on is never spent and never runs out — the pairing
 measures a ball in play, not a bag of them. A small probe: two dozen boards
 swing a row by half its cost, which is why the test is a probe and the

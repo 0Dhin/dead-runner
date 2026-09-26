@@ -15,28 +15,28 @@ source:
 npm run levels -- --trait <id>
 ```
 
-Run 2026-09-25: every level at every difficulty on the Standard and the
-Cordon, the Sentry played by the autopilot, the trait folded as a night
+Run 2026-09-26, after the swing: every level at every difficulty on the
+Standard and the Cordon, the Sentry played by the autopilot, the trait folded as a night
 folds it (by each board's hour), the TOTALS read against none, which is
 [the levels' baseline](levels-bands.md). The noise is about eight lives
 either way.
 
 | Trait | Numbers | lives lost | through |
 |---|---|---|---|
-| none | — | 28 | 170 |
-| Broad | width ×1.1, knock ×0.82 | 32 | 170 |
-| Scrounger | drops ×1.35, knock ×0.85 | 27 | 164 |
-| Sapper | a blast, drops ×0.85 | 32 | 163 |
-| Deadeye | 3 s of pierce, width ×0.96 | 25 | 158 |
-| Night owl | width ×0.93 → ×1.08 at midnight | 32 | 174 |
-| Early riser | width ×1.08 → ×0.93 at midnight | 33 | 183 |
-| Quick to mend | heals two a night; knock ×0.94 | 30 | 179 |
-| Hard to kill | a night longer on the road; width ×0.98 | 34 | 189 |
-| Steel arm | knock ×1.4, width ×0.95 | 25 | 146 |
-| Optic | drops ×1.5, width ×0.94 | 30 | 152 |
-| Core | a blast, knock ×0.82 | 33 | 176 |
+| none | — | 33 | 183 |
+| Broad | width ×1.1, knock ×0.82 | 29 | 164 |
+| Scrounger | drops ×1.35, knock ×0.85 | 30 | 176 |
+| Sapper | a blast, drops ×0.85 | 32 | 165 |
+| Deadeye | 3 s of pierce, width ×0.96 | 32 | 183 |
+| Night owl | width ×0.93 → ×1.08 at midnight | 37 | 178 |
+| Early riser | width ×1.08 → ×0.93 at midnight | 34 | 186 |
+| Quick to mend | heals two a night; knock ×0.94 | 31 | 177 |
+| Hard to kill | a night longer on the road; width ×0.98 | 31 | 178 |
+| Steel arm | knock ×1.4, width ×0.95 | 31 | 183 |
+| Optic | drops ×1.5, width ×0.94 | 31 | 156 |
+| Core | a blast, knock ×0.82 | 32 | 172 |
 
-Every trait is inside the band. What set the numbers:
+Every trait is inside the band. What set the numbers, read 2026-09-25:
 
 - **Width is the dear dial.** At ×0.92–0.93 the price cost ten to sixteen
   lives, so every width price is small.

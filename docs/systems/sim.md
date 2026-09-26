@@ -2,8 +2,8 @@
 kind: system
 title: The sim
 status: current
-updated: 2026-09-25
-verified: 134921365a
+updated: 2026-09-26
+verified: 3732f771ba
 source:
   - src/sim/sim.ts
   - src/sim/types.ts
@@ -67,8 +67,9 @@ nothing writes back. The night, the run and the profile are the
 2. The Gate's width follows `streak` (`unfold`).
 3. `updatePaddle` — the target snapped to the drag's grid, clamped, the
    row's `top` and `lag` (early braking, `v²/2a` plus half a tick); frozen
-   while the bearer is down. `syncBox` once, so the ball, the horde and the
-   drop catch see ONE box.
+   while the bearer is down. `swingOn` reads the swing, the bar's travel
+   over its trail of `paddle.swing.ticks` places. `syncBox` once, so the
+   ball, the horde and the drop catch see ONE box.
 4. The switch (`SimInput.swap`: the HUD's ball, or S / ↓) puts in the next
    ball the bag holds (`swapBall`, on the press and not while held), only
    while the ball waits to be served (`waits`): a sticky catch
@@ -121,9 +122,11 @@ is one-way and the paddle never yields.
   the grid's bodies — one hit a body a step, and a piercing ball skips one
   it hurt within the guard.
 - **`paddleBounce`** is the rule that makes it breakout: the offset is the
-  angle at the row's `maxAngle`, bent by `english` (never over
-  `paddle.maxReturn`); the speed gains under the cap × the shield's
-  `ceiling`; `streak` grows and `flightKills` resets. A sticky row holds it.
+  angle at the row's `maxAngle`, bent by the swing over `still` at the
+  row's english (never over `paddle.maxReturn`) with a `cut` event after
+  the `paddle` one; the speed gains under the cap × the shield's `ceiling`;
+  `streak` grows and `flightKills` resets. A sticky row holds it, and a held
+  serve takes no english ([shields](shields.md)).
 - **`reflect`** keeps `|vy|` above `ball.minVertical` of the speed, and
   every path that sets a velocity goes through it.
 - **The dive** is checked last ([survivors](survivors.md)).
@@ -166,7 +169,7 @@ snapshot of slots (`splitSrc`), never a child it just made.
   switch held carries its move in a byte of its own); `decodeFrames`
   answers null for anything else.
 - **`hashSim`** is FNV-1a over float bits of every piece of replay state:
-  the ledger, the paddle and its carried pace, the balls, the queue and the
+  the ledger, the paddle, its carried pace and its trail, the balls, the queue and the
   waves, every live body and its stream, drops, threat, the rally, the
   modifiers, the dive, the bash, the bag and the ball in play, the fire's
   and the chill's numbers (which outlive a switch), the alarm, the fallen's
@@ -185,11 +188,17 @@ snapshot of slots (`splitSrc`), never a child it just made.
 - **`autopilot`** never misses. It aims the catch at the MOST ADVANCED
   body it can reach — never through an open wall, never into a Frame's dead
   cone — serves a held ball at once and taps an active when a body is about
-  to lean on the bar. A test may never lean on it playing badly.
+  to lean on the bar. Asked to (`swings`), it swings for what the offset
+  cannot reach: a `Plan` of where the bar meets the ball and at what pace,
+  waited for under the ball, then a run-up of the swing's window and a heavy
+  row's lag led by what that row trails (`trailOf`) — kept once under way.
+  Never by default: swinging makes it chaotic
+  ([english](../measurements/english.md)). A test may never lean on it
+  playing badly.
 - **`createHuman`** is the reference that CAN miss: the autopilot's
   catches under `HUMAN`'s limits (reaction, a misjudged landing, a thumb's
-  top speed, aim, the dark), seeded. It is what prices a row
-  ([counters](../instruments/counters.md)).
+  top speed, aim, the dark, and asked to swing, a swing's pace and timing),
+  seeded. It is what prices a row ([counters](../instruments/counters.md)).
 
 ## The rules it keeps
 
@@ -212,10 +221,12 @@ snapshot of slots (`splitSrc`), never a child it just made.
   [the box rule is written once](../decisions/2026-09-13-the-paddle-is-solid-to-the-horde.md) ·
   [every engine computes alike](../decisions/2026-09-13-the-sim-never-imports-three.md) ·
   [the sim has a version](../decisions/2026-09-23-a-score-is-what-its-replay-reached.md) ·
-  [parity on the reference that can miss](../decisions/2026-09-24-a-reference-that-can-miss.md)
+  [parity on the reference that can miss](../decisions/2026-09-24-a-reference-that-can-miss.md) ·
+  [every catch can be swung](../decisions/2026-09-26-every-catch-can-be-swung.md)
 - Instruments: [levels](../instruments/levels.md) · [counters](../instruments/counters.md) ·
   [engines](../instruments/engines.md) · [smoke](../instruments/smoke.md)
 - Log: [2026-09-13](../log/2026-09-13-the-paddle-goes-solid.md) ·
   [2026-09-20](../log/2026-09-20-burn-and-the-sims-housekeeping.md) ·
   [2026-09-23](../log/2026-09-23-standings.md) ·
-  [2026-09-24](../log/2026-09-24-the-counters-pass.md)
+  [2026-09-24](../log/2026-09-24-the-counters-pass.md) ·
+  [2026-09-26](../log/2026-09-26-the-swing.md)

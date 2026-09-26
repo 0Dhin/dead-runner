@@ -24,8 +24,8 @@ export type RoleKind = 'sentry' | 'keeper' | 'relief' | 'brawler' | 'scout';
  *  board's opening or a road's preview, never looked up by name after. */
 export type RoleVerb =
   /** a ball about to miss the shield's edge by up to `reach`, with the
-   *  shield moving toward it at `speed` or more, is caught at the edge; the
-   *  bearer is then down for `down` s — frozen, blocking no body */
+   *  shield swinging toward it at `speed` or more (`paddle.swing`), is caught
+   *  at the edge; the bearer is then down for `down` s — frozen, blocking no body */
   | { kind: 'dive'; reach: number; speed: number; down: number }
   /** every body leaning on the shield is shoved up the lane at `force`
    *  through a hit's knockback channel and staggered for `stagger` s; then

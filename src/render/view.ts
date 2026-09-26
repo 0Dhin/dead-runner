@@ -14,7 +14,7 @@ import { LAYER, type Stage } from './stage.ts';
 import { lerp, smoothstep } from '../math.ts';
 import { glowQuad, glowTexture } from './glow.ts';
 import { instanced } from './instanced.ts';
-import { liftAt } from './lift.ts';
+import { liftAt, shieldLift } from './lift.ts';
 import { createBallRig, energyMaterial } from './ball.ts';
 import { createPaddleRig } from './paddle.ts';
 import { Puppets } from './puppet.ts';
@@ -473,7 +473,9 @@ export function createView(stage: Stage, sprites: Sprites): View {
       const bob = 0.42 + Math.sin(time * 4 + d.id) * 0.06;
       // this drop's own step toward the eye, once, for all three places below
       dummy.position.set(x, bob, z);
-      lift.copy(stage.camera.position).sub(dummy.position).normalize().multiplyScalar(liftAt(sim, d.x, lerp(d.py, d.y, alpha)));
+      const at = lerp(d.py, d.y, alpha);
+      lift.copy(stage.camera.position).sub(dummy.position).normalize();
+      lift.multiplyScalar(shieldLift(sim, liftAt(sim, d.x, at), d.x, at, bob, lift.y, lift.z));
       if (row.form === 'cluster') {
         for (let k = 0; k < 3; k++) {
           const a = time * row.spin + d.id + (k * Math.PI * 2) / 3;
@@ -529,6 +531,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
 
   function consume(sim: Sim): void {
     paddle.consume(sim);
+    balls.consume(sim);
     puppets.consume(sim);
   }
 

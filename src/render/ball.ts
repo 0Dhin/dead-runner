@@ -16,7 +16,7 @@ import { approach, lerp } from '../math.ts';
 import { glowQuad, glowTexture } from './glow.ts';
 import { groundPool } from './groundlight.ts';
 import { f32, instanced } from './instanced.ts';
-import { liftAt } from './lift.ts';
+import { liftAt, shieldLift } from './lift.ts';
 import { type Glows, type SceneLight } from './set/light.ts';
 import { keyDirection } from './sky.ts';
 import type { Stage } from './stage.ts';
@@ -32,6 +32,9 @@ export interface BallRig {
   /** per frame; `stateColor` (a drop state) tints the glow, never the core; `held`
    *  is the paddle rig's hand, where a waiting ball is drawn */
   update(sim: Sim, alpha: number, dt: number, light: SceneLight, stateColor: number | null, held: (out: Vector3) => number, emit?: boolean): void;
+  /** per tick, the sim's events: a catch flares a ball's halo and clears its
+   *  sidespin, and a cut after it spins it */
+  consume(sim: Sim): void;
   chrome(on: boolean): void;
   reset(): void;
 }
@@ -184,6 +187,8 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
   /** 1 in the bearer's hand, 0 on the sim's spot: the serve's throw */
   const rest = new Float32Array(N);
   const spin: Quaternion[] = [];
+  /** turns a second about the upright, signed: a cut's (`ballFx.cut`) */
+  const side = new Float32Array(N);
   for (let i = 0; i < N; i++) spin.push(new Quaternion());
   // the wake: by distance in flight (the same density at any frame rate) and by time
   // at rest (a waiting fireball burns in the hand); `wakeN` for every nth spark
@@ -209,6 +214,7 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
   const pos = new Vector3();
   const hand = new Vector3();
   const X = new Vector3(1, 0, 0);
+  const Y = new Vector3(0, 1, 0);
   const qAim = new Quaternion();
   const qRoll = new Quaternion();
   const qSeg = new Quaternion();
@@ -228,6 +234,7 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
     lift[id] = 0;
     rest[id] = 0;
     spin[id].identity();
+    side[id] = 0;
     wakeAcc[id] = restAcc[id] = 0;
     wakeN[id] = 0;
     hadLast[id] = 0;
@@ -336,7 +343,7 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
         const dot = (b.vx * lvx + b.vy * lvy) / Math.max(1e-6, speed * Math.sqrt(lvx * lvx + lvy * lvy));
         // both components: a dead-centre paddle catch leaves vx exactly 0
         const hadLast = lastVx[b.id] !== 0 || lastVy[b.id] !== 0;
-        if (hadLast && dot < 0.93) { squash[b.id] = 1; flash[b.id] = 1; }
+        if (hadLast && dot < 0.93) { squash[b.id] = 1; flash[b.id] = Math.max(flash[b.id], 1); }
       }
       lastVx[b.id] = b.vx;
       lastVy[b.id] = b.vy;
@@ -368,7 +375,15 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
         // it rolls about the axis across its path, carried, so a rebound reverses it
         axis.set(travel.z, 0, -travel.x);
         qRoll.setFromAxisAngle(axis, def.spin * k * dt * Math.PI * 2);
-        spin[b.id].premultiply(qRoll).normalize();
+        spin[b.id].premultiply(qRoll);
+        // …and a cut spins it about the upright, its near face carried the
+        // way it was swung, as the shield's face dragged it
+        if (side[b.id] !== 0) {
+          qRoll.setFromAxisAngle(Y, side[b.id] * dt * Math.PI * 2);
+          spin[b.id].premultiply(qRoll);
+          side[b.id] *= 1 - approach(FX.cut.ease, dt);
+        }
+        spin[b.id].normalize();
       }
       qAim.setFromUnitVectors(X, travel);
       // T · A·S·A⁻¹ · R — the stretch in world space, then the roll
@@ -377,10 +392,11 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
       mS.makeScale(long, cross, cross);
       mR.makeRotationFromQuaternion(spin[b.id]);
       m.copy(mA).multiply(mS).multiply(mAi).multiply(mR);
-      // the lift the neighbourhood allows (`lift.ts`), along this ball's own ray
-      const lifted = liftAt(sim, bx, by) * lift[b.id];
+      // the lift the neighbourhood allows (`lift.ts`), along this ball's own
+      // ray, and never through the shield's face
       pos.set(x, BALL_R, z);
       toCamera.copy(eye).sub(pos).normalize();
+      const lifted = shieldLift(sim, liftAt(sim, bx, by), bx, by, BALL_R, toCamera.y, toCamera.z) * lift[b.id];
       pos.addScaledVector(toCamera, lifted).lerp(hand, inHandNow);
       m.setPosition(pos);
       const slot = counts[b.kind]++;
@@ -484,6 +500,15 @@ export function createBallRig(stage: Stage, sprites: Sprites): BallRig {
 
   return {
     update,
+    consume(sim) {
+      for (let i = 0; i < sim.eventCount; i++) {
+        const e = sim.events[i];
+        // a catch clears the last swing's spin and flares the halo over the
+        // rim; a cut, after it, sets its own spin
+        if (e.kind === 'paddle') { side[e.id] = 0; flash[e.id] = FX.caught; }
+        else if (e.kind === 'cut') side[e.id] = e.nx * e.value * FX.cut.spin;
+      }
+    },
     chrome(visible) {
       on = visible;
       for (const k of BALL_KINDS) core[k].mesh.visible = visible;

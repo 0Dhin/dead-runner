@@ -174,6 +174,9 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   group.add(lights);
   const color = new Color();
   const tmp = new Color();
+  const litRim = new Color();
+  /** each rim segment's x on the shield, as last laid out, for the struck point */
+  const segX = new Float32Array(N_SEG);
   boxes.setColorAt(0, color.set(0xffffff));
   lights.setColorAt(0, color.set(0xffffff));
   // the lamps' shadow under the bearer's feet, the horde's own sprite
@@ -377,6 +380,17 @@ export function createPaddleRig(stage: Stage): PaddleRig {
   let catchT = 99;
   let catchMag = 0;
   let catchU = 0;
+  /** the last catch's cut: the side it went, and how hard it was swung */
+  let cutSide = 0;
+  let cutShare = 0;
+  /** how much of the ball's light the rim holds where the last catch struck
+   *  (at `catchU`), 0..1, and that light */
+  let hit = 0;
+  const struckBy = new Color();
+  /** `color` toward the ball's light for a stretch of rim `dx` from the struck point */
+  function struck(dx: number): void {
+    if (hit > 0.004) color.lerp(struckBy, hit * P.hit.take * Math.exp(-((dx / P.hit.spread) ** 2)));
+  }
   let bashT = 99;
   let glanceT = 99;
   let glanceSide = 1;
@@ -624,6 +638,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     const serve = ring(serveT, 0.05, 9, 14) * 0.35;
     const shove = ring(shoveT, 0.06, 8, 12) * 0.5;
     flash *= 1 - approach(P.flashEase, dt);
+    hit *= 1 - approach(P.hit.ease, dt);
     breachFlash *= 1 - approach(5, dt);
     const bt = time % BR.regripEvery;
     const regrip = M.idle === 'grip' && bt < 0.7 ? Math.sin((bt / 0.7) * Math.PI) * set * (1 - moving) : 0;
@@ -759,7 +774,9 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     // ── the shield: base at the box's front edge, top leaning back; kicked by a
     //    catch, driven by a bash, dipped by the lean, sagging through a dive ──
     const tilt = (SH.tilt + kick * 0.2 - bash * 0.12) * set + SH.rest.tilt * restBlend + SH.down.tilt * down;
-    const yawS = -0.15 * catchU * kick * set - diveSide * 0.1 * kOut;
+    // a cut follows through: the face turns after the ball, the way it was swung
+    const follow = hold(catchT, SH.follow.in, SH.follow.on, SH.follow.out) * cutShare;
+    const yawS = -0.15 * catchU * kick * set - cutSide * SH.follow.yaw * follow * set - diveSide * 0.1 * kOut;
     const roll = -0.1 * leanN * set - diveSide * 0.18 * kOut;
     const lift = (regrip * 0.03 - worn * 0.04 + bob * 0.5 + 0.005 * Math.sin(time * 1.35) * M.breathe - 0.06 * kOut) * set;
     const posZ = -h / 2 + (Math.max(-0.35, kick) * SH.kick - (bash + shove * 0.4 + serve * 0.3) * SH.bash) * set;
@@ -920,6 +937,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       const count = left ? Math.ceil(n / 2) : Math.floor(n / 2);
       const segW = (span - (count - 1) * SH.rim.gap) / count;
       const x = usable / 2 - segW / 2 - k * (segW + SH.rim.gap);
+      segX[i] = left ? -x : x;
       if (lamps) shieldPart(i, lights, vPart.set(left ? -x : x, H + SH.lamp.h / 2, SH.thick / 2), sPart.set(SH.lamp.w, SH.lamp.h, SH.lamp.d));
       else shieldPart(i, lights, vPart.set(left ? -x : x, rimY, SH.thick / 2), sPart.set(segW, SH.rim.height, SH.rim.depth));
     }
@@ -1005,14 +1023,19 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     if (stateColor !== null) color.lerp(tmp.set(stateColor), P.stateMix);
     let glow = SH.rim.glow * (1 + P.flash * flash);
     if (sim.attachedBall()) glow *= 1 + 0.12 * Math.sin(time * 3);
-    const lit = tmp.copy(color).multiplyScalar(glow);
+    const lit = litRim.copy(color).multiplyScalar(glow);
+    // lit by the ball where it struck (the segments' own x, as laid out above)
+    const at = catchU * w / 2;
     for (let i = 0; i < N_SEG; i++) {
       color.copy(i < sim.shield ? lit : tmp.set(SH.rim.off));
       if (breachFlash > 0) color.lerp(tmp.set(0xffffff), breachFlash * 0.8);
+      if (i < n) struck(segX[i] - at);
       lights.setColorAt(i, color);
     }
     // …and the bridge, the same strip, dimmer, while any pip stands
-    lights.setColorAt(I_BRIDGE, sim.shield > 0 ? color.copy(lit).multiplyScalar(0.45) : color.set(SH.rim.off));
+    color.copy(sim.shield > 0 ? tmp.copy(lit).multiplyScalar(0.45) : tmp.set(SH.rim.off));
+    struck(-at);
+    lights.setColorAt(I_BRIDGE, color);
     for (let i = 0; i < N_NOTCH; i++) lights.setColorAt(I_CAN + i, color.set(i < sim.mods.blast ? BR.canister.lit : BR.canister.dark));
     for (let i = 0; i < 2; i++) {
       if (shieldRow.active) color.set(i < sim.active.charges ? shieldRow.edge : SH.cap.dark).multiplyScalar(i < sim.active.charges ? SH.rim.glow : 1);
@@ -1053,9 +1076,16 @@ export function createPaddleRig(stage: Stage): PaddleRig {
           catchMag = (v > 0 ? 0.55 + 0.45 * Math.min(1, v / sim.ball.cap) : 0.8) * (CONFIG.paddles[sim.paddleKind].build.give ?? 1);
           catchU = e.value;
           catchT = 0;
+          cutShare = 0;
           flash = 1;
+          hit = v > 0 ? 0.6 + 0.4 * Math.min(1, v / sim.ball.cap) : 0.6;
+          struckBy.set(CONFIG.balls[sim.balls[e.id].kind].glow);
           break;
         }
+        case 'cut':
+          cutSide = e.nx;
+          cutShare = e.value;
+          break;
         case 'dive':
           diveT = 0;
           diveSide = e.nx < 0 ? -1 : 1;
@@ -1099,7 +1129,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       blinkIn = FC.blink.every[0];
       blinks = 0;
       blinkAge = 99;
-      catchMag = catchU = glanceMag = 0;
+      catchMag = catchU = glanceMag = cutShare = hit = 0;
       lean = leanVel = vx = 0;
       held = 0;
       recall = 0;

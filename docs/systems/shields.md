@@ -2,13 +2,14 @@
 kind: system
 title: The shields
 status: current
-updated: 2026-09-25
-verified: dc0a1a500e
+updated: 2026-09-26
+verified: bc46a5993e
 source:
   - src/config/paddles.ts#PADDLES
   - src/config/paddles.ts#PADDLE
   - src/sim/sim.ts#Sim.updatePaddle
   - src/sim/sim.ts#Sim.paddleBounce
+  - src/sim/sim.ts#Sim.swingOn
   - src/sim/sim.ts#Sim.blockAtPaddle
   - src/sim/sim.ts#Sim.stickToPaddle
   - src/meta/profile.ts#paddleFor
@@ -33,11 +34,30 @@ player begins with them. Ten shields and the hands.
   which no two rows share); a `build`, a `voice` and an `fx`, which are
   [the bearer rig's](render-bearer.md) and [the audio's](audio.md).
 - **What every row shares** is `CONFIG.paddle`: where the bar sits,
-  `maxSpeed`, the `lag` per unit of weight and the `heaviest` allowed, and
-  `maxReturn`, the offset rule's ceiling.
+  `maxSpeed`, the `lag` per unit of weight and the `heaviest` allowed,
+  `maxReturn`, the ceiling on any return (inside the anti-stall floor,
+  `ball.minVertical`), and the swing and its `english`
+  (below).
 - **The sim copies the row once**, at `startBoard`, onto `Sim.paddle` and
   `Sim.active`, each number times its dial in the run's mods (`RunMods`);
   the pips are capped by the row's `pips` before the mods' `shield`.
+
+## The swing
+
+A catch reads the thumb twice: WHERE on the bar the ball lands (the offset
+rule, to `maxAngle` at the edge) and how fast the bar was going through it.
+That pace is the SWING, `Sim.paddle.swing`: the bar's travel over its last
+`swing.ticks` places, never one tick's pace, which on a 60 Hz screen
+flickers between double and nothing. Over `swing.still` the return bends
+the way the bar was going, `english.per` a unit of swing, to `english.max`,
+never past `maxReturn`; under it the bar is correcting, and bends nothing.
+A row's own `english` replaces everyone's: the Door's is twice as far. A
+held catch takes none. The sim says a bent catch with a `cut` event after
+its `paddle`, the side it went and the swing's share of the most, and the
+ball spins, the bearer follows through, the rim throws streaks and a note
+rings over the catch ([ball and vfx](render-ball-and-vfx.md),
+[bearer](render-bearer.md), [audio](audio.md)). The Keeper's dive reads the
+same swing ([survivors](survivors.md)).
 
 ## The verbs
 
@@ -51,7 +71,7 @@ One field each; a second verb on a row is a decision.
 | Gate | `unfold` | the width follows `Sim.streak`, half to full, folded by a lost ball; in the hash |
 | Frame | `hole` | the middle is open to the ball, swept as two panels; bodies lean on the whole bar |
 | Beacon | `lure` | added to every body's `track`; the row also throws light |
-| Door | `english` | a catch on the move bends the return by the bar's `vx`, never over `maxReturn` |
+| Door | `english` | its own english, twice everyone's: a swung catch bends twice as far |
 | Mattress | `ceiling` | the ball never leaves the bar over this share of the ball row's cap |
 
 **Weight** is one number for how the bar answers the thumb. At 1 it is the
@@ -83,6 +103,10 @@ and rarely spends a pip, so a shield's ladder is small
 - The Cordon is the shipped paddle, number for number — `test/paddles.test.ts`.
 - `slide` > 0 on every row, and no row × the widest perk stack seals the
   lane — `test/paddles.test.ts`, `test/horde.test.ts`.
+- Every row but a held one bends a swung catch the way the bar went, the
+  Door twice as far, never past `maxReturn` nor flatter than the floor; a still catch and a correction
+  under `still` are the offset rule; a steady drag reads steady at 60, 90
+  and 120 Hz — `test/paddles.test.ts`.
 - No two rows share a rim colour; every part stands behind the face; every
   voice exists; every row inside `heaviest`; no row takes pace off the ball
   — `test/paddles.test.ts`.
@@ -99,10 +123,12 @@ and rarely spends a pip, so a shield's ladder is small
   [a shield row is an object — the Mattress a ceiling, and the rows not taken](../decisions/2026-09-22-a-shield-row-is-an-object.md) ·
   [a row has a weight, and what weight is not](../decisions/2026-09-22-a-row-has-a-weight.md) ·
   [hands are the floor, and sticky](../decisions/2026-09-24-hands-are-the-floor.md) ·
-  [a shield's marks are the thumb's](../decisions/2026-09-24-the-marks-are-a-rows-own-upgrades.md)
+  [a shield's marks are the thumb's](../decisions/2026-09-24-the-marks-are-a-rows-own-upgrades.md) ·
+  [every catch can be swung](../decisions/2026-09-26-every-catch-can-be-swung.md)
 - Measurements: [shields](../measurements/shields.md) · [hands](../measurements/hands.md) ·
-  [marks](../measurements/marks.md)
+  [marks](../measurements/marks.md) · [english](../measurements/english.md)
 - Log: [2026-09-15](../log/2026-09-15-the-paddle-table.md) ·
   [2026-09-22](../log/2026-09-22-the-shield-pass-and-weight.md) ·
-  [2026-09-24](../log/2026-09-24-bare-hands-the-marks-and-the-packs.md)
+  [2026-09-24](../log/2026-09-24-bare-hands-the-marks-and-the-packs.md) ·
+  [2026-09-26](../log/2026-09-26-the-swing.md)
 - Screens: [item shield](../screens/item-shield.md) · [hud](../screens/hud.md)

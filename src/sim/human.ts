@@ -2,11 +2,12 @@
 // limits, because the autopilot never pays for pace, width, a late bounce or
 // the dark. Each limit is a number in `HUMAN`: a reaction after every change of
 // course, a landing misjudged by speed and distance (converging as the ball
-// comes down), a thumb of bounded speed, a little aim error, and all of it
-// worse on a dark board unless the ball throws light. Makes inputs only, so it
-// may use `Math`; seeded, so an instrument run is the same twice.
+// comes down), a thumb of bounded speed, a little aim error, a swing misjudged
+// in pace and timed a little early or late, and all of it worse on a dark
+// board unless the ball throws light. Makes inputs only, so it may use `Math`;
+// seeded, so an instrument run is the same twice.
 
-import { autopilot } from './autopilot.ts';
+import { autopilot, inRunUp, onPath, trailOf, type Plan } from './autopilot.ts';
 import { Prng } from './prng.ts';
 import type { Sim } from './sim.ts';
 import type { Ball, SimInput } from './types.ts';
@@ -30,6 +31,11 @@ export interface HumanSpec {
    *  the bodies are what is hard to make out) */
   aim: number;
   darkAim: number;
+  /** a swing's pace off the planned, as a share of it; and when it passes
+   *  through the catch, seconds early or late — at pace, a late swing is a
+   *  catch off its offset */
+  swing: number;
+  timing: number;
   /** extra error on a dark board: the spread is × (1 + dark × darkness / the
    *  ball's light), and a bounce is seen half that much later */
   dark: number;
@@ -47,6 +53,8 @@ export const HUMAN: HumanSpec = {
   thumb: 24,
   aim: 0.02,
   darkAim: 0.5,
+  swing: 0.15,
+  timing: 0.012,
   dark: 1.5,
 };
 
@@ -65,9 +73,13 @@ export interface Human {
  * own — what it last saw, what it planned, where its thumb is — so one is
  * made per player and handed every tick of the sims it plays.
  */
-export function createHuman(seed: number, spec: HumanSpec = HUMAN): Human {
+/** `swings` also swings through a catch, as `autopilot`'s own flag. */
+export function createHuman(seed: number, spec: HumanSpec = HUMAN, swings = false): Human {
   const r = new Prng((seed ^ 0x5bd1e995) >>> 0);
   const ideal: SimInput = { move: 0, target: NaN, launch: false };
+  const want: Plan = { x: 0, swing: 0, t: Infinity };
+  /** this person's own plan, as `onPath` walks it */
+  const mine: Plan = { x: 0, swing: 0, t: Infinity };
   let tracked = -1;
   let vx = 0;
   let vy = 0;
@@ -76,6 +88,9 @@ export function createHuman(seed: number, spec: HumanSpec = HUMAN): Human {
   /** the tick of the last plan, and the plan (where the bar should be) */
   let plannedAt = -Infinity;
   let plan = NaN;
+  /** the planned swing's pace as this person will make it, and how late */
+  let swing = 0;
+  let late = 0;
   let error = 0;
   let aimed = 0;
   /** where the thumb has the target now */
@@ -87,11 +102,11 @@ export function createHuman(seed: number, spec: HumanSpec = HUMAN): Human {
     const hz = CONFIG.sim.hz;
     // a new board (or a new sim) is a fresh look at the lane
     if (sim !== lastSim || sim.tick < lastTick) {
-      tracked = -1; seenAt = -Infinity; plannedAt = -Infinity; plan = NaN; thumb = sim.paddle.x;
+      tracked = -1; seenAt = -Infinity; plannedAt = -Infinity; plan = NaN; swing = 0; thumb = sim.paddle.x;
       lastSim = sim;
     }
     lastTick = sim.tick;
-    autopilot(sim, ideal);
+    autopilot(sim, ideal, true, swings, want);
     // how dark the board is to read, and how much of it this ball lights
     const enc = sim.encounter;
     const darkness = Math.max(enc.lamps !== undefined ? 1 - enc.lamps : 0, enc.fog ? 0.6 : 0);
@@ -111,12 +126,12 @@ export function createHuman(seed: number, spec: HumanSpec = HUMAN): Human {
       if (t < bestT) { bestT = t; best = b; }
     }
 
-    let want: number;
+    let to: number;
     if (!best) {
       // nothing coming down: drift under the ball the way the autopilot
       // does, at a thumb's pace
       tracked = -1;
-      want = Number.isFinite(ideal.target) ? ideal.target : p.x;
+      to = Number.isFinite(ideal.target) ? ideal.target : p.x;
     } else {
       // a new course (another ball, or this one turned) is not seen yet
       const turned = best.id !== tracked || Math.abs(best.vx - vx) + Math.abs(best.vy - vy) > 0.05;
@@ -132,17 +147,26 @@ export function createHuman(seed: number, spec: HumanSpec = HUMAN): Human {
         const speed = Math.hypot(best.vx, best.vy);
         const spread = (spec.base + spec.perDist * speed * bestT + spec.perSpeed * speed) * dim;
         error = gauss(r) * spread;
-        plan = ideal.target + error + aimed;
+        plan = want.x + error + aimed;
+        // a swing no faster than the thumb, misjudged a little in pace and time
+        swing = Math.sign(want.swing) * Math.min(spec.thumb, Math.abs(want.swing) * (1 + gauss(r) * spec.swing));
+        late = gauss(r) * spec.timing;
         plannedAt = sim.tick;
       }
       // until the new course is seen, the old plan stands; with no plan at
-      // all yet, it waits where it is
-      want = Number.isFinite(plan) ? plan : p.x;
+      // all yet, it waits where it is. A swing waits at its run-up's start,
+      // then goes through the catch, leading a heavy row as it trails
+      if (!Number.isFinite(plan)) to = p.x;
+      else {
+        mine.x = plan; mine.swing = swing;
+        const t = bestT + late;
+        to = onPath(sim, mine, t) + (swing !== 0 && inRunUp(sim, t) ? trailOf(sim, swing) : 0);
+      }
     }
     // the target moves toward the plan no faster than a thumb
     const step = spec.thumb / hz;
     if (!Number.isFinite(thumb)) thumb = p.x;
-    const d = want - thumb;
+    const d = to - thumb;
     thumb += Math.abs(d) <= step ? d : Math.sign(d) * step;
     out.target = thumb;
     return out;

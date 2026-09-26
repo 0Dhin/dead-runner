@@ -428,7 +428,7 @@ export function createAudio(tier: AudioTier): Audio {
     walked = 0;
     const key = STEPS[w.role];
     const def = SOUNDS[key];
-    const force = clamp(Math.abs(sim.paddle.vx) / 24, 0.25, 1);
+    const force = clamp(Math.abs(sim.paddle.swing) / 24, 0.25, 1);
     const j = def.jitter;
     const r = Math.random;
     const cue: Cue = {

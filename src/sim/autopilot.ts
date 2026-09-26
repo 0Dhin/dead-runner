@@ -1,11 +1,65 @@
 // The reference player: tests prove encounters clearable with it, and the
 // instruments and harnesses play on it. It predicts where the ball lands and
-// aims the catch at the most advanced body it can reach. It makes inputs and
-// is never replayed, so it may use `Math`. A test must never ask it to play
-// badly; park the paddle instead.
+// aims the catch at the most advanced body it can reach by the offset. Asked
+// to (`swings`), it also swings through a catch for what the offset cannot
+// reach (the english) — never by default: a reference that swings is chaotic,
+// a thousandth of a shield's width moving its totals by ten lives. It makes
+// inputs and is never replayed, so it may use `Math`. A test must never ask
+// it to play badly; park the paddle instead.
 
 import type { Sim } from './sim.ts';
 import type { Ball, SimInput } from './types.ts';
+import { CONFIG } from '../config.ts';
+
+/** A catch as planned: where the bar's centre meets the ball, the pace it
+ *  swings through it at (0 stands still), and seconds until the ball is there. */
+export interface Plan { x: number; swing: number; t: number }
+
+/** a bend smaller than this is not worth a run-up, rad */
+const LEAST_BEND = 2 * Math.PI / 180;
+/** the most of the row's top speed a swing is planned at, so the bar keeps it */
+const SWING_TOP = 0.9;
+
+/** Seconds of run-up a swing takes: the window a catch reads (`PADDLE.swing`),
+ *  four ticks' margin, and a heavy row's lag to reach its pace. */
+export function runUp(sim: Sim): number {
+  return (CONFIG.paddle.swing.ticks + 4) / CONFIG.sim.hz + sim.paddle.lag;
+}
+
+/** Is a catch `t` s away inside its run-up, counted in whole ticks? */
+export function inRunUp(sim: Sim, t: number): boolean {
+  return Math.floor(Math.max(0, t) / sim.dt) * sim.dt < runUp(sim);
+}
+
+/** Where the bar belongs `t` s before a planned catch: where a still catch
+ *  would wait until only the trip to the run-up's start is left, then at that
+ *  start, then along the run-up a whole tick at a time — the bar moves before
+ *  the ball in a step, so it is on `x` for the tick the ball arrives in. A bar
+ *  parked at a run-up's start for seconds is off the line it defends, and a
+ *  plan the walking bodies flip would walk it back and forth. */
+export function onPath(sim: Sim, plan: Plan, t: number): number {
+  if (plan.swing === 0) return plan.x;
+  const R = runUp(sim);
+  const left = Math.floor(Math.max(0, t) / sim.dt) * sim.dt;
+  if (left < R) return plan.x - plan.swing * left;
+  const trip = Math.abs(plan.swing) * R / (SWING_TOP * sim.paddle.top) + sim.paddle.lag + 2 * sim.dt;
+  return t > R + trip ? plan.x : plan.x - plan.swing * R;
+}
+
+/** How far a heavy row ends a tick short of a target moving at `swing`: its
+ *  braking rule (`Sim.updatePaddle`) held steady keeps it v²/2a plus half a
+ *  tick's dv behind before the move, less the tick's own step. A run-up leads
+ *  it by that. */
+export function trailOf(sim: Sim, swing: number): number {
+  const p = sim.paddle;
+  if (p.lag <= 0 || swing === 0) return 0;
+  const a = p.top / p.lag;
+  const dv = a * sim.dt;
+  const s = Math.abs(swing);
+  return Math.sign(swing) * ((s * s + s * dv) / (2 * a) - s * sim.dt);
+}
+
+const scratch: Plan = { x: 0, swing: 0, t: Infinity };
 
 /** would a ball leaving (x, top) at `ang` from vertical reach an OPEN wall
  *  (`Sim.gapWall`, no planks) before travelling `along` up the lane? */
@@ -20,12 +74,21 @@ function overTheEdge(sim: Sim, x: number, top: number, ang: number, along: numbe
   return yWall > sim.gapFrom && yWall < sim.gapTo && Math.cos(ang) * toWall < along;
 }
 
-export function autopilot(sim: Sim, out: SimInput, aim = true): SimInput {
+/** `swings` also swings through a catch for what the offset cannot reach;
+ *  `plan` is filled with the catch it is making (`human.ts` reads it). */
+export function autopilot(sim: Sim, out: SimInput, aim = true, swings = false, plan: Plan = scratch): SimInput {
   out.move = 0;
   out.target = NaN;
   out.launch = false;
+  plan.swing = 0;
+  plan.t = Infinity;
   const p = sim.paddle;
   const top = p.y + p.h / 2;
+  // the most a swing can bend on this row: its english, or what its top pace
+  // over `still` buys; a held catch takes none
+  const bendMax = swings && !p.sticky
+    ? Math.min(p.englishMax, Math.max(0, p.top * SWING_TOP - CONFIG.paddle.swing.still) * p.englishPer)
+    : 0;
 
   let best: Ball | null = null;
   let bestT = Infinity;
@@ -51,9 +114,10 @@ export function autopilot(sim: Sim, out: SimInput, aim = true): SimInput {
     }
   }
   if (!best) {
-    out.target = lowest ? lowest.x : p.x;
+    out.target = plan.x = lowest ? lowest.x : p.x;
     return out;
   }
+  plan.t = bestT;
 
   // where it lands, side-wall bounces folded in — or, on a rift row, the wrap
   // (a plain modulo, never a reflection). A prediction: it ignores bodies and
@@ -70,7 +134,7 @@ export function autopilot(sim: Sim, out: SimInput, aim = true): SimInput {
   }
   const x = lo + rel;
 
-  if (!aim) { out.target = x; return out; }
+  if (!aim) { out.target = plan.x = x; return out; }
 
   // It defends the line: the target is the most advanced body the catch can
   // be aimed at (within `maxAngle`, and not through an open wall), falling
@@ -87,7 +151,7 @@ export function autopilot(sim: Sim, out: SimInput, aim = true): SimInput {
     const z = sim.zombies[i];
     if (!z.alive) continue;
     const ang = Math.atan2(z.x - x, Math.max(0.1, z.y - top));
-    const reach = Math.abs(ang) <= p.maxAngle && Math.abs(ang) >= cone && !overTheEdge(sim, x, top, ang, z.y - top);
+    const reach = Math.abs(ang) <= Math.min(p.maxAngle + bendMax, CONFIG.paddle.maxReturn) && Math.abs(ang) >= cone && !overTheEdge(sim, x, top, ang, z.y - top);
     if (reach) {
       if (z.y < lowY) { lowY = z.y; zx = z.x; zy = z.y; }
       continue;
@@ -116,6 +180,32 @@ export function autopilot(sim: Sim, out: SimInput, aim = true): SimInput {
   }
   // catching at offset u sends the ball at u·maxAngle, so put the paddle so
   // the ball lands at that offset from its centre
-  out.target = x - u * (p.w / 2);
+  plan.x = x - u * half;
+  // what the offset leaves of the angle, a swing through the catch bends:
+  // `still` plus the rest over the row's english, if the lane has room for
+  // the run-up — else the offset alone. A swing starts only with its whole
+  // run-up ahead and the bar able to reach its start; once under way (at the
+  // start, or moving along the run-up) it is kept to half the least bend, so
+  // a body walking on does not call it off mid-swing
+  const rest = ang - u * p.maxAngle;
+  const R = runUp(sim);
+  if (bendMax > 0) {
+    const still = CONFIG.paddle.swing.still;
+    const dir = rest < 0 ? -1 : 1;
+    const room = dir > 0 ? plan.x - half : sim.W - half - plan.x;
+    const pace = Math.min(still + Math.min(Math.abs(rest), bendMax) / p.englishPer, room / R);
+    plan.swing = dir * pace;
+    const running = inRunUp(sim, bestT);
+    const along = Math.abs(p.x - onPath(sim, plan, bestT)) <= 0.25 + Math.abs(trailOf(sim, plan.swing));
+    const going = running
+      // the window takes half itself, and a heavy row its lag, to read the pace
+      ? along && (p.swing * dir >= still || R - bestT <= CONFIG.paddle.swing.ticks / 2 / CONFIG.sim.hz + p.lag)
+      : Math.abs(p.x - (plan.x - plan.swing * R)) <= 0.15;
+    const least = going ? LEAST_BEND / 2 : LEAST_BEND;
+    const worth = Math.abs(rest) >= least && (pace - still) * p.englishPer >= least;
+    const onTime = going || (!running && Math.abs(plan.x - plan.swing * R - p.x) / p.top <= bestT - R);
+    if (!worth || !onTime) plan.swing = 0;
+  }
+  out.target = onPath(sim, plan, bestT) + (inRunUp(sim, bestT) ? trailOf(sim, plan.swing) : 0);
   return out;
 }

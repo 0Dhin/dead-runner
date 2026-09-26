@@ -2,8 +2,8 @@
 kind: instrument
 title: levels — every level of every place, played by the reference
 status: current
-updated: 2026-09-25
-verified: 411a42ecb5
+updated: 2026-09-26
+verified: ad4c6f408b
 command: npm run levels
 source:
   - scripts/levels.ts
@@ -27,7 +27,12 @@ run by node directly, so it imports the game's own tables.
   baseline's, never the bands
   ([why](../decisions/2026-09-18-tuning-is-measured-never-reasoned.md)).
 - `--human` plays on [the reference that can miss](../decisions/2026-09-24-a-reference-that-can-miss.md);
-  the bands are the autopilot's, so read its totals.
+  the bands are the autopilot's, so read its totals. `--human
+  '{"timing":0}'` moves its limits; `--salt 2` reseeds its own draws and
+  keeps the boards, so its noise is read across salts.
+- `--swing` has either reference swing through a catch for what the offset
+  cannot reach. Both catch by the offset otherwise: swinging makes the
+  autopilot chaotic ([english](../measurements/english.md)).
 - `--dread 3` plays Hard at a rung; `--dread all --seeds 6` walks the ladder.
 - `--siege [--place street] [--seeds 5] [--patience 1200]` plays the endless
   board until the reference is put down, in `--role` if one is asked for
@@ -61,6 +66,7 @@ very hard from impossible: the gate for shipping Hard is a person beating
 Halloway Street on it.
 
 **Its numbers**: [levels bands](../measurements/levels-bands.md),
+[english](../measurements/english.md),
 [siege](../measurements/siege.md), [dread](../measurements/dread.md),
 [shields](../measurements/shields.md), [hands](../measurements/hands.md),
 [traits](../measurements/traits.md), [roles](../measurements/roles.md).

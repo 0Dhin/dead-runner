@@ -2,8 +2,8 @@
 kind: system
 title: The sound
 status: current
-updated: 2026-09-25
-verified: 81b415b8f9
+updated: 2026-09-26
+verified: 4d39fe1886
 source:
   - src/audio/audio.ts
   - src/audio/plan.ts
@@ -77,6 +77,10 @@ or one the planner resolves itself:
 - a KILL is the body's `KILLS` row plus the ball row's note — a death is a
   thud and a note, never a groan;
 - a SHIELD catch is the shield row's own material (`PaddleDef.voice`);
+- a CUT (a catch the swing bent, [shields](shields.md)) plays `cut` over
+  its catch — the whip of the swing and a music-box note a beat later —
+  at the swing's share for force, the note `mix.cutRise` steps higher at
+  a full swing;
 - a WALL or HAZARD asks the set what stands there (`Surfaces`, off the
   dressing — [the set](render-set.md)) and plays its `PROP_VOICES` row;
   concrete is what nothing is;
@@ -110,7 +114,8 @@ answers force a `bright` lowpass and a `vary` per secondary layer.
 - **Scheduling**: `consume` once per sim step, at `now + mix.lookahead`
   plus the step's offset; then `kick` stamps each ball's last contact for
   the wakes' flourish.
-- **`update` each frame** steers the key, the wakes, the feet, the music
+- **`update` each frame** steers the key, the wakes, the feet (as hard as
+  the swing), the music
   (wanted when its level is up and the board is not live or `musicInPlay`)
   and the bed ([the score and the air](audio-score-and-air.md)).
 - **The unlock**: capture listeners for the first gesture resume the

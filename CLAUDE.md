@@ -63,6 +63,8 @@ the reason.
 - The ball collides only with live, arcade-owned hitboxes.
 - A timed window opens on the first body, not when the board does.
 - No physics from render dt; a board under a screen does not tick.
+- The thumb is read as the bar's travel over a window of whole frames,
+  never one tick's pace; every catch but a held one can be swung.
 
 **The tables** — [balls](docs/systems/balls.md), [shields](docs/systems/shields.md), [survivors](docs/systems/survivors.md)
 - Tunable numbers live in `src/config`, a barrel over one module per
@@ -110,6 +112,8 @@ the reason.
   turns.
 - A scene changes the set, never the game; a hazard is the board's; a
   place's one rule is a hazard row.
+- The chrome lift never carries the ball through the shield it strikes;
+  a catch is staged on the rim, the one part of it this camera sees.
 - A lamp is not a GPU light and there will be none; the key has the one
   shadow map; the tone map is neutral, never filmic; no post-processing.
 - The murk is stated up the lane, in two colours; nothing in play is fogged.

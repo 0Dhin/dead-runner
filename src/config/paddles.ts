@@ -58,7 +58,8 @@ export interface PaddleDef extends Earned {
   hole?: number;
   /** added to every body's `track` (`Sim.decide`): the horde is drawn to the shield */
   lure?: number;
-  /** a catch on the move bends the return `per` rad per u/s of the bar's speed, to `max` */
+  /** the row's own english, in place of `PADDLE.english`: `per` rad of bend
+   *  per u/s of swing over `PADDLE.swing.still`, to `max` */
   english?: { per: number; max: number };
   /** the ball never leaves it faster than this share of the ball row's cap. A
    *  ceiling, not a damper: a ball that loses pace cannot be priced. */
@@ -118,8 +119,19 @@ export const PADDLE = {
   heaviest: 1.4,
   /** units/s under keyboard control */
   keySpeed: 13,
-  /** the most a return may be bent from vertical, angle and english together */
-  maxReturn: 78 * DEG,
+  /** the most a return may be bent from vertical, angle and english together;
+   *  inside the anti-stall floor (`ball.minVertical` 0.22 is 77.3°) */
+  maxReturn: 77 * DEG,
+  /** what a catch reads of the thumb: the bar's travel over `ticks`, never
+   *  one tick's pace. A 60 Hz screen moves the target every other tick, so a
+   *  tick's pace flickers between double and nothing on a steady drag; 8 is
+   *  a whole number of frames at 60, 90 and 120 Hz (4, 6, 8), which reads it
+   *  steady. Under `still` u/s the bar is correcting, not swinging. */
+  swing: { ticks: 8, still: 3 },
+  /** every row's english, unless the row has its own: a catch on the move
+   *  bends the return the way the bar was going, `per` rad per u/s of swing
+   *  over `swing.still`, to `max`. A sticky row's held serve takes none. */
+  english: { per: 0.5 * DEG, max: 12 * DEG },
 };
 
 /** a diagonal hazard stripe, painted on a plank's face */
@@ -365,14 +377,14 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     fx: { catch: 'ring' },
     find: true,
   },
-  // a front door: a catch on the move bends the return; heavy, so lag and english compound
+  // a front door: twice everyone's english; heavy, so lag and english compound
   door: {
     name: 'The Door',
-    hook: 'Bends with the swing.',
-    line: 'Somebody’s front door. A catch on the move sends the ball the way you were moving; standing still, it is flatter than the Cordon.',
+    hook: 'Twice the swing.',
+    line: 'Somebody’s front door. A catch on the move bends the ball twice as far as any other shield; standing still, it is flatter than the Cordon.',
     w: 2.2, h: 0.34, maxAngle: 50 * DEG, gain: 0.25, slide: 1.1, contact: 0, sticky: false, weight: 1.3,
     body: 0x8a5a2b, edge: 0xffb070,
-    english: { per: 0.9 * DEG, max: 24 * DEG },
+    english: { per: 1 * DEG, max: 24 * DEG },
     build: {
       height: 1.0, handles: { spread: 0.34, height: 0.5 }, rim: 'strip', caps: true,
       // it swings on its hinges, so the english is drawn as well as felt

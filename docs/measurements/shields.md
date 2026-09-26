@@ -2,7 +2,7 @@
 kind: measurement
 title: The shields, against the Cordon on the autopilot
 status: current
-updated: 2026-09-25
+updated: 2026-09-26
 instrument: levels
 source:
   - scripts/levels.ts
@@ -15,24 +15,28 @@ source:
 npm run levels -- --paddle <row>
 ```
 
-Run 2026-09-22 with weight: every level at every difficulty on the
-Standard, played by the autopilot, the TOTALS read. **The whole table is
-owed a re-run**: it was read against the Cordon of that day, before the
-boards were made what they are called, and the Cordon's totals now are
-[the levels'](levels-bands.md) baseline.
+Run 2026-09-26: every level at every difficulty on the Standard, played by
+the autopilot, the TOTALS read (lives lost · bodies through). Before the
+swing is the same boards on the sim of `d436046`, before every catch could
+be swung; the autopilot catches by the offset in both.
 
-| Row | lives lost | through | weight |
+| Row | lives · through | before the swing | weight |
 |---|---|---|---|
-| Cordon | 35 | 180 | 1 |
-| Barrier | 29 | 170 | 1.15 |
-| Blade | 28 | 136 | 0.7 |
-| Net | 39 | 200 | 0.8 |
-| Ram | 41 | 190 | 1.3 |
-| Gate | 42 | 210 | 1.1 |
-| Frame (opening 0.85) | 57 | 299 | 1 |
-| Beacon | 37 | 185 | 0.9 |
-| Door | 42 | 210 | 1.3 |
-| Mattress | 35 | 194 | 1.3 |
+| Cordon | 33 · 183 | 28 · 170 | 1 |
+| Barrier | 35 · 180 | 36 · 179 | 1.15 |
+| Blade | 26 · 144 | 32 · 173 | 0.7 |
+| Net | 39 · 193 | 39 · 193 | 0.8 |
+| Ram | 32 · 185 | 31 · 180 | 1.3 |
+| Gate | 38 · 195 | 32 · 176 | 1.1 |
+| Frame (opening 0.85) | 52 · 266 | 53 · 260 | 1 |
+| Beacon | 35 · 175 | 32 · 170 | 0.9 |
+| Door | 39 · 204 | 39 · 197 | 1.3 |
+| Mattress | 38 · 198 | 43 · 229 | 1.3 |
+
+Every row but the Frame sits within eight lives of the Cordon; the Frame's
+cost is its gap, as before. The Door's verb is the swing, which this
+reference does not play ([english](english.md)): read here, it is a flatter,
+heavier Cordon.
 
 The autopilot never misses a ball, so width reaches these totals only as
 the line held — the bodies a bar lets through, not a ball gone by

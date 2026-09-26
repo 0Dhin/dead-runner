@@ -2,8 +2,8 @@
 kind: screen
 title: A shield's page — W13
 status: current
-updated: 2026-09-25
-verified: c1591f187c
+updated: 2026-09-26
+verified: b799f83d60
 figma: W13
 source:
   - src/ui/screens/item.ts#paddlePage

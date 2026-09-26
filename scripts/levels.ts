@@ -25,6 +25,12 @@
 //   node scripts/levels.ts --trait broad   a survivor's trait, against none
 //   node scripts/levels.ts --role keeper   in a role, against the Sentry
 //   node scripts/levels.ts --human         the reference that can miss
+//   node scripts/levels.ts --human --salt 2
+//                                          …its own draws reseeded, the boards
+//                                          kept: its noise, read across salts
+//   node scripts/levels.ts --swing         the reference swinging through a
+//                                          catch for what the offset cannot
+//                                          reach: chaotic, so read it over nudges
 //   node scripts/levels.ts --siege         the endless board on each place's
 //                                          set, from `--seeds` day seeds, held
 //                                          to a band on the wave it reaches
@@ -47,7 +53,7 @@ import { daySeed } from '../src/meta/daily.ts';
 import { type NightNode, isSiege, nightFor, siegeNode } from '../src/meta/night.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
-import { createHuman } from '../src/sim/human.ts';
+import { HUMAN, createHuman, type HumanSpec } from '../src/sim/human.ts';
 import type { SimInput } from '../src/sim/types.ts';
 
 const args = process.argv.slice(2);
@@ -68,8 +74,19 @@ if (!BALL_KINDS.includes(ball)) throw new Error(`no ball row called "${ball}" �
 const paddle = (flag('paddle') ?? 'cordon') as PaddleKind;
 /** `--human` plays every board on the reference that can miss
  *  (`sim/human.ts`): a reaction, a misjudged landing, a thumb's pace. The
- *  bands are stated for the autopilot; read `--human` by its totals. */
+ *  bands are stated for the autopilot; read `--human` by its totals.
+ *  `--human '{"timing":0}'` moves its limits, as `counters` does; `--salt 3`
+ *  reseeds its own draws and never the boards, so its noise can be read. */
 const human = args.includes('--human');
+const humanArg = flag('human');
+const limits: HumanSpec = { ...HUMAN, ...(humanArg?.startsWith('{') ? JSON.parse(humanArg) as Partial<HumanSpec> : {}) };
+const salt = Number(flag('salt') ?? 0) || 0;
+/** `--swing` swings through a catch for what the offset cannot reach
+ *  (`autopilot`'s `swings`); never by default, since it makes the reference
+ *  chaotic (docs/measurements/english.md) */
+const swing = args.includes('--swing');
+/** the reference each board is played on, fresh per board */
+const driver = (seed: number) => human ? createHuman(seed + salt, limits, swing) : (sim: Sim, out: SimInput) => autopilot(sim, out, true, swing);
 /** the Dread rungs past Hard the walk is played at (`CONFIG.dread`): a
  *  number, or `all` for the ladder, one rung after another */
 const dreadArg = flag('dread');
@@ -86,7 +103,7 @@ if (!ROLE_KINDS.includes(role)) throw new Error(`no role called "${role}" — on
 
 /** what the header and the totals say the reference held, if not the baseline */
 const held = [ball !== 'standard' ? `the ${CONFIG.balls[ball].name}` : '', paddle !== 'cordon' ? CONFIG.paddles[paddle].name : '',
-  trait ? `${CONFIG.traits[trait].name}` : '', role !== 'sentry' ? CONFIG.roles[role].name : '']
+  trait ? `${CONFIG.traits[trait].name}` : '', role !== 'sentry' ? CONFIG.roles[role].name : '', swing ? 'swinging' : '']
   .filter(Boolean).join(' and ');
 
 /** how long the reference is given before a level is called a stalemate */
@@ -134,7 +151,7 @@ function run(place: SceneKind, tier: Tier, node: NightNode, rung = dread, seed =
   const sim = new Sim(board.seed, board, { lives: CONFIG.run.lives, score: 0, shield: CONFIG.breach.shield, ball, paddle, role, mods: night.mods(ball) });
   const input: SimInput = { move: 0, target: NaN, launch: false };
   const max = Math.round(PATIENCE[tier] * CONFIG.sim.hz);
-  const drive = human ? createHuman(board.seed) : autopilot;
+  const drive = driver(board.seed);
   const cost = (phase: string, seconds: number): Pick<Played, 'phase' | 'seconds' | 'lives' | 'through'> =>
     ({ phase, seconds, lives: sim.stats.livesLost, through: sim.stats.breaches });
   for (let i = 0; i < max; i++) {
@@ -240,7 +257,7 @@ function playSiege(place: SceneKind, tier: Tier, seed: number): SiegeRun {
   const sim = new Sim(board.seed, board, { lives: CONFIG.run.lives, score: 0, shield: CONFIG.breach.shield, ball, paddle, role, mods: night.mods(ball) });
   const input: SimInput = { move: 0, target: NaN, launch: false };
   const max = Math.round(SIEGE_PATIENCE * CONFIG.sim.hz);
-  const drive = human ? createHuman(board.seed) : autopilot;
+  const drive = driver(board.seed);
   const lost: number[] = [];
   let lives = sim.lives;
   for (let i = 0; i < max; i++) {

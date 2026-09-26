@@ -2,8 +2,8 @@
 kind: system
 title: The survivors
 status: current
-updated: 2026-09-25
-verified: 8e7eed3706
+updated: 2026-09-26
+verified: 49934091e6
 source:
   - src/config/roles.ts
   - src/config/people.ts
@@ -66,8 +66,10 @@ where that row says; a sim verb bumps `SIM_VERSION`
 **The dive (the Keeper).** At the end of `moveBall`, a ball whose centre
 crossed the shield's top plane this tick — read off `py`, so a ball put back
 on the plane cannot dive twice — past an end of the box by no more than
-`reach`, with the bar moving TOWARD it at `speed` or more, is put on the
-plane and caught through `paddleBounce`. The bearer is then DOWN for `down`:
+`reach`, with the bar SWINGING toward it at `speed` or more (the swing,
+never one tick's pace: a lunge from standing is not yet a dive,
+[shields](shields.md)), is put on the plane and caught through
+`paddleBounce`, bent by that swing. The bearer is then DOWN for `down`:
 the paddle frozen and blocking no body. `hashSim` folds `diveUntil`.
 
 **The bash (the Brawler).** In `blockAtPaddle`, when the bash is ready

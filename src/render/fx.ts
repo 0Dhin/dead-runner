@@ -231,15 +231,26 @@ export function createFx(stage: Stage, sprites: Sprites): Fx {
         case 'paddle': {
           const row = CONFIG.paddles[sim.paddleKind];
           ring(e.x, e.y, 0.15, 0.55, row.edge, 0.22, 0.7);
-          // what the object throws (`PaddleDef.fx`)
+          // this camera sees the shield's back, so what the object throws
+          // (`PaddleDef.fx`) leaves its rim; the ball's halo and the rim itself
+          // say the rest (`ball.ts`, `paddle.ts`)
+          const rim = row.build.height;
           switch (row.fx.catch) {
-            case 'sparks': puff(V.fire.spark, e.x, e.y, 0.45, 5, 0, 1, 1.4); break;
-            case 'dust': puff(V.dust.puff, e.x, e.y, 0.35, 3, 0, 1, 1.8); break;
-            case 'splinters': burst(e.x, e.y, 0.45, 4, 0, 1, 1.2, 3.5, 0x74603f, 0.6); break;
+            case 'sparks': puff(V.fire.spark, e.x, e.y, rim, 5, 0, 1, 1.4); break;
+            case 'dust': puff(V.dust.puff, e.x, e.y, rim, 3, 0, 1, 1.8); break;
+            // fresh-split wood, pale enough to read against the night over the rim
+            case 'splinters': burst(e.x, e.y, rim, 4, 0, 1, 1.2, 3.5, 0xc8a070, 0.6); break;
             default: break;
           }
           // rime a step up the lane: the road under the face is behind the bearer
           if (frost) sprites.mark('rime', wx(e.x), wz(e.y + 0.6), V.frost.rime.size, V.frost.rime.life, V.frost.rime.gain, V.frost.rime.colour);
+          break;
+        }
+        case 'cut': {
+          // streaks off the rim the way it was swung, more the harder: from
+          // the rim, since the face below it is hidden from this camera
+          const n = Math.round(V.cut.n[0] + (V.cut.n[1] - V.cut.n[0]) * e.value);
+          puff(V.cut.streak, e.x, e.y, CONFIG.paddles[sim.paddleKind].build.height, n, e.nx, V.cut.lean, V.cut.spread);
           break;
         }
         case 'pulse':

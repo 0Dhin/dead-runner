@@ -189,6 +189,9 @@ export type EventKind =
   | 'enter' | 'commit' | 'near' | 'breach' | 'ballLost' | 'lifeLost'
   | 'drop' | 'catch' | 'pierceEnd'
   | 'pulse' | 'dive' | 'bash'
+  // a catch bent by the swing, after its `paddle`: `nx` the side it went
+  // (±1), `value` the swing's share of the row's english, 0..1
+  | 'cut'
   // the ball in play spent by a lost rally, and a waiting ball switched
   // (`value` the kind's index in `BALL_KINDS`)
   | 'spent' | 'swap'

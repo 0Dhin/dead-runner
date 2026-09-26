@@ -72,7 +72,12 @@ chrome's depth lift, the dissolve between places, and the live hero.
   what the neighbourhood allows: `far` with no live body within `reach`,
   `near` at contact. Occlusion is decided at the same SCREEN POSITION,
   never the same z. The bounds are measured ([lift](../measurements/lift.md),
-  [decision](../decisions/2026-09-15-chrome-rides-the-ray.md)).
+  [decision](../decisions/2026-09-15-chrome-rides-the-ray.md)). It never
+  carries anything through the SHIELD's face (`shieldLift`): this camera
+  sees the shield's back, a ball at the bar is on its far side, and a full
+  step drew it over the rim and the bearer's shoulder. Capped at the face,
+  the ball slides behind the rim as it comes down and is hidden for the
+  instant it strikes.
 - **The dissolve** (`render/dissolve.ts`): a card at rest on Tonight
   re-dresses the board without a redraw; `hold` renders once, copies the
   picture onto a 2D canvas laid over the scene, waits two frames (the

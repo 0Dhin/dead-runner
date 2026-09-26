@@ -2,8 +2,8 @@
 kind: system
 title: The ball rig, the drops and the vfx
 status: current
-updated: 2026-09-25
-verified: 99f1ca16ed
+updated: 2026-09-26
+verified: a64adf5069
 source:
   - src/render/ball.ts
   - src/render/lift.ts
@@ -36,7 +36,9 @@ with those sprites, cubes of debris and rings. The randomness is
   ([decision](../decisions/2026-09-16-the-ball-is-a-rig.md)).
 - **It rolls** about the axis across its path, the orientation a quaternion
   so a rebound reverses the roll, the stretch applied in world space so the
-  roll never tumbles the ellipsoid.
+  roll never tumbles the ellipsoid. A CUT spins it about the upright too,
+  the way it was swung, at `ballFx.cut.spin` for a full swing and bleeding
+  off; its next catch clears it (`consume`, per tick).
 - **It throws the key's shadow and only that**, from an unlifted proxy: the
   lamps' sprite shadow would lay a dark smear inside its own pool.
 - **The energy goes into the world**: the halo hugs the ball, the pool is
@@ -46,7 +48,12 @@ with those sprites, cubes of debris and rings. The randomness is
 - **Held and served**: drawn at the bearer's hand while attached, blending
   onto the sim's ball after the serve; a cleared board runs it home
   ([bearer](render-bearer.md)).
-- **The lift** rides every ball, trail and drop ([stage](render-stage-and-camera.md)).
+- **The lift** rides every ball, trail and drop, and stops at the shield's
+  face ([stage](render-stage-and-camera.md)).
+- **A catch flares the halo** `ballFx.caught` times a contact's: the shield
+  hides the ball for the instant it strikes, so its light spilling over the
+  rim is the catch this camera sees, in the ball's own colour; the rim
+  takes that light where it was struck ([bearer](render-bearer.md)).
 - **The wake** spawns by DISTANCE in flight, so the density is the same at
   any frame rate, and by TIME at rest — a waiting fireball still burns in
   the hand. A paused board spawns no weather; what is in the air finishes.
@@ -84,7 +91,9 @@ Every screen draws the same shape (`dropArt`).
   falling into the void; `fx.ts` the events — a kill's spray and ichor fan
   (the Frost's shatters), a blast staged in three fast beats and two slow
   ones, the Arc's bolt, a ball lost as a ring WHERE it left (amber for the
-  steps, red for a life).
+  steps, red for a life), what a shield throws on a catch (`PaddleDef.fx`)
+  and a cut's streaks the way it went (`vfx.cut`, more the harder), all off
+  the RIM, since the face below it is hidden from this camera.
 - **Rings** (`render.rings`): a hit ring per body, full near a ball and
   gone by `far`, full anywhere while it SAYS something (committed, alight,
   chilled, drawn, shocked, staggered) ([decision](../decisions/2026-09-16-the-ball-is-a-rig.md)).

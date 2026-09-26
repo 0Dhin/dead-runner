@@ -435,6 +435,9 @@ export const RENDER = {
       /** how far a catch kicks it back and a bash drives it forward, units */
       kick: 0.1,
       bash: 0.22,
+      /** a cut's follow-through: rad it turns toward where the ball went at
+       *  a full swing, rising over `in` s, held `on`, eased back over `out` */
+      follow: { yaw: 0.24, in: 0.04, on: 0.07, out: 0.3 },
       /** the back rib, the handles, and the side frames on a row with no active */
       frame: 0x1f2329,
       /** the glowing top strip, a segment a pip, under the ball's core; the
@@ -503,6 +506,11 @@ export const RENDER = {
     /** a catch flares the rim this much, decaying at `flashEase` */
     flash: 1.2,
     flashEase: 6,
+    /** …and where the ball struck it takes the ball's light: `take` of the
+     *  way to the ball's glow at the struck point, falling off along the rim
+     *  over `spread` units, decaying at `ease` — the offset a catch was made
+     *  at, on show where this camera looks */
+    hit: { take: 0.85, spread: 0.4, ease: 6 },
     /** how far a drop state pulls the rim toward its own colour */
     stateMix: 0.85,
   },

@@ -432,6 +432,22 @@ const DEREZ = {
   burst: 34,
 };
 
+/** A catch bent by the swing throws streaks off the rim the way it went —
+ *  pale, so they read on every shield and stay under the ball. */
+const CUT = {
+  streak: {
+    pool: 'energy', cells: [ATLAS.ray], life: [0.22, 0.36], size: [0.1, 0.15], grow: 0.5,
+    speed: [3, 5.5], rise: 0.4, gravity: 0, drag: 3.5, spin: 0,
+    ramp: [0xffffff, 0xfff4dc, 0xffd49a], alpha: [1, 0.15], fadeIn: 0, erode: [0.75, 1], stretch: 0.35, pop: 0,
+    jitter: 0.06, lift: 0.3,
+  } satisfies PuffDef,
+  /** streaks at the least swing that bends, and at a full one */
+  n: [2, 7] as const,
+  /** the fan's width, rad, about the side it went and a little up the lane (`lean`, units up per unit across) */
+  spread: 0.7,
+  lean: 0.35,
+};
+
 export const VFX = {
   /** pool capacity per blend: a dead slot costs nothing, a live one is fill */
   pools: { energy: 640, matter: 320, marks: 24, sigils: 16 },
@@ -458,6 +474,7 @@ export const VFX = {
   blast: BLAST,
   debris: DEBRIS,
   derez: DEREZ,
+  cut: CUT,
   /** the most puffs one call may spawn, so one tick cannot spend a pool */
 
   maxPerCall: 40,
