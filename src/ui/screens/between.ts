@@ -413,9 +413,9 @@ export function stats(c: Between): Screen {
     ),
     nightSpark(p.stats.recent, p.stats.best),
     // what the pack cost and what came back
-    sectionHeader({ title: 'The pack' }),
+    sectionHeader({ title: 'The bag' }),
     group(
-      row({ kind: 'value', title: 'Balls played', detail: num(p.stats.spent) }),
+      row({ kind: 'value', title: 'Balls lost', detail: num(p.stats.spent) }),
       row({ kind: 'value', title: 'Fallen put down', subtitle: p.stats.lost ? `${num(p.stats.lost)} balls lost with one` : undefined, detail: num(p.stats.recovered) }),
       row({ kind: 'value', title: 'Longest walk', detail: p.walks.longest ? count(p.walks.longest, 'place') : 'None yet' }),
     ),

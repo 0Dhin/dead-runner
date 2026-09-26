@@ -17,7 +17,7 @@ const GESTURES = [
   { title: 'Drag', line: 'Anywhere on the screen. The shield follows your thumb.' },
   { title: 'Tap', line: 'Serve the ball off the shield.' },
   { title: 'Survive', line: 'Until the sky goes grey. Every board is another hour of the night.' },
-  { title: 'Pack', line: 'Balls are spent by playing them. Fall, and yours walk on with the horde until you take them back.' },
+  { title: 'Bag', line: 'A ball lost past the shield is gone. Fall, and your bag walks on with the horde until you take it back.' },
 ];
 
 function gestureRows(): HTMLElement {

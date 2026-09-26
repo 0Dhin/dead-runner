@@ -3,7 +3,7 @@ kind: system
 title: The URL switches and the dev doors
 status: current
 updated: 2026-09-25
-verified: 6507e96cea
+verified: 67ef6c43ed
 source:
   - src/app/params.ts
   - src/app/unlock.ts

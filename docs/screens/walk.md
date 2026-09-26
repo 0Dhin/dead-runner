@@ -3,7 +3,7 @@ kind: screen
 title: The walk — a dawn that walks on
 status: current
 updated: 2026-09-25
-verified: e4effda247
+verified: 091ec527b8
 figma: none
 source:
   - src/ui/screens/run.ts#dawn
@@ -24,7 +24,7 @@ is where it shows.
   balance (never on a shaped run), a run is made for the next place at the
   same tier with Dread capped at what it has open, and [the loadout](loadout.md)
   opens over Tonight.
-- **On the loadout**: the pack is what is left, and the survivor is the
+- **On the loadout**: the bag is what is left, and the survivor is the
   night's.
 - **On Tonight**: a leg is BEGUN the moment it is made, so it is a night
   waiting, and backing out of its loadout cannot lose it.

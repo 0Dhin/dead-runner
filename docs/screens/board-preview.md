@@ -3,7 +3,7 @@ kind: screen
 title: The board preview — W6
 status: current
 updated: 2026-09-25
-verified: f6b43f1f41
+verified: 4a3e70cdfe
 figma: W6
 source:
   - src/ui/screens/night.ts#nodePreview
@@ -37,13 +37,13 @@ what a Nest is.
   their prices; *Someone is sheltering here* with who they are (*Human
   Brawler*), or *Nobody is sheltering here*. A draft is never scouted
   ([survivors](../systems/survivors.md)).
-- The **Ball** row: the pick and the pack, *Good here: Frost* when a packed
-  ball suits the board and the pick does not.
+- *In the bag*: what it holds, *Good here: Frost* when a ball in it suits
+  the board, and the ball in play; a fact, not a choice — the ball is
+  switched on the shield before a serve ([hud](hud.md)). None on a siege.
 - *The other road* as a navigation row.
 - **Walk this road** (Filled). The head's × is the way back to the map.
 
-**What a tap does.** *Walk this road* opens the board. The Ball row →
-[the picker](picker.md), the preview rebuilt with the pick. The other road
+**What a tap does.** *Walk this road* opens the board. The other road
 → this sheet for it. The ×, a drag, a tap outside, Escape or back → the
 map ([decision](../decisions/2026-09-25-every-sheet-is-put-away-the-same-ways.md)).
 

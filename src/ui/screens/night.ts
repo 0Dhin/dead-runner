@@ -62,8 +62,6 @@ export interface NightActions {
   onHome(): void;
   /** change what the next board is played with: the loadout, over the map */
   onLoadout(): void;
-  /** the next board's ball, picked on the preview where what walks in is read */
-  onBall?: ((node: NightNode) => void) | undefined;
   /** with the Relief along, whether the unit will hold this node's board.
    *  Absent for any other survivor. */
   holds?: ((node: NightNode) => boolean) | undefined;
@@ -151,9 +149,8 @@ export function nightMap(run: Run, a: NightActions, shell: Shell): Screen {
         group(row({
           kind: 'navigation',
           title: 'Loadout',
-          // the shield, and what is left of the pack (the ball is picked on
-          // the preview)
-          subtitle: packLine(run.carried) ? `Pack · ${packLine(run.carried)}` : 'Pack · empty',
+          // the shield, and what is left of the bag
+          subtitle: packLine(run.carried) ? `Bag · ${packLine(run.carried)}` : 'Bag · only the Standard',
           detail: CONFIG.paddles[run.paddleKind].name,
           onTap: a.onLoadout,
         })),
@@ -194,21 +191,21 @@ export function fallenRow(run: Run, who: Person | null): HTMLElement | null {
     : row({ kind: 'plain', title: `${name} is holding out here`, subtitle: `Clear this board yourself to bring them home, with ${what}.`, chip: chip('Missing', 'tint') });
 }
 
-/** the next board's ball, as a row the preview can open */
-function ballRow(run: Run, node: NightNode, a: NightActions): HTMLElement | null {
-  if (!a.onBall) return null;
+/** what the bag holds for this board, and which of it is right for it: the
+ *  ball is switched on the shield before a serve, so this is a fact, not a
+ *  choice. None on a siege, which carries the day's ball alone. */
+function bagRow(run: Run, node: NightNode): HTMLElement | null {
+  if (run.siege) return null;
   const k = run.ballKind;
-  const any = packLine(run.carried) !== '';
   const board = boardFor(run.seed, node);
   const good = BALL_KINDS.filter((b) => b !== 'standard' && run.carried[b] > 0 && goodOn(b, node, board)).map((b) => CONFIG.balls[b].name);
-  const packed = k === 'standard' ? (any ? `In the pack · ${packLine(run.carried)}` : 'Nothing in the pack') : `${run.carried[k]} in the pack · spent on this board`;
+  const inBag = packLine(run.carried);
   return row({
-    kind: any ? 'navigation' : 'value',
-    title: 'Ball',
-    subtitle: good.length && !good.includes(CONFIG.balls[k].name) ? `Good here: ${good.join(', ')}` : packed,
+    kind: 'value',
+    title: 'In the bag',
+    subtitle: good.length ? `Good here: ${good.join(', ')}` : inBag || 'Only the Standard, which never runs out',
     detail: CONFIG.balls[k].name,
     icon: el('span', { class: 'ld-dot', style: `--tone: ${cssHex(CONFIG.balls[k].core)}` }),
-    onTap: any ? () => a.onBall!(node) : undefined,
   });
 }
 
@@ -219,7 +216,7 @@ function aheadRows(seen: Ahead, node: NightNode): Node[] {
   const rows: HTMLElement[] = [];
   const found = seen.find ? foundRow(seen.find) : null;
   if (found) rows.push(row({ kind: 'plain', title: found.def.name, subtitle: `${found.kind === 'paddle' ? 'A shield' : 'A ball'}, found here and yours for good.` }));
-  else if (seen.cache) rows.push(row({ kind: 'plain', title: `${CONFIG.balls[seen.cache.ball].name} ×${seen.cache.n}`, subtitle: 'A cache, into the pack.' }));
+  else if (seen.cache) rows.push(row({ kind: 'plain', title: `${CONFIG.balls[seen.cache.ball].name} ×${seen.cache.n}`, subtitle: 'A cache, into the bag.' }));
   else if (seen.scrap !== null) rows.push(row({ kind: 'plain', title: `${num(seen.scrap)} scrap`, subtitle: 'Nothing left here to find.' }));
   if (seen.wares) rows.push(row({ kind: 'plain', title: 'The trader’s stall', subtitle: seen.wares.map((w) => `${wareName(w)} for ${num(w.price)}`).join(' · ') }));
   if (seen.stranger !== null) {
@@ -256,7 +253,7 @@ export function nodePreview(run: Run, node: NightNode, a: NightActions, shell: S
           : null,
       ),
       ...(a.ahead ? aheadRows(a.ahead(node), node) : []),
-      a.onBall ? group(ballRow(run, node, a)) : null,
+      group(bagRow(run, node)),
       other ? el('div', { class: 'lv-other t-section', text: 'The other road' }) : null,
       other,
       button({ text: 'Walk this road', style: 'filled', role: 'primary', onTap: () => a.onWalk(node) }),

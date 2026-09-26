@@ -3,7 +3,7 @@ kind: screen
 title: Board cleared — the ceremony
 status: current
 updated: 2026-09-25
-verified: 912b6b50da
+verified: 4ed187ae91
 figma: none (the HUD page's cleared state)
 source:
   - src/ui/screens/run.ts#cleared
@@ -26,7 +26,7 @@ finished.
 - The three stars, lit one by one; the VERDICT (`CONFIG.score.verdicts`:
   *Still standing.* / *The shield held.* / *Not one through.*).
 - *Cullers · done* for a contract finished on this board (off a projection
-  of the night); *Your pack is back* when the turned fallen went down here,
+  of the night); *Your bag is back* when the turned fallen went down here,
   or *Lee held out · coming home with …* when the board cleared was the
   one someone was holding out on.
 - **Take stock** (a draft, a find or a trade is owed) or **The road on** —

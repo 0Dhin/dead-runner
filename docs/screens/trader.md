@@ -3,7 +3,7 @@ kind: screen
 title: The trader — W8b
 status: current
 updated: 2026-09-25
-verified: 701c383aa4
+verified: 1b6a909fce
 figma: W8b
 source:
   - src/ui/screens/draft.ts#theTrader
@@ -16,7 +16,7 @@ the night has earned — which lands as each board clears.
 
 **Top to bottom.**
 - *A trader*, the night's own scrap as the large title.
-- THE WARES (`run.wares`), a row each: balls for the pack drawn as
+- THE WARES (`run.wares`), a row each: balls for the bag drawn as
   themselves, two shield pips, a drop. Right of each a small Tinted price,
   or why it cannot be bought (*Bought*, *40 short*, *The shield is whole*,
   *Already carrying one*). A bought row dims.

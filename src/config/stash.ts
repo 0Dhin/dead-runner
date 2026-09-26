@@ -17,7 +17,7 @@ export interface PackDef extends Earned {
   name: string;
   hook: string;
   line: string;
-  /** balls it holds, of any mix */
+  /** balls it holds, of any mix, beside the one the night opens with */
   slots: number;
 }
 
@@ -25,11 +25,10 @@ export interface StashDef {
   /** the packs, smallest first — `PACK_KINDS` is its order, and the first
    *  is every player's to begin with */
   packs: Record<PackKind, PackDef>;
-  /** scrap a ball, about three and a half boards' pay; the Standard is free
-   *  and never runs out (measured — see docs/measurements/economy.md) */
+  /** scrap a ball, about a board's pay, since a ball lost is a ball gone;
+   *  the Standard is free and never runs out (measured — see
+   *  docs/measurements/economy.md) */
   price: Record<BallKind, number>;
-  /** the sizes a ball is sold in on its page */
-  lots: number[];
   /** balls of a row that is yours a find with nothing left to find puts in
    *  the pack — at risk with it, home with it at dawn */
   cache: number;
@@ -64,23 +63,22 @@ export interface StashDef {
 
 export const STASH: StashDef = {
   packs: {
-    satchel: { name: 'Satchel', hook: 'Room for three.', line: 'A courier’s bag. Three balls, and nothing else.', slots: 3 },
-    backpack: { name: 'Backpack', hook: 'Room for four.', line: 'A school bag with the straps pulled tight. Four balls.', slots: 4, unlock: { stat: 'boards', n: 12, line: 'Survive twelve boards' } },
-    rucksack: { name: 'Rucksack', hook: 'Room for six.', line: 'A hiker’s frame pack. Six balls, and a night’s worth of weight.', slots: 6, cost: 1000 },
+    satchel: { name: 'Satchel', hook: 'One ball more.', line: 'A courier’s bag, with room for one ball beside the one you open with.', slots: 1 },
+    backpack: { name: 'Backpack', hook: 'Two balls more.', line: 'A school bag with the straps pulled tight. Two balls beside the one you open with.', slots: 2, unlock: { stat: 'boards', n: 12, line: 'Survive twelve boards' } },
+    rucksack: { name: 'Rucksack', hook: 'Three balls more.', line: 'A hiker’s frame pack. Three balls beside the one you open with, and a night’s worth of weight.', slots: 3, cost: 1000 },
   },
   price: {
     standard: 0,
-    ember: 50,
-    frost: 40,
-    bowling: 45,
-    lantern: 40,
-    wildfire: 55,
-    arc: 55,
-    void: 55,
-    comet: 45,
-    rift: 45,
+    ember: 24,
+    frost: 20,
+    bowling: 22,
+    lantern: 20,
+    wildfire: 28,
+    arc: 28,
+    void: 28,
+    comet: 22,
+    rift: 22,
   },
-  lots: [1, 5],
   replace: 0.25,
   cache: 2,
   starter: 3,

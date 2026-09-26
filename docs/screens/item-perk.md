@@ -2,8 +2,8 @@
 kind: screen
 title: A perk's page — W13
 status: current
-updated: 2026-09-24
-verified: 7e9c71e3c8
+updated: 2026-09-25
+verified: 547da1bf52
 figma: W13
 source:
   - src/ui/screens/item.ts#perkPage
@@ -21,7 +21,7 @@ drafted on the road.
 - The name, the eyebrow (the odds as words, the footprint), the line.
 - *What it changes*: a row per number it writes, in the player's words —
   *Shield width ×1.2*, *Pierce, from the first body 6 s*, a ball's own verb,
-  *Dealt while your pack holds · Wildfire*, *A life, on taking it*.
+  *Dealt while your bag holds · Wildfire*, *A life, on taking it*.
 - *With this perk*: dawns reached with it.
 - *Drafted on the road. Gone at dawn.*
 

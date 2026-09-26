@@ -16,8 +16,11 @@ export interface SurvivorKit {
   paddle: PaddleKind;
   /** checked against what is open (`packKindFor`) */
   packKind: PackKind;
-  /** what was packed last, packed again as far as the stash allows */
+  /** the bag's balls, packed again every night as far as the stash allows */
   pack: Record<BallKind, number>;
+  /** the ball the night opens with, taken from the stash with the bag's;
+   *  the Standard for none (`ballFor`) */
+  ball: BallKind;
 }
 
 /** how they came to the Camp */
@@ -89,7 +92,7 @@ export function mix(...xs: number[]): number {
   return (h >>> 0) || 1;
 }
 
-export const noKit = (): SurvivorKit => ({ paddle: 'hands', packKind: 'satchel', pack: recordsFor(BALL_KINDS, () => 0) });
+export const noKit = (): SurvivorKit => ({ paddle: 'hands', packKind: 'satchel', pack: recordsFor(BALL_KINDS, () => 0), ball: 'standard' });
 
 /** one of `keys` by its weight */
 export function weighted<K>(r: Prng, keys: readonly K[], weight: (k: K) => number): K {
@@ -255,6 +258,7 @@ function kitFrom(raw: unknown): SurvivorKit {
   if (isRow(CONFIG.paddles, kit.paddle)) out.paddle = kit.paddle;
   if (isRow(CONFIG.stash.packs, kit.packKind)) out.packKind = kit.packKind;
   if (isObj(kit.pack)) for (const k of BALL_KINDS) if (k !== 'standard') out.pack[k] = count(kit.pack[k]);
+  if (isRow(CONFIG.balls, kit.ball)) out.ball = kit.ball;
   return out;
 }
 

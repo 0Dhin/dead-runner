@@ -2,9 +2,9 @@
 // shape they are cut from (docs/systems/shell-and-kit.md). Its own module, or
 // `between.ts` and `camp.ts` import each other in a circle.
 
-import { TIERS, type BallKind, type PaddleKind, type SceneKind, type Tier } from '../../config.ts';
+import { TIERS, type PaddleKind, type SceneKind, type Tier } from '../../config.ts';
 import type { Person } from '../../meta/people.ts';
-import { clearedFor, paddleFor, type Profile } from '../../meta/profile.ts';
+import { clearedFor, paddleFor, type KitPatch, type Profile } from '../../meta/profile.ts';
 import type { Settings } from '../../meta/settings.ts';
 import type { Run } from '../../meta/run.ts';
 import type { Standings } from '../../app/standings.ts';
@@ -45,9 +45,10 @@ export interface Between {
    *  kit (or `paddle`), into the plate every frame; the board under the page
    *  wears them until the plate goes */
   onHero(plate: HTMLCanvasElement, who: Person, paddle?: PaddleKind): void;
-  /** the pack from a page's picker: remembered, and reserved for tonight
-   *  while it is not begun; `who` is a person's id */
-  onPackSet(pack: Record<BallKind, number>, who: string): void;
+  /** a kit's bag or opening ball from a page's picker (a ball the stash
+   *  lacks bought first): remembered, and tonight's while it is not begun;
+   *  `who` is a person's id */
+  onKitSet(patch: KitPatch, who: string): void;
   /** someone on the roster taken up, by id: the profile's choice, and the
    *  run's with their kit while a night is not begun (`Run.takeKit`) */
   onSurvivor(id: string, stack?: (c: Between) => ScreenFactory[]): void;
@@ -139,7 +140,7 @@ export function betweenPage(c: Between, o: PageOpts, ...body: (Node | null)[]): 
 /** the rows a shelf calls equipped: the run's (a row equipped while a night
  *  waits is the next board's), or on a siege the profile's */
 export function equippedRows(c: Between): { paddle: PaddleKind; survivor: string } {
-  // never a ball: it is packed and spent
+  // never a ball: it is carried in a bag and spent
   return c.run.siege
     ? { paddle: paddleFor(c.profile), survivor: c.profile.survivor }
     : { paddle: c.run.paddleKind, survivor: c.run.bearer.id };

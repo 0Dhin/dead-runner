@@ -3,7 +3,7 @@ kind: screen
 title: Stats — W17
 status: current
 updated: 2026-09-25
-verified: fd5dccc7de
+verified: 269fc5781f
 figma: W17
 source:
   - src/ui/screens/between.ts#statsPage
@@ -18,7 +18,7 @@ sentence, never an empty box.
 **Top to bottom.**
 - Four tiles: nights, best night, boards, perfect boards.
 - YOUR NIGHTS: the last twenty as a spark of bars, the best lit amber.
-- *The pack*: balls played, fallen put down, the longest walk.
+- *The bag*: balls lost past the shield, fallen put down, the longest walk.
 - *The horde*: THE HORDE LEDGER — one proportional bar split by kind in
   the kinds' ring colours, a legend row per kind.
 - *Drops caught*: the three drawn as themselves.

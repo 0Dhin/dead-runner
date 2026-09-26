@@ -2,8 +2,8 @@
 kind: screen
 title: The find — W8
 status: current
-updated: 2026-09-24
-verified: a8d828b00f
+updated: 2026-09-25
+verified: d06c923c18
 figma: W8
 source:
   - src/ui/screens/draft.ts#theFind
@@ -18,7 +18,7 @@ with a flourish: a halo of two soft rings and nothing else.
 - *A find* or *A cache*.
 - THE THING FOUND: a shield or ball row marked `find` that is not yet
   owned, photographed big, with a *Shield* / *Ball* chip; with nothing left
-  to find, a CACHE of balls for the pack — or, with no ball but the
+  to find, a CACHE of balls for the bag — or, with no ball but the
   Standard, the duplicate's scrap.
 - One line: *Yours for good.* / *Home with you at dawn.* / *Banked.*
 - *Carry one into the next board*: a Segmented of the three drops (they

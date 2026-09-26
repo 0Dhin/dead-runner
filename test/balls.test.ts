@@ -407,7 +407,8 @@ describe('the burn verb', () => {
     const sim = on('standard');
     const z = strike(sim, 'walker');
     stepN(sim, ticks(1));
-    expect(sim.ball.burnTicks).toBe(0);
+    expect(sim.ball.ignites).toBe(false);
+    expect(sim.fire.ticks).toBe(0);
     expect(z.burnUntil).toBe(0);
   });
 
@@ -422,7 +423,7 @@ describe('the burn verb', () => {
     expect(burning(sim, z)).toBe(true);
     expect(z.burnGen).toBe(0);
     expect(z.burnUntil - lit).toBeCloseTo(ticks(row.seconds), -1);
-    expect(sim.ball.burnTicks).toBe(ticks(row.seconds));
+    expect(sim.fire.ticks).toBe(ticks(row.seconds));
   });
 
   it('the fire ticks whole points and puts a walker down inside its burn, with no drop', () => {

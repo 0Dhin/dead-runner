@@ -73,13 +73,16 @@ the reason.
   person's name, and a siege folds no traits.
 - Hands are the floor every shield climbs from; a fall loses the shield to
   the fallen; the marks are a row's own upgrades, measured under a third.
-- Paddle is the code's word, shield is the player's.
+- Paddle is the code's word, shield is the player's; pack the code's, bag
+  the player's.
 
 **The night and the meta** — [night-and-board](docs/systems/night-and-board.md), [run](docs/systems/run.md), [stash-and-fallen](docs/systems/stash-and-fallen.md), [economy](docs/systems/economy-and-contracts.md)
 - A night is a place at a difficulty and its levels are a table; a night is
   a layered DAG of one or two, a fork is a diamond; a difficulty is zombies.
 - Scrap buys progression in the story and never on a ranked board.
-- A ball is a thing spent; the stash is settled only when a night is banked;
+- A survivor carries a shield, a bag and the ball a night opens with; a ball
+  is spent when it is lost, never by being played, and switched on the
+  shield before a serve; the stash is settled only when a night is banked;
   a night that ends early leaves whoever went out on the road, missing and
   then turned (a machine scrapped); a wound is a life, and rest or scrap
   heals it; every survivor holds their own kit and picking a survivor is

@@ -3,7 +3,7 @@ kind: screen
 title: Dawn — W11
 status: current
 updated: 2026-09-25
-verified: c74512abe8
+verified: 74ceaa9a9f
 figma: W11
 source:
   - src/ui/screens/run.ts#dawn
@@ -29,7 +29,7 @@ spent on it.
 - *The road you walked*: a row per board with its stars.
 - *What outlives it* — or *What you carry* when the dawn can walk on: the
   scrap banked with where it came from (`incomeLine`), the stash or the
-  pack, the recovered fallen.
+  bag, the recovered fallen.
 - The foot, pinned: **Walk on to the Park** over *Go home and bank it*, or
   **Play it again** over *Home*.
 

@@ -8,9 +8,9 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG, type BallKind } from '../src/config.ts';
 import { Run, plainBearer } from '../src/meta/run.ts';
 import { Sim } from '../src/sim/sim.ts';
-import { SAVE_VERSION, buyBalls, buyLook, emptyProfile, endsEarly, fallenIn, grantStarters, noBalls, packFor, paintOf, buyMark, buyPack, heldPaddles, markPrice, packSlots, paddleFor, read, recordNight, reliefHolds, replacePrice, replaceShield, spend, unlockedPacks, walkOn, walkTo, wearLook, wearPack, type Profile, withKit, packKindFor, kitOf, heldBy, kitForRun } from '../src/meta/profile.ts';
+import { SAVE_VERSION, bagOf, ballFor, buyBalls, buyLook, emptyProfile, freeStock, kitSet, endsEarly, fallenIn, grantStarters, noBalls, packFor, paintOf, buyMark, buyPack, heldPaddles, markPrice, packSlots, paddleFor, read, recordNight, reliefHolds, replacePrice, replaceShield, spend, unlockedPacks, walkOn, walkTo, wearLook, wearPack, type Profile, withKit, packKindFor, kitOf, heldBy, kitForRun } from '../src/meta/profile.ts';
 import { dailyKit } from '../src/meta/kit.ts';
-import { IDLE, autoRun, cal } from './helpers.ts';
+import { IDLE, autoRun, cal, loseRally } from './helpers.ts';
 
 const S = CONFIG.stash;
 const fresh = (): Profile => ({ ...emptyProfile(), full: true });
@@ -77,20 +77,23 @@ describe('the stash', () => {
 });
 
 describe('a night and its pack', () => {
-  it('a ball is spent by being played, won or lost, and the next board is the Standard until one is picked', () => {
+  it('a ball is spent by being lost, never by being played: a board cleared with it keeps it in play', () => {
     const run = new Run({ place: 'street', tier: 'easy', seed: 3, ball: 'frost', pack: pack({ frost: 2 }) });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     expect(sim.ballKind).toBe('frost');
+    expect(sim.bagged).toBe(true);
+    // the reference never misses a ball
     autoRun(sim, 300, (s) => s.phase === 'cleared' || s.phase === 'over');
+    expect(sim.phase).toBe('cleared');
     run.finish(sim);
-    expect(run.carried.frost).toBe(1);
-    expect(run.spent).toBe(1);
-    expect(run.ballKind).toBe('standard');
+    expect(run.carried.frost).toBe(2);
+    expect(run.spent).toBe(0);
+    expect(run.ballKind).toBe('frost');
   });
 
   it('dawn brings home what is left of the pack; the stash loses only what was played', () => {
     const p = { ...fresh(), owned: ['frost'], granted: ['frost'] as BallKind[], stock: pack({ frost: 5 }) };
-    const run = new Run({ place: 'street', tier: 'easy', seed: 3, pack: packFor(p, pack({ frost: 3 })) });
+    const run = new Run({ place: 'street', tier: 'easy', seed: 3, pack: pack({ frost: 3 }) });
     run.carried.frost = 1;
     run.spent = 2;
     run.outcome = 'dawn';
@@ -131,10 +134,11 @@ describe('a night and its pack', () => {
     expect(out.fallen!.balls.frost).toBe(2);
   });
 
-  it('giving up mid-board spends the ball the board was in play on', () => {
+  it('giving up mid-board spends what the board has lost, and the fallen carries the rest', () => {
     const run = new Run({ place: 'street', tier: 'easy', seed: 3, ball: 'frost', pack: pack({ frost: 2 }) });
     const sim = new Sim(run.seed, run.board(), run.ledger());
     for (let i = 0; i < 120; i++) sim.step(IDLE);
+    loseRally(sim);
     run.leave(sim);
     expect(run.carried.frost).toBe(1);
     expect(run.spent).toBe(1);
@@ -307,7 +311,8 @@ describe('the trader', () => {
   });
 
   it('is paid out of the night’s scrap, never on credit, and pips only where there is room', () => {
-    const poor = atStall(10);
+    // a ball costs about a board's pay, so under its price
+    const poor = atStall(CONFIG.stash.price.frost - 1);
     const wares = poor.wares(['frost']);
     wares.forEach((w, i) => expect(poor.buy(w, i)).toBe(false));
     const run = atStall(500);
@@ -581,14 +586,14 @@ describe('the marks and the pack', () => {
   it('the pack worn says how many a night carries; the satchel to begin, the rest earned', () => {
     const p = fresh();
     expect(unlockedPacks(p)).toEqual(['satchel']);
-    expect(packSlots(p)).toBe(3);
+    expect(packSlots(p)).toBe(1);
     expect(wearPack(p, 'rucksack')).toBe(p);
     const bought = buyPack({ ...p, scrap: 2000 }, 'rucksack');
     expect(packKindFor(bought)).toBe('rucksack');
-    expect(packSlots(bought)).toBe(6);
-    expect(packSlots(wearPack(bought, 'satchel'))).toBe(3);
+    expect(packSlots(bought)).toBe(3);
+    expect(packSlots(wearPack(bought, 'satchel'))).toBe(1);
     // a worn pack the save no longer earns falls back to the satchel
-    expect(packSlots(read({ v: 4, packKind: 'rucksack' }))).toBe(3);
+    expect(packSlots(read({ v: 4, packKind: 'rucksack' }))).toBe(1);
     // and the run keeps the slots it was packed with
     const run = new Run({ place: 'street', tier: 'easy', seed: 3, slots: 6 });
     expect(Run.restore(viaJson(run.save()))!.run.slots).toBe(6);
@@ -614,13 +619,13 @@ describe('every survivor holds their own kit', () => {
     expect(kitOf(p, a).paddle).toBe('hands');
     expect(paddleFor(p, k)).toBe('net');
     expect(paddleFor(p)).toBe('hands'); // the first is going out
-    expect(packSlots(p, k)).toBe(4);
-    expect(packSlots(p, a)).toBe(3);
+    expect(packSlots(p, k)).toBe(2);
+    expect(packSlots(p, a)).toBe(1);
     expect(packFor(p, undefined, k).frost).toBe(2);
     expect(packFor(p, undefined, a).frost).toBe(0);
-    // the stash is one: the Keeper's two Frosts and the Sentry's are the same three
-    p = withKit(p, { pack: { ...noBalls(), frost: 3 } }, a);
-    expect(packFor(p, undefined, a).frost).toBe(3);
+    // the stash is one: the Keeper's two Frosts and the Sentry's are of the same three
+    p = withKit(p, { pack: { ...noBalls(), frost: 1 }, ball: 'frost' }, a);
+    expect(packFor(p, undefined, a).frost).toBe(2);
     expect(packFor(p, undefined, k).frost).toBe(2);
   });
 
@@ -638,7 +643,8 @@ describe('every survivor holds their own kit', () => {
     const run = new Run({ place: 'street', tier: 'easy', seed: 3 });
     run.takeKit(kitForRun(p, k));
     expect(run.paddleKind).toBe('net');
-    expect(run.slots).toBe(4);
+    // the bag's two and the one the night opens with
+    expect(run.slots).toBe(3);
     expect(run.carried.frost).toBe(2);
     // a night under way keeps what it went out with
     run.path.push(run.node);
@@ -647,21 +653,73 @@ describe('every survivor holds their own kit', () => {
     expect(run.carried.frost).toBe(2);
   });
 
-  it('an old save hands its one kit to the first of each role (v4 → v5 → v6), salvaged field by field', () => {
+  it('an old save hands its one kit to the first of each role (v4 → v5 → v6 → v7), salvaged field by field', () => {
     // (`granted`, or the read hands the row its starters and packs them
     // onto whoever is equipped, which is the stash's rule and not this test's)
     const old = read({ v: 4, owned: ['net', 'frost', 'backpack'], granted: ['frost'], paddle: 'net', packKind: 'backpack', pack: { frost: 2 }, stock: { frost: 5 } });
     const firstOf = (p: Profile, role: string): string => p.roster.find((x) => x.role === role)!.id;
     for (const role of ['sentry', 'keeper']) {
-      expect(kitOf(old, firstOf(old, role))).toEqual({ paddle: 'net', packKind: 'backpack', pack: { ...noBalls(), frost: 2 } });
+      // v7: the first ball packed is the one the night opens with
+      expect(kitOf(old, firstOf(old, role))).toEqual({ paddle: 'net', packKind: 'backpack', pack: { ...noBalls(), frost: 1 }, ball: 'frost' });
     }
     const bad = read({ v: 5, kits: { sentry: { paddle: 'excalibur', packKind: 42, pack: { frost: 'many', arc: 1 } }, keeper: null } });
-    expect(kitOf(bad, firstOf(bad, 'sentry'))).toEqual({ paddle: 'hands', packKind: 'satchel', pack: { ...noBalls(), arc: 1 } });
-    expect(kitOf(bad, firstOf(bad, 'keeper'))).toEqual({ paddle: 'hands', packKind: 'satchel', pack: noBalls() });
+    expect(kitOf(bad, firstOf(bad, 'sentry'))).toEqual({ paddle: 'hands', packKind: 'satchel', pack: noBalls(), ball: 'arc' });
+    expect(kitOf(bad, firstOf(bad, 'keeper'))).toEqual({ paddle: 'hands', packKind: 'satchel', pack: noBalls(), ball: 'standard' });
     // buying a pack wears it on the survivor going out, and nobody else
     const rich = { ...stocked(), scrap: 5000 };
     const bought = buyPack(rich, 'rucksack');
     expect(packKindFor(bought)).toBe('rucksack');
     expect(packKindFor(bought, k)).toBe('satchel');
+  });
+});
+
+// The kit as the pickers change it: a shield, a bag and the ball the night
+// opens with; a ball the stash cannot spare is bought by the tap that adds it.
+describe('a kit of three', () => {
+  const stocked = (): Profile => ({ ...fresh(), owned: ['frost', 'wildfire', 'backpack'], granted: ['frost', 'wildfire'], scrap: 100, stock: { ...noBalls(), frost: 2, wildfire: 0 } });
+
+  it('the ball a night opens with is reserved first, then the bag, as far as the stash holds them', () => {
+    let p = withKit(stocked(), { packKind: 'backpack', pack: { ...noBalls(), frost: 2 }, ball: 'frost' });
+    expect(ballFor(p)).toBe('frost');
+    expect(packFor(p).frost).toBe(2);
+    expect(bagOf(p).frost).toBe(1);
+    expect(kitForRun(p)).toMatchObject({ slots: 3, ball: 'frost' });
+    // with none left, the night opens with the Standard
+    p = { ...p, stock: noBalls() };
+    expect(ballFor(p)).toBe('standard');
+  });
+
+  it('a tap adds a ball the stash can spare for nothing, and buys one it cannot', () => {
+    const p = withKit(stocked(), { packKind: 'backpack' });
+    const one = kitSet(p, { pack: { ...noBalls(), frost: 1 } });
+    expect(one.scrap).toBe(100);
+    expect(bagOf(one).frost).toBe(1);
+    const bought = kitSet(one, { pack: { ...noBalls(), frost: 1, wildfire: 1 } });
+    expect(bought.scrap).toBe(100 - CONFIG.stash.price.wildfire);
+    expect(bought.stock.wildfire).toBe(1);
+    expect(bagOf(bought).wildfire).toBe(1);
+    // the ball slot the same way
+    const opened = kitSet(bought, { ball: 'wildfire' });
+    expect(opened.scrap).toBe(100 - 2 * CONFIG.stash.price.wildfire);
+    expect(ballFor(opened)).toBe('wildfire');
+    expect(packFor(opened).wildfire).toBe(2);
+  });
+
+  it('with the scrap short, or no room in the bag, nothing changes', () => {
+    const poor = withKit({ ...stocked(), scrap: 0 }, { packKind: 'backpack' });
+    expect(kitSet(poor, { pack: { ...noBalls(), wildfire: 1 } })).toBe(poor);
+    const p = stocked();
+    expect(kitSet(p, { pack: { ...noBalls(), frost: 2 } })).toBe(p);
+    expect(freeStock(p, 'frost')).toBe(2);
+    expect(freeStock(p, 'standard')).toBe(Infinity);
+  });
+
+  it('a new ball is played: the one opened with where that is the Standard, else one into the bag', () => {
+    const p = grantStarters({ ...fresh(), owned: ['frost'] });
+    expect(p.stock.frost).toBe(CONFIG.stash.starter);
+    expect(kitOf(p).ball).toBe('frost');
+    const q = grantStarters({ ...p, owned: ['frost', 'wildfire'] });
+    expect(kitOf(q).ball).toBe('frost');
+    expect(kitOf(q).pack.wildfire).toBe(1);
   });
 });

@@ -443,7 +443,7 @@ function dawn(v: View, best: number, a: RunActions): Screen {
         c.reveal(sectionHeader({ title: v.walk ? 'What you carry' : 'What outlives it' }), 1850),
         c.reveal(ledger([
           [v.walk ? 'Scrap' : 'Scrap banked', scrap(run.scrap + run.carriedScrap), run.carriedScrap > 0 ? `${num(run.carriedScrap)} carried in · ${incomeLine(run)}` : incomeLine(run)],
-          ...(packLine(run.carried) ? [[v.walk ? 'Your pack' : 'Back in the stash', packLine(run.carried)] as [string, string]] : []),
+          ...(packLine(run.carried) ? [[v.walk ? 'Your bag' : 'Back in the stash', packLine(run.carried)] as [string, string]] : []),
           ['Put down', num(run.totals.kills)],
           ['Time on the boards', `${Math.round(run.totals.ticks / CONFIG.sim.hz / 60)} min`],
           ['Best night', num(best)],
@@ -522,7 +522,7 @@ function cleared(v: View, a: RunActions): Screen {
     // the fallen put down on this board: the pack is back; someone holding
     // out on it: they are coming home
     ...(sim.stats.fallen === 1 && run.recovered
-      ? [c.reveal(el('div', { class: 'run__contract t-subhead', text: `Your pack is back${pack ? ` · ${pack}` : ''}` }), 2300)]
+      ? [c.reveal(el('div', { class: 'run__contract t-subhead', text: `Your bag is back${pack ? ` · ${pack}` : ''}` }), 2300)]
       : []),
     ...(run.rescued && run.recovered && run.fallen?.depth === run.node.depth
       ? [c.reveal(el('div', { class: 'run__contract t-subhead', text: `${v.onRoad ? shortName(v.onRoad) : 'Your fallen'} held out · coming home${back ? ` with ${back}` : ''}` }), 2300)]

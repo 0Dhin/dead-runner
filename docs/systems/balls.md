@@ -2,10 +2,11 @@
 kind: system
 title: The balls
 status: current
-updated: 2026-09-24
-verified: 029efa22d3
+updated: 2026-09-25
+verified: 9ca1135498
 source:
   - src/config/balls.ts#BALLS
+  - src/sim/sim.ts#Sim.useBall
   - src/sim/sim.ts#Sim.zombieContact
   - src/sim/sim.ts#Sim.shatter
   - src/sim/sim.ts#Sim.arc
@@ -23,7 +24,7 @@ rows), and every row is a SIDEGRADE of the Standard: it changes the skill
 being tested — pace, control, momentum, placing the killing blow,
 patience, a mirrored geometry — and never the player's strength, which
 stays in the perks and the marks. Each is the right ball for some kinds of
-board and the wrong one for others, which is what makes a pack a plan
+board and the wrong one for others, which is what makes a bag a plan
 ([stash](stash-and-fallen.md)).
 
 ## The shape
@@ -32,11 +33,16 @@ board and the wrong one for others, which is what makes a pack a plan
   (`Earned`), `good`, the sim's numbers (`damage`, `vs`, `speed`, `cap`,
   `knock`, `gain`, `drops`), its verbs, and its look, which is
   [the ball rig's](render-ball-and-vfx.md).
-- **The sim copies the row once**, at `startBoard`, onto `Sim.ball`, each
-  number times its dial in the run's bag (`RunMods`). A zero skips a
-  verb's pass whole. Every ball on a board is the same row: `serve` hands
-  out `ballKind` and a split inherits its parent. `CONFIG.ball.r` is the
-  hit shape for every row; stretch, roll and squash are presentation.
+- **The sim copies the row** as it is put in play (`useBall`: at a board's
+  opening, and when a loss or a switch puts in another), onto `Sim.ball`,
+  each number times its dial in that kind's bag of numbers (`RunMods`). A
+  zero skips a verb's pass whole. Every ball in play is the same row:
+  `serve` hands out `ballKind` and a split inherits its parent. A FIRE's and
+  a CHILL's numbers are the last burning or chilling row's (`Sim.fire`,
+  `Sim.chillPace`), kept when a switch puts in one without, so what is
+  alight burns on and what is slowed stays slow; what a hit does is the
+  ball in play's. `CONFIG.ball.r` is the hit shape for every row; stretch,
+  roll and squash are presentation.
 
 ## The verbs
 
@@ -66,16 +72,16 @@ still reads as itself.
 `BallDef.good` names what a board's preview SAYS — `brutes`, `runners`,
 `crowd`, `sparse`, `dark`, `hazard` — and `goodOn(ball, node, board)` in
 `meta/board.ts` reads it against a board. Only what is MEASURED goes in
-`good`. The per-board picker and the preview say *Good here*. The boards
+`good`. The preview says *Good here* of what the bag holds. The boards
 are made what they are called by `board.lean` ([night and board](night-and-board.md)).
 
 ## Earning, spending, growing
 
 A row is unlocked once, then every row but the Standard is a COUNT in the
-stash, spent by being played ([stash](stash-and-fallen.md)). Its two
-marks deepen its own verb for the boards played on it
+stash, spent by being lost past the shield ([stash](stash-and-fallen.md)).
+Its two marks deepen its own verb while it is in play
 ([marks](../measurements/marks.md)); a perk for one ball
-(`PerkDef.ball`) is dealt only while the pack holds it.
+(`PerkDef.ball`) is dealt only while the bag holds it.
 
 ## The rules it keeps
 

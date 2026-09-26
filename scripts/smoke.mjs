@@ -630,8 +630,7 @@ async function main() {
     await page.waitForTimeout(200);
     await tap('[data-act="primary"]'); // Play → loadout
     await page.waitForTimeout(250);
-    // the strip's second slot is the shield's (survivor, shield, pack, the
-    // pack's slots)
+    // the strip's second slot is the shield's (survivor, shield, bag, ball)
     const slot = await page.locator('.sh-layer:last-child .k-slots .k-slot:nth-child(2)').innerText();
     check(slot.includes('The Blade'), 'the loadout\'s shield slot names it', slot.replace(/\s+/g, ' '));
     await tap('[data-act="primary"]'); // Into the night
@@ -1167,12 +1166,12 @@ async function main() {
     check(folded.note === null && !!folded.siege && folded.siege.best >= (note?.score ?? 1) && folded.siege.runs >= 1,
       'the next boot banks it as a run that ended where it stood, and clears the note', JSON.stringify(folded));
 
-    // ── the roguelike: a ball packed, spent by being played, a
-    // night given up — which is falling — and the fallen met the next night
-    // and put down. The stash is settled only when a night is banked, the
-    // debit is the board the sim actually played, and a fallen is one more
-    // body on its layer's board: all things only a whole app across its own
-    // screens can say together
+    // ── the roguelike: a night opened on the kit's ball, switched on the
+    // shield from the HUD while it waits, a night given up — which is falling
+    // — and the fallen met the next night. The stash is settled only when a
+    // night is banked, a ball is spent only by being lost, and the bag goes
+    // with the fallen: all things only a whole app across its own screens
+    // can say together
     // in a context of its own: nothing an earlier stretch left on the disk
     // or in memory may reach it
     {
@@ -1198,17 +1197,27 @@ async function main() {
     await page.locator('.sh-layer:last-child .k-btn').filter({ hasText: 'Play' }).first().click();
     await page.waitForTimeout(250);
     s = await state();
-    check(s.screen === 'loadout' && s.carried.frost === 2, 'the night packs what was packed last, as far as the stash holds it', `screen=${s.screen} carried=${JSON.stringify(s.carried)}`);
-    await page.locator('.sh-layer:last-child .k-row--navigation').filter({ hasText: 'Ball' }).first().click();
-    await page.waitForTimeout(250);
-    await page.locator('.sh-layer:last-child .k-tile').filter({ hasText: 'Frost' }).first().click();
-    await page.waitForTimeout(250);
+    // an old save's two Frosts: the first is the ball the night opens with,
+    // the second the satchel's one
+    check(s.screen === 'loadout' && s.carried.frost === 2, 'the night takes the kit, the ball it opens with and the bag, as far as the stash holds them', `screen=${s.screen} carried=${JSON.stringify(s.carried)}`);
     await tap('[data-act="primary"]'); // Into the night
     await page.waitForTimeout(300);
     s = await state();
-    check(s.ball === 'frost' && s.screen === null, 'the first board is played on the ball picked for it', `ball=${s.ball} screen=${s.screen}`);
-    // give it up from the pause sheet: the board was in play on a Frost, so
-    // that ball is spent, and the other stays on the road with the fallen
+    check(s.ball === 'frost' && s.screen === null, 'the first board opens on the kit\'s ball', `ball=${s.ball} screen=${s.screen}`);
+    // the ball waits on the shield: the HUD's ball is live, and a tap on it
+    // switches to the next the bag holds — the Standard, with only Frosts
+    const live = await page.evaluate(() => { const b = document.querySelector('.hud__ball'); return b && !b.hidden && !b.disabled; });
+    check(live === true, 'while the ball waits the HUD\'s ball can be tapped', `live=${live}`);
+    await page.click('.hud__ball');
+    await page.waitForTimeout(200);
+    s = await state();
+    check(s.ball === 'standard', 'a tap on it switches the waiting ball for the next the bag holds', `ball=${s.ball}`);
+    await page.click('.hud__ball');
+    await page.waitForTimeout(200);
+    s = await state();
+    check(s.ball === 'frost' && s.carried.frost === 2, 'and back round to the Frost, nothing spent by a switch', `ball=${s.ball} carried=${JSON.stringify(s.carried)}`);
+    // give it up from the pause sheet: nothing was lost past the shield, so
+    // nothing is spent, and the bag stays on the road with the fallen
     await page.evaluate(() => { __zb.hold(true); __zb.step(120); });
     await page.keyboard.press('Escape');
     await page.waitForTimeout(250);
@@ -1217,8 +1226,8 @@ async function main() {
     await tap('[data-act="primary"]');
     await page.waitForTimeout(300);
     let saved = await page.evaluate(() => JSON.parse(localStorage.getItem('zb.profile') ?? '{}'));
-    check(saved.stock?.frost === 1 && saved.fallen?.place === 'street' && saved.fallen?.depth === 0 && saved.fallen?.balls?.frost === 1,
-      'giving up is falling: the ball played is spent, the one still packed is on the fallen', JSON.stringify({ stock: saved.stock, fallen: saved.fallen }));
+    check(saved.stock?.frost === 1 && saved.fallen?.place === 'street' && saved.fallen?.depth === 0 && saved.fallen?.balls?.frost === 2,
+      'giving up is falling: nothing lost is nothing spent, and the bag is on the fallen', JSON.stringify({ stock: saved.stock, fallen: saved.fallen }));
     // …and the next night in that place finds them holding out on that board
     await page.goto(`${server.url}/?place=street&keep&seed=7`);
     await page.waitForFunction(() => window.__zb !== undefined);
@@ -1241,7 +1250,7 @@ async function main() {
     await page.waitForTimeout(1300);
     s = await state();
     check(s.rescued === true && s.recovered === true, 'and they are brought home with what they carried', `rescued=${s.rescued} recovered=${s.recovered} screen=${s.screen}`);
-    // the pack comes home when the night is banked: give it up to bank it
+    // the bag comes home when the night is banked: give it up to bank it
     await page.keyboard.press('Escape').catch(() => {});
     await page.evaluate(() => window.__zb.state());
     await page.goto(`${server.url}/?place=street&keep&seed=7`);

@@ -233,9 +233,9 @@ describe('a perk for one ball', () => {
     const run = new Run({ place: 'street', tier: 'easy', seed: 5, ball: 'wildfire', pack: { ...noBalls(), wildfire: 2 } });
     run.perks.push('kindling');
     const on = new Sim(run.seed, run.board(), run.ledger());
-    expect(on.ball.burnTicks).toBe(Math.round(CONFIG.balls.wildfire.burn!.seconds * 1.5 * CONFIG.sim.hz));
+    expect(on.fire.ticks).toBe(Math.round(CONFIG.balls.wildfire.burn!.seconds * 1.5 * CONFIG.sim.hz));
     const off = new Sim(run.seed, run.board(), { ...run.ledger(), ball: 'standard' });
-    expect(off.ball.burnTicks).toBe(0);
+    expect(off.fire.ticks).toBe(0);
   });
 
   it('Pack rat is one more of every ball the pack still holds', () => {

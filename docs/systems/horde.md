@@ -2,8 +2,8 @@
 kind: system
 title: The horde
 status: current
-updated: 2026-09-24
-verified: f757e7d1ef
+updated: 2026-09-25
+verified: 137e38ad1b
 source:
   - src/config/zombies.ts#ZOMBIES
   - src/config/zombies.ts#HORDE

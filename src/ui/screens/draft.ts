@@ -132,7 +132,7 @@ export function theFind(run: Run, owned: readonly string[], mine: readonly BallK
           : cache
             ? el('div', 'dr-item', ballArt(cache.ball, true), el('div', 'dr-item__text',
               el('h1', { class: 'dr__title t-large-title', text: `${CONFIG.balls[cache.ball].name} ×${cache.n}` }),
-              chip('Into the pack', 'tint'),
+              chip('Into the bag', 'tint'),
             ))
             : el('h1', { class: 'dr__title t-large-title' }, scrap(paid)),
         el('p', {
@@ -170,7 +170,7 @@ function wareRow(run: Run, w: Ware, i: number, a: TraderActions): HTMLElement {
   const bought = run.bought.includes(i);
   const art = w.kind === 'balls' ? ballArt(w.ball) : w.kind === 'drop' ? dropArt(w.drop) : el('span', 'dr-ware__pips', ...Array.from({ length: w.n }, () => el('i')));
   const title = wareName(w);
-  const line = w.kind === 'balls' ? `Into the pack. ${CONFIG.balls[w.ball].hook}` : w.kind === 'pips' ? 'Back on the shield, now.' : 'Falls at the next board’s opening.';
+  const line = w.kind === 'balls' ? `Into the bag. ${CONFIG.balls[w.ball].hook}` : w.kind === 'pips' ? 'Back on the shield, now.' : 'Falls at the next board’s opening.';
   const why = run.canBuy(w, i) ? null
     : bought ? 'Bought'
       : w.price > run.scrap ? `${num(w.price - run.scrap)} short`

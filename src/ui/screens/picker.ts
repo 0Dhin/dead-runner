@@ -1,18 +1,18 @@
 // W4 The picker — one sheet for every choice about what is carried: a
-// survivor, a shield, the pack, a board's ball (docs/screens/picker.md). The
-// rows as tiles, a title, a count where due, and for the pack its slots
-// across the top. Tapping a picture picks it. Every slot on the loadout and a
-// survivor's page opens one of these.
+// survivor, a shield, the bag's balls, the ball a night opens with
+// (docs/screens/picker.md). The rows as tiles, a title, a count where due,
+// and for the bag its slots across the top. Tapping a picture picks it; a
+// ball the stash cannot spare is bought by the same tap. Every slot on the
+// loadout and a survivor's page opens one of these.
 
-import { CONFIG, type BallKind } from '../../config.ts';
-import { type Profile, packKindFor, unlockedBalls } from '../../meta/profile.ts';
+import { BALL_KINDS, CONFIG, type BallKind } from '../../config.ts';
+import { type KitPatch, type Profile, ballFor, bagOf, freeStock, packKindFor, packSlots, unlockedBalls } from '../../meta/profile.ts';
 import type { Run } from '../../meta/run.ts';
-import type { NightNode } from '../../meta/night.ts';
-import { el } from '../el.ts';
 import { num } from '../format.ts';
-import { footnote, sheetBody, slots, tile, type SlotOpts } from '../kit/index.ts';
-import type { Screen } from '../shell.ts';
-import { ballArt, packTiles, packedCount, packedList, paddleTiles, type BallActions, type PaddleActions, type SurvivorActions } from './loadout.ts';
+import { el } from '../el.ts';
+import { footnote, priced, sheetBody, slots, tile, type SlotOpts } from '../kit/index.ts';
+import type { Screen, Shell } from '../shell.ts';
+import { ballArt, packedCount, packedList, paddleTiles, type PaddleActions, type SurvivorActions } from './loadout.ts';
 import { survivorTiles } from './people.ts';
 
 interface PickerOpts {
@@ -51,43 +51,41 @@ export const choosePaddle = (run: Run, profile: Profile, a: PaddleActions & { on
 export const chooseSurvivor = (run: Run, profile: Profile, a: SurvivorActions & { onClose(): void }): Screen =>
   pickerSheet({ id: 'survivor', title: 'Who goes out', tiles: survivorTiles(profile, run.bearer.id, a), note: 'A wound is a life short, and heals a night someone else goes out.', onClose: a.onClose });
 
-/** the ball for one board, off what is packed; `node` lets a ball right for it
- *  say so (none on the road's loadout, where the next road is not chosen) */
-export const chooseBallFor = (node?: NightNode) => (run: Run, _profile: Profile, a: BallActions & { onClose(): void }): Screen =>
-  pickerSheet({ id: 'ball', title: node ? `Ball for the ${CONFIG.night.types[node.type].label}` : 'Ball for the next board', tiles: packTiles(run, a, node), onClose: a.onClose });
-
-export interface PackPickerActions {
-  /** the pack as it should be after a tap: one more of a row, or one fewer */
-  onChange(next: Record<BallKind, number>): void;
-  onClose(): void;
-  /** is this ball the right one for the board ahead (`goodOn`) */
-  good?: ((kind: BallKind) => boolean) | undefined;
+/** A ball as a picker's tile: how many the stash can still spare, or what
+ *  one costs where it cannot (the tap buys it); `picked` wears the badge. */
+function stockTile(profile: Profile, k: BallKind, who: string, picked: boolean, onTap: (() => void) | undefined): HTMLElement {
+  const def = CONFIG.balls[k];
+  const free = freeStock(profile, k, who);
+  const price = CONFIG.stash.price[k];
+  const note: string | Node = k === 'standard' ? 'Never runs out'
+    : free > 0 ? `${num(free)} in the stash`
+      : priced('Buy', price).label;
+  const can = k === 'standard' || free > 0 || profile.scrap >= price;
+  return tile({
+    name: def.name, line: def.hook, art: ballArt(k),
+    state: picked ? 'equipped' : 'owned', badge: picked ? 'Picked' : undefined,
+    note, noteTone: picked ? 'state' : undefined,
+    onTap: can && !picked ? onTap : undefined,
+  });
 }
 
-/** The pack picker: the slots across the top, each tapped out; every ball row
- *  that is yours below, tapped in while there is room and stock. */
-export function packPicker(pack: Record<BallKind, number>, profile: Profile, size: number, a: PackPickerActions, who: string = profile.survivor): Screen {
-  const packed = packedCount(pack);
+export interface PackPickerActions {
+  /** the bag as it should be after a tap: one more of a ball, or one fewer */
+  onChange(next: Record<BallKind, number>): void;
+  onClose(): void;
+}
+
+/** The bag picker: its slots across the top, each tapped out; every ball
+ *  that is yours below, tapped in while there is room. */
+export function packPicker(bag: Record<BallKind, number>, profile: Profile, size: number, a: PackPickerActions, who: string = profile.survivor): Screen {
+  const packed = packedCount(bag);
   const room = size - packed;
   const mine = unlockedBalls(profile).filter((k) => k !== 'standard');
-  const items: SlotOpts[] = packedList(pack).map((k) => ({
-    art: ballArt(k), name: CONFIG.balls[k].name, onTap: () => a.onChange({ ...pack, [k]: pack[k] - 1 }),
+  const items: SlotOpts[] = packedList(bag).map((k) => ({
+    art: ballArt(k), name: CONFIG.balls[k].name, onTap: () => a.onChange({ ...bag, [k]: bag[k] - 1 }),
   }));
   for (let i = items.length; i < size; i++) items.push({ art: null, name: 'Empty', empty: true });
-  const tiles = mine.map((k) => {
-    const def = CONFIG.balls[k];
-    const have = profile.stock[k];
-    const inPack = pack[k];
-    const can = room > 0 && inPack < have;
-    const good = a.good?.(k) ?? false;
-    const count = have === 0 ? 'None in the stash' : inPack > 0 ? `${num(inPack)} packed · ${num(have - inPack)} left` : `${num(have)} in the stash`;
-    return tile({
-      name: def.name, line: def.hook, state: 'owned', art: ballArt(k),
-      note: good ? `Good here · ${count}` : count,
-      noteTone: good ? 'tint' : undefined,
-      onTap: can ? () => a.onChange({ ...pack, [k]: inPack + 1 }) : undefined,
-    });
-  });
+  const tiles = mine.map((k) => stockTile(profile, k, who, false, room > 0 ? () => a.onChange({ ...bag, [k]: bag[k] + 1 }) : undefined));
   return pickerSheet({
     id: 'pack',
     title: CONFIG.stash.packs[packKindFor(profile, who)].name,
@@ -95,9 +93,41 @@ export function packPicker(pack: Record<BallKind, number>, profile: Profile, siz
     slots: slots(items),
     tiles,
     note: mine.length
-      ? 'Tap a ball to pack it, and a packed one to take it out. More are bought at the Camp.'
+      ? 'Tap a ball to put it in the bag, and one in the bag to take it out. A ball lost past the shield is gone.'
       : 'The Standard never runs out. Other balls are earned, bought or found, and come with a few to start.',
     edits: true,
     onClose: a.onClose,
   });
+}
+
+export interface BallPickerActions {
+  /** the ball the night opens with: bought first where the stash has none */
+  onPick(kind: BallKind): void;
+  onClose(): void;
+}
+
+/** The ball slot's picker: the Standard and every ball that is yours. */
+export function ballPicker(profile: Profile, a: BallPickerActions, who: string = profile.survivor): Screen {
+  const now = ballFor(profile, who);
+  const tiles = BALL_KINDS.filter((k) => unlockedBalls(profile).includes(k))
+    .map((k) => stockTile(profile, k, who, k === now, () => a.onPick(k)));
+  return pickerSheet({ id: 'ball', title: 'Open the night with', tiles, onClose: a.onClose });
+}
+
+/** The bag's picker for someone's kit, pushed and redrawn in place on every
+ *  tap; `done` once it is put away. The Camp's and the loadout's alike. */
+export function openBag(shell: Shell, profile: () => Profile, who: string, set: (patch: KitPatch) => void, done: () => void): void {
+  const sheet = (): Screen => packPicker(bagOf(profile(), who), profile(), packSlots(profile(), who), {
+    onChange(next) { set({ pack: next }); shell.replace(sheet); },
+    onClose() { shell.pop(); done(); },
+  }, who);
+  shell.push(sheet);
+}
+
+/** …and the ball slot's, put away by the pick */
+export function openBall(shell: Shell, profile: () => Profile, who: string, set: (patch: KitPatch) => void, done: () => void): void {
+  shell.push(() => ballPicker(profile(), {
+    onPick(kind) { set({ ball: kind }); shell.pop(); done(); },
+    onClose() { shell.pop(); done(); },
+  }, who));
 }

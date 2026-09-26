@@ -364,7 +364,7 @@ export type SoundKey =
   | 'catchPanel' | 'catchOak' | 'catchMattress' | 'catchHands' | 'holdHands'
   | 'wallHit' | 'plankHit' | 'plankBreak'
   | 'bodyHit' | 'fall' | 'fallVoid' | 'breach' | 'lifeLost' | 'moan' | 'roar'
-  | 'blast' | 'ignite' | 'burn' | 'burnOut' | 'arc' | 'surge' | 'rift' | 'pulse' | 'dive' | 'bash'
+  | 'blast' | 'ignite' | 'burn' | 'burnOut' | 'arc' | 'surge' | 'rift' | 'pulse' | 'dive' | 'bash' | 'swap'
   | 'drop' | 'catchMulti' | 'catchPierce' | 'catchBlast' | 'pierceEnd'
   | 'serve' | 'launch' | 'ballLost' | 'ballDown' | 'cleared' | 'over'
   | 'step' | 'stepLight' | 'servo' | 'streak' | 'wave' | 'rest' | 'recover'
@@ -901,6 +901,17 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     gain: 0.7, voices: 2, priority: 6, coalesce: 0.08, send: 0.25, spatial: true,
     velocity: NO_V, jitter: J,
   },
+  /** a waiting ball switched: a flick up and the shield's knock, small,
+   *  since it is the player's own tap */
+  swap: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'tone', wave: 'triangle', freq: 520, to: 780, glide: 0.06, attack: 0.002, gain: 0.35, decay: 0.08 },
+      { kind: 'modal', material: 'shield', excite: 0.004, gain: 0.25, decay: 0.06 },
+    ],
+    gain: 0.5, voices: 1, priority: 5, coalesce: 0.08, send: 0.2, spatial: true,
+    velocity: NO_V, jitter: J,
+  },
   /** the Keeper's dive: the air of it, the body landing, the shield scraping */
   dive: {
     bus: 'sfx',
@@ -1125,6 +1136,8 @@ export const EVENTS: Record<EventKind, SoundKey | null> = {
   enter: null, commit: null, near: null, breach: 'breach', ballLost: null, lifeLost: 'lifeLost',
   drop: 'drop', catch: null, pierceEnd: 'pierceEnd',
   pulse: 'pulse', dive: 'dive', bash: 'bash',
+  // a ball spent is already heard as the ball lost
+  spent: null, swap: 'swap',
   gapCrack: 'plankHit', gapBreak: 'plankBreak', fall: 'fall',
   ignite: 'ignite', burn: 'burn', burnOut: 'burnOut',
   arc: 'arc', surge: 'surge', rift: 'rift',

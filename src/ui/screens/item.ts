@@ -5,16 +5,16 @@
 // sidegrade, so a delta is quiet ink, never green or red. A change here
 // redraws the whole stack under it (`stackOf`).
 
-import { BALL_KINDS, CONFIG, DROP_KINDS, PACK_KINDS, ZOMBIE_TYPES, marksOf, type BallDef, type BallGood, type BallKind, type Earned, type PaddleDef, type PaddleKind, type PerkTier } from '../../config.ts';
-import { buyBalls, buyLook, buyMark, buyPack, markPrice, packFor, packSlots, paddleFor, replacePrice, replaceShield, spend, unlockedBalls, unlockedPacks, wearLook, wearPack, unlockedPaddles, heldFor, unlockedPlaces, withKit, packKindFor } from '../../meta/profile.ts';
+import { CONFIG, DROP_KINDS, PACK_KINDS, ZOMBIE_TYPES, marksOf, type BallDef, type BallGood, type BallKind, type Earned, type PaddleDef, type PaddleKind, type PerkTier } from '../../config.ts';
+import { bagOf, ballFor, buyLook, buyMark, buyPack, markPrice, packSlots, paddleFor, replacePrice, replaceShield, spend, unlockedBalls, unlockedPacks, wearLook, wearPack, unlockedPaddles, heldFor, unlockedPlaces, withKit, packKindFor } from '../../meta/profile.ts';
 import type { RowRecord } from '../../meta/record.ts';
 import { standColour } from '../art.ts';
 import { el } from '../el.ts';
-import { cssHex, num } from '../format.ts';
+import { count, cssHex, num } from '../format.ts';
 import { type SlotOpts, type TabId, type Tone, button, chip, footnote, group, priced, row, scrap, sectionHeader, sheetBody, shortOf, slots } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
-import { ballArt, dropArt, packArt, packedList, paddleArt, perkGlyph, stashNote, wayIn, type PickActions, type WayIn } from './loadout.ts';
-import { choosePaddle, packPicker } from './picker.ts';
+import { ballArt, dropArt, packArt, packedCount, packedList, paddleArt, perkGlyph, stashNote, wayIn, type PickActions, type WayIn } from './loadout.ts';
+import { choosePaddle, openBag, openBall } from './picker.ts';
 import { betweenPage, equippedRows, openPage, stackOf, type Between, type Page } from './between-shell.ts';
 import { nearestPay, rowContracts, tabDots } from './contracts.ts';
 import './item.css';
@@ -215,13 +215,22 @@ function paintsSection(c: Between, here: Page[], k: PaddleKind): (Node | null)[]
  *  run's until it ends. A siege touches nobody's. */
 const kitInUse = (c: Between, who: string): boolean => !c.run.siege && who === c.run.bearer.id && (c.suspended !== null || c.run.leg > 0);
 
-/** the pack picker from a page; closing it redraws the page under it */
-function openPackPicker(c: Between, here: Page[], who: string): void {
-  const sheet = (): Screen => packPicker(packFor(c.profile, undefined, who), c.profile, packSlots(c.profile, who), {
-    onChange(next) { c.onPackSet(next, who); c.shell.replace(sheet); },
-    onClose() { c.shell.pop(); c.onProfile(c.profile, stackOf(here)); },
-  });
-  c.shell.push(sheet);
+/** a kit's bag or ball picker from a page: every change remembered, the
+ *  page under it redrawn when it is put away */
+const bagFrom = (c: Between, here: Page[], who: string): void =>
+  openBag(c.shell, () => c.profile, who, (patch) => c.onKitSet(patch, who), () => c.onProfile(c.profile, stackOf(here)));
+const ballFrom = (c: Between, here: Page[], who: string): void =>
+  openBall(c.shell, () => c.profile, who, (patch) => c.onKitSet(patch, who), () => c.onProfile(c.profile, stackOf(here)));
+
+/** the bag and the ball as a night takes them: the kit's before it, what is
+ *  left of them on the road (the ball in play is the slot's) */
+function carriedOf(c: Between, who: string): { bag: Record<BallKind, number>; ball: BallKind; size: number } {
+  const p = c.profile;
+  if (!kitInUse(c, who)) return { bag: bagOf(p, who), ball: ballFor(p, who), size: packSlots(p, who) };
+  const bag = { ...c.run.carried };
+  const ball = c.run.ballKind;
+  if (ball !== 'standard' && bag[ball] > 0) bag[ball]--;
+  return { bag, ball, size: Math.max(c.run.slots - 1, packedCount(bag)) };
 }
 
 /** a shield picked from a page's slot, for `who` (an id): tonight's while a
@@ -243,23 +252,23 @@ function equipPaddle(c: Between, here: Page[], kind: PaddleKind, who: string): v
   c.onProfile(withKit(c.profile, { paddle: kind }, who), stackOf(here));
 }
 
-/** the pack's slots, each the ball packed in it or empty — every one opens
- *  the pack picker; on the road a packed ball opens its page, backing to `back` */
-function packSlotItems(c: Between, here: Page[], pack: Record<BallKind, number>, size: number, who: string, back: string): SlotOpts[] {
-  const packed = packedList(pack);
+/** the bag's slots on its page: each opens the bag's picker, or on the
+ *  road the ball's page */
+function packSlotItems(c: Between, here: Page[], bag: Record<BallKind, number>, size: number, who: string, back: string): SlotOpts[] {
+  const packed = packedList(bag);
   const onRoad = kitInUse(c, who);
   const out: SlotOpts[] = [];
   for (let i = 0; i < size; i++) {
     const k = packed[i];
     out.push(k
-      ? { art: ballArt(k), name: CONFIG.balls[k].name, onTap: onRoad ? () => openPage(c, here, ballPage(k, { back, tab: 'camp' })) : () => openPackPicker(c, here, who) }
-      : { art: null, name: 'Empty', empty: true, ...(onRoad ? {} : { onTap: () => openPackPicker(c, here, who) }) });
+      ? { art: ballArt(k), name: CONFIG.balls[k].name, onTap: onRoad ? () => openPage(c, here, ballPage(k, { back, tab: 'camp' })) : () => bagFrom(c, here, who) }
+      : { art: null, name: 'Empty', empty: true, ...(onRoad ? {} : { onTap: () => bagFrom(c, here, who) }) });
   }
   return out;
 }
 
-/** The pack's page is the inventory: the tier worn, its slots, the stash as
- *  rows leading to the balls' pages, and the tiers. */
+/** The bag's page: the bag worn and its slots, where its balls are added,
+ *  taken out and bought (`openBag`), and the bags. */
 export const packPage = (from: From = FROM_CAMP, whose?: string): Page => (c, here) => {
   const p = c.profile;
   const open = unlockedPacks(p);
@@ -268,9 +277,7 @@ export const packPage = (from: From = FROM_CAMP, whose?: string): Page => (c, he
   const worn = packKindFor(p, who);
   const def = CONFIG.stash.packs[worn];
   const onRoad = kitInUse(c, who);
-  const pack = onRoad ? c.run.carried : packFor(p, undefined, who);
-  const size = onRoad ? c.run.slots : packSlots(p, who);
-  const mine = BALL_KINDS.filter((k) => k !== 'standard' && unlockedBalls(p).includes(k));
+  const { bag, size } = carriedOf(c, who);
   const tiers = PACK_KINDS.map((k) => {
     const t = CONFIG.stash.packs[k];
     const w = wayIn(t, p, open.includes(k), k === worn, false);
@@ -278,22 +285,17 @@ export const packPage = (from: From = FROM_CAMP, whose?: string): Page => (c, he
       : w.state === 'owned' ? button({ text: 'Wear', style: 'tinted', small: true, onTap: () => c.onProfile(wearPack(p, k, who), stackOf(here)) })
         : w.canBuy ? button({ ...priced(null, t.cost!), style: 'tinted', small: true, onTap: () => c.shell.push(() => buySheet(c, t.name, packArt(k), t.cost!, () => c.onProfile(buyPack(p, k), stackOf(here)))) })
           : el('span', { class: 'it-look__short t-footnote', text: w.feat ? `${num(w.feat.at)} of ${num(w.feat.n)}` : w.note });
-    return row({ kind: 'value', title: `${t.name} · ${t.slots} balls`, subtitle: w.state === 'locked' && w.feat ? `${t.line} ${w.feat.line}.` : t.line, detail, icon: packArt(k) });
+    return row({ kind: 'value', title: `${t.name} · ${count(t.slots, 'ball')}`, subtitle: w.state === 'locked' && w.feat ? `${t.line} ${w.feat.line}.` : t.line, detail, icon: packArt(k) });
   });
   return itemScreen(c, {
     id: 'pack', back: from.back, tab: from.tab, name: def.name, line: def.line,
     art: packArt(worn, true), colour: CONFIG.render.colors.fallen,
-    chip: { text: `${def.slots} balls`, tone: 'tint' }, eyebrow: 'Pack · Worn',
+    chip: { text: def.hook, tone: 'tint' }, eyebrow: 'Bag · Worn',
     body: [
-      sectionHeader({ title: onRoad ? 'In the pack tonight' : 'In the pack' }),
-      slots(packSlotItems(c, here, pack, size, who, def.name)),
-      footnote(onRoad ? 'A pack on the road stays packed. The next night packs again.' : 'Tap a slot to pack. Everything your fallen carries away rides in it.'),
-      sectionHeader({ title: 'The stash' }),
-      mine.length
-        ? group(...mine.map((k) => row({ kind: 'navigation', title: CONFIG.balls[k].name, subtitle: CONFIG.balls[k].hook, icon: ballArt(k), detail: `${num(p.stock[k])}`, onTap: () => openPage(c, here, ballPage(k, { back: def.name, tab: from.tab })) })))
-        : group(row({ kind: 'plain', title: 'Nothing yet', subtitle: 'The Standard never runs out. Other balls are earned, bought or found, and come with a few to start.' })),
-      footnote('More are bought on their pages.'),
-      sectionHeader({ title: 'Packs' }),
+      sectionHeader({ title: onRoad ? 'In the bag tonight' : 'In the bag' }),
+      slots(packSlotItems(c, here, bag, size, who, def.name)),
+      footnote(onRoad ? 'What is left in the bag. A ball lost past the shield is gone; the next night fills it again.' : 'Tap a slot to fill it. A ball the stash has none of is bought with the tap. Your fallen carries the bag away.'),
+      sectionHeader({ title: 'Bags' }),
       group(...tiers),
     ],
     foot: null,
@@ -462,26 +464,6 @@ function ballVerbs(def: BallDef): { title: string; subtitle: string }[] {
   return out;
 }
 
-/** A ball that is yours is bought a few at a time, and the page says how many
- *  (the Standard never runs out). No sheet first: the count that moves under
- *  the button is the confirmation. */
-function stockFoot(c: Between, kind: BallKind, here: Page[]): Node {
-  if (kind === 'standard') return button({ text: 'Never runs out', style: 'gray', disabled: true });
-  const price = CONFIG.stash.price[kind];
-  const lots = CONFIG.stash.lots;
-  return el('div', 'it-lots',
-    ...lots.map((n, i) => {
-      const cost = price * n;
-      const can = c.profile.scrap >= cost;
-      return button({
-        ...priced(`Buy ${n}`, cost),
-        style: i === 0 && can ? 'filled' : 'gray', role: i === 0 ? 'primary' : 'secondary', disabled: !can,
-        onTap: () => c.onProfile(buyBalls(c.profile, kind, n), stackOf(here)),
-      });
-    }),
-  );
-}
-
 export const ballPage = (kind: BallKind, from: From = FROM_CAMP): Page => (c, here) => {
   const def = CONFIG.balls[kind];
   const owned = unlockedBalls(c.profile).includes(kind);
@@ -504,13 +486,12 @@ export const ballPage = (kind: BallKind, from: From = FROM_CAMP): Page => (c, he
       ...rowContracts(c, { ball: kind }, stackOf(here)),
       ...(owned ? marksSection(c, here, kind) : []),
       ...wayRows(c, w),
-      // a night waiting with some packed: still the stash's until it is banked
-      c.suspended && reserved > 0 ? footnote(`${reserved} of them packed for the night waiting.`) : null,
+      // a night waiting with some in the bag: still the stash's until it is banked
+      c.suspended && reserved > 0 ? footnote(`${reserved} of them in the bag for the night waiting.`) : null,
     ],
     footLine: wayLine(c, w),
-    // yours: bought a lot at a time; not yet: the way in (a ball is packed,
-    // never equipped)
-    foot: owned ? stockFoot(c, kind, here) : wayFoot(c, w, def, () => ballArt(kind), () => {}, (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),
+    // not yet yours: the way in. Yours, it is bought into a bag (`openBag`)
+    foot: owned ? null : wayFoot(c, w, def, () => ballArt(kind), () => {}, (cost) => c.onProfile(spend(c.profile, cost, kind), stackOf(here))),
   });
 };
 
@@ -600,8 +581,8 @@ function perkRows(id: string): HTMLElement[] {
   if (m.pull !== undefined) out.push(row({ kind: 'value', title: 'How hard it pulls', detail: `×${tidy(m.pull)}` }));
   if (m.charge !== undefined) out.push(row({ kind: 'value', title: 'How high the charge builds', detail: `×${tidy(m.charge)}` }));
   if (m.vs !== undefined) out.push(row({ kind: 'value', title: 'Every hit', detail: `×${tidy(m.vs)}` }));
-  if (def.once?.pack) out.push(row({ kind: 'value', title: 'Of every ball in your pack, on taking it', detail: `+${def.once.pack}` }));
-  if (def.ball) out.push(row({ kind: 'value', title: 'Dealt while your pack holds', detail: CONFIG.balls[def.ball].name }));
+  if (def.once?.pack) out.push(row({ kind: 'value', title: 'Of every ball in your bag, on taking it', detail: `+${def.once.pack}` }));
+  if (def.ball) out.push(row({ kind: 'value', title: 'Dealt while your bag holds', detail: CONFIG.balls[def.ball].name }));
   if (def.once?.lives) out.push(row({ kind: 'value', title: def.once.lives === 1 ? 'A life, on taking it' : 'Lives, on taking it', detail: `+${def.once.lives}` }));
   if (def.once?.scrap) out.push(row({ kind: 'value', title: 'Scrap, on taking it', detail: scrap(def.once.scrap, { sign: '+' }) }));
   return out;
@@ -631,27 +612,28 @@ export const perkPage = (id: string): Page => (c) => {
 export const stat = (value: string, label: string): HTMLElement =>
   el('div', 'it-stat-n', el('div', { class: 'it-stat-n__value t-title-2', text: value }), el('div', { class: 'it-stat-n__label t-footnote', text: label }));
 
-/** The kit strip: the shield (its mark in the corner), the pack and its
- *  slots. With a night waiting it is that night's; otherwise the next's.
- *  `back` names the page it sits on, for the pages its slots open. */
+/** The kit strip, a survivor's three: the shield (its mark in the corner),
+ *  the bag and the ball the night opens with; the bag's own balls are its
+ *  page's. With a night waiting it is that night's, otherwise the next's.
+ *  Every slot opens its picker; on the road, the row's page instead. `back`
+ *  names the page it sits on, for the pages its slots open. */
 export function kitStrip(c: Between, here: Page[], who: string, back = 'Camp'): HTMLElement {
   const p = c.profile;
   const onRoad = kitInUse(c, who);
   const paddle = onRoad ? c.run.paddleKind : paddleFor(p, who);
-  const pack = onRoad ? c.run.carried : packFor(p, undefined, who);
-  const size = onRoad ? c.run.slots : packSlots(p, who);
+  const { bag, ball, size } = carriedOf(c, who);
+  const worn = packKindFor(p, who);
   const mark = p.marks[paddle] ?? 0;
-  // every slot opens its picker; on the road, the row's page instead
-  const items: SlotOpts[] = [
+  const to = { back, tab: 'camp' as const };
+  return slots([
     {
       art: paddleArt(paddle), name: CONFIG.paddles[paddle].name, note: 'Shield',
       ...(mark > 0 ? { mark: { text: mark === 1 ? 'II' : 'III', tone: 'tint' as Tone } } : {}),
-      onTap: onRoad ? () => openPage(c, here, paddlePage(paddle, { back, tab: 'camp' })) : () => c.shell.push(() => choosePaddle(c.run, c.profile, equipActions(c, here, who))),
+      onTap: onRoad ? () => openPage(c, here, paddlePage(paddle, to)) : () => c.shell.push(() => choosePaddle(c.run, c.profile, equipActions(c, here, who))),
     },
-    { art: packArt(packKindFor(p, who)), name: CONFIG.stash.packs[packKindFor(p, who)].name, note: `${size} balls`, onTap: () => openPage(c, here, packPage({ back, tab: 'camp' }, who)) },
-    ...packSlotItems(c, here, pack, size, who, back),
-  ];
-  return slots(items);
+    { art: packArt(worn), name: CONFIG.stash.packs[worn].name, note: `${packedCount(bag)} of ${size}`, onTap: () => openPage(c, here, packPage(to, who)) },
+    { art: ballArt(ball), name: CONFIG.balls[ball].name, note: 'Ball', onTap: onRoad ? () => openPage(c, here, ballPage(ball, to)) : () => ballFrom(c, here, who) },
+  ]);
 }
 
 /** The Relief's page: the levels cleared by hand, per place and difficulty —

@@ -8,7 +8,7 @@
 // sim under a saved night is an honest restart. Nothing in the sim is
 // snapshotted.
 
-import { CONFIG, type EncounterDef } from '../config.ts';
+import { BALL_KINDS, CONFIG, type EncounterDef } from '../config.ts';
 import { Sim } from './sim.ts';
 import { TARGET_STEPS, snapTarget } from './exact.ts';
 import type { Ledger, SimInput } from './types.ts';
@@ -18,6 +18,8 @@ export interface Frame {
   move: number;
   target: number;
   launch: boolean;
+  /** the tray tapped: a waiting ball switched (`SimInput.swap`) */
+  swap: boolean;
 }
 
 export class Recorder {
@@ -25,6 +27,7 @@ export class Recorder {
   private lastMove = 0;
   private lastTarget = NaN;
   private lastLaunch = false;
+  private lastSwap = false;
   private any = false;
 
   /** Continues a log: the next `record` compares against the tail of the
@@ -37,6 +40,7 @@ export class Recorder {
       this.lastMove = tail.move;
       this.lastTarget = tail.target;
       this.lastLaunch = tail.launch;
+      this.lastSwap = tail.swap;
     }
   }
 
@@ -44,17 +48,20 @@ export class Recorder {
     // the target as the sim takes it (`snapTarget`): a drag that moves less
     // than a step is no change, and the log holds what was actually played
     const target = snapTarget(input.target);
+    const swap = input.swap === true;
     if (
       this.any &&
       input.move === this.lastMove &&
       Object.is(target, this.lastTarget) &&
-      input.launch === this.lastLaunch
+      input.launch === this.lastLaunch &&
+      swap === this.lastSwap
     ) return;
     this.any = true;
     this.lastMove = input.move;
     this.lastTarget = target;
     this.lastLaunch = input.launch;
-    this.frames.push({ tick, move: input.move, target, launch: input.launch });
+    this.lastSwap = swap;
+    this.frames.push({ tick, move: input.move, target, launch: input.launch, swap });
   }
 }
 
@@ -74,9 +81,9 @@ export class Player {
     while (this.cursor + 1 < this.frames.length && this.frames[this.cursor + 1].tick <= tick) this.cursor++;
     const f = this.frames[this.cursor];
     if (!f || f.tick > tick) {
-      out.move = 0; out.target = NaN; out.launch = false;
+      out.move = 0; out.target = NaN; out.launch = false; out.swap = false;
     } else {
-      out.move = f.move; out.target = f.target; out.launch = f.launch;
+      out.move = f.move; out.target = f.target; out.launch = f.launch; out.swap = f.swap;
     }
     return out;
   }
@@ -95,17 +102,18 @@ export function replay(seed: number, board: EncounterDef, frames: Frame[], ticks
  * A log as bytes, about two a frame for a drag and one for a key:
  *
  *   byte 0             the format (`LOG_FORMAT`)
- *   then per frame     flags: launch (bit 0), move + 1 (bits 1–2),
- *                      no target (bit 3), ticks since the last frame
- *                      (bits 4–7, 0 meaning a varint follows)
- *                      [varint ticks]  [zigzag varint target steps]
+ *   then per frame     flags: launch (bit 0), move + 1 (bits 1–2; 3 is a
+ *                      frame with the tray held, its move + 1 in a byte
+ *                      of its own), no target (bit 3), ticks since the
+ *                      last frame (bits 4–7, 0 meaning a varint follows)
+ *                      [varint ticks]  [move + 1]  [zigzag varint target steps]
  *
  * `decodeFrames` answers null for anything that is not a log — the server
  * reads bytes from anyone. Ticks strictly increase (one frame a tick at
  * most), which both ends enforce, so a decoded log is never longer than the
  * run it claims.
  */
-export const LOG_FORMAT = 1;
+export const LOG_FORMAT = 2;
 
 export function encodeFrames(frames: readonly Frame[]): Uint8Array {
   const out: number[] = [LOG_FORMAT];
@@ -124,8 +132,9 @@ export function encodeFrames(frames: readonly Frame[]): Uint8Array {
     const none = Number.isNaN(f.target);
     if (!none && !Number.isFinite(f.target)) throw new Error(`target ${f.target} at tick ${f.tick}`);
     const inline = dt >= 1 && dt <= 15;
-    out.push((f.launch ? 1 : 0) | ((f.move + 1) << 1) | (none ? 8 : 0) | (inline ? dt << 4 : 0));
+    out.push((f.launch ? 1 : 0) | ((f.swap ? 3 : f.move + 1) << 1) | (none ? 8 : 0) | (inline ? dt << 4 : 0));
     if (!inline) varint(dt);
+    if (f.swap) out.push(f.move + 1);
     if (none) continue;
     const next = Math.round(f.target * TARGET_STEPS);
     const d = next - q;
@@ -156,11 +165,16 @@ export function decodeFrames(bytes: Uint8Array): Frame[] | null {
   let q = 0;
   while (i < bytes.length) {
     const b = bytes[i++];
-    const m = (b >> 1) & 3;
-    if (m === 3) return null;
+    let m = (b >> 1) & 3;
     let dt = b >> 4;
     if (dt === 0) { dt = varint(); if (dt < 0 || (dt === 0 && frames.length > 0)) return null; }
     tick += dt;
+    const swap = m === 3;
+    if (swap) {
+      if (i >= bytes.length) return null;
+      m = bytes[i++];
+      if (m > 2) return null;
+    }
     let target = NaN;
     if (!(b & 8)) {
       const z = varint();
@@ -168,7 +182,7 @@ export function decodeFrames(bytes: Uint8Array): Frame[] | null {
       q += z % 2 === 1 ? -(z + 1) / 2 : z / 2;
       target = q / TARGET_STEPS;
     }
-    frames.push({ tick, move: m - 1, target, launch: (b & 1) === 1 });
+    frames.push({ tick, move: m - 1, target, launch: (b & 1) === 1, swap });
   }
   return frames;
 }
@@ -243,6 +257,10 @@ export function hashSim(sim: Sim): number {
   f(sim.paddle.x);
   f(sim.paddle.w); // a gate's, which the rally moves (`PaddleDef.unfold`)
   f(sim.paddle.vx); // a heavy row's, which carries over a tick (`PaddleDef.weight`)
+  // the bag and the ball in play: a loss spends it, a tap switches it
+  mix(BALL_KINDS.indexOf(sim.ballKind));
+  for (const k of BALL_KINDS) mix(sim.carried[k]);
+  mix(sim.swapHeld ? 1 : 0);
   for (const b of sim.balls) {
     mix(b.alive ? 1 : 0);
     if (!b.alive) continue;

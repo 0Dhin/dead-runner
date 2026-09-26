@@ -3,7 +3,7 @@ kind: system
 title: The survivors
 status: current
 updated: 2026-09-25
-verified: a2909f252a
+verified: e833de045d
 source:
   - src/config/roles.ts
   - src/config/people.ts
@@ -146,8 +146,9 @@ it is folded after every night. A veteran is more, never stronger.
 ## The roster
 
 `Profile.roster`, in bunk order, never empty; `Profile.survivor` is whoever
-goes out next. Each person holds their own kit (the shield, the pack tier,
-what is packed); the stash is shared ([stash](stash-and-fallen.md)). A new
+goes out next. Each person holds their own kit (the shield, the bag and
+its balls, the ball a night opens with); the stash is shared
+([stash](stash-and-fallen.md)). A new
 game begins with `people.start` off the game's seed (`crew`).
 
 **A night banked** (`recordNight` → `roadAndRoster`), on the road only —

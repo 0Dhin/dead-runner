@@ -3,7 +3,7 @@ kind: screen
 title: The Camp — W12
 status: current
 updated: 2026-09-25
-verified: 53e54789e3
+verified: 10c20b8f0a
 figma: W12
 source:
   - src/ui/screens/camp.ts
@@ -31,7 +31,7 @@ back on the part it was left on.
   portrait. The one ON THE ROAD comes last, drained, their portrait still:
   *Missing* with the nights left, or *Turned*, and the line where they are.
 - THE DOCK: the middle person's KIT STRIP (Slots: the shield with its
-  mark, the pack, the pack's slots). Playing is [Tonight](tonight.md)'s, so
+  mark, the bag, the ball the night opens with). Playing is [Tonight](tonight.md)'s, so
   there is no Play here. The one on the road's dock is the way to them:
   *Bring them home* or *Lay them to rest*, and **Go to Halloway Street**.
   The deck and the dock fit one screen.
@@ -44,21 +44,20 @@ back on the part it was left on.
 
 **Gear.** *Shields · n of 11* (bare hands leading, a lost one drawn locked
 with *With your fallen* or *Lost*, one others at the Camp hold *On Dan,
-Mara*), *Balls · n of 10* (their stash counts), *Packs · n of 3* (*Worn*,
+Mara*), *Balls · n of 10* (their stash counts), *Bags · n of 3* (*Worn*,
 or whose), each a grid of Tiles two across. *The rest* — how many are still
 in the Shop — goes there. *More*: **Perks** (every perk, two across),
 **The horde**, **Drops**.
 
 **Shop.** *For sale*: every priced row not yet yours, as Tiles, cheapest
-first, the price tinted once it can be met. *Restock*: every ball that is
-yours, three across, its count and a **Buy 5** that spends at once — the
-count that moves is the confirmation, as on the ball's page. *Still to
-earn*: the feat rows with their progress, the finds, the unrevealed.
+first, the price tinted once it can be met. *Still to earn*: the feat rows
+with their progress, the finds, the unrevealed. A ball that is yours is
+bought into a bag, never here ([the picker](picker.md)).
 
 **What a tap does.** A card at the Camp coming to rest IS who goes out
 (`onSurvivor`, their kit taken up, no redraw). The card in the middle →
 [their page](item-survivor.md); the one on the road's → theirs. A slot →
-[the picker](picker.md) or [the pack page](item-pack.md). A recruit's tile →
+[the picker](picker.md) or [the bag's page](item-pack.md). A recruit's tile →
 their page. A tile → its page, where equipping, buying (through the buy
 sheet) and replacing live behind the one button.
 The scrap in any tab's nav bar, and on [the loadout](loadout.md), opens

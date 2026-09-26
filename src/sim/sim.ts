@@ -9,7 +9,7 @@
 // a clock that keeps the board from stalling) and COMMITS within reach of the
 // line. See docs/systems/sim.md.
 
-import { CONFIG, type BallKind, type DropKind, type EncounterDef, type PaddleKind, type RoleKind, type WaveDef, type ZombieType } from '../config.ts';
+import { BALL_KINDS, CONFIG, type BallKind, type DropKind, type EncounterDef, type PaddleKind, type RoleKind, type RunMods, type WaveDef, type ZombieType } from '../config.ts';
 import { clamp } from '../math.ts';
 import { Prng } from './prng.ts';
 import { dcos, dhypot, dsin, powi, snapTarget } from './exact.ts';
@@ -105,18 +105,20 @@ export class Sim {
 
   rng = new Prng(0);
 
-  /** what `serve` hands out (`Ledger.ball`) */
+  /** the ball in play: what `serve` hands out (`Ledger.ball`, then a loss's
+   *  or a switch's, `useBall`) */
   ballKind: BallKind = 'standard';
-  /** The ball row's numbers, copied once by `startBoard`; nothing below looks a
-   *  row up. Every ball on a board is the same row, so there is one set. A
-   *  zero or false field is a row without that verb, and its pass is skipped. */
+  /** The ball in play's numbers, copied by `useBall`; nothing below looks a
+   *  row up. Every ball in play is the same row, so there is one set. A zero
+   *  or false field is a row without that verb, and its pass is skipped. */
   readonly ball = {
     speed: CONFIG.balls.standard.speed, cap: CONFIG.balls.standard.cap,
     knock: CONFIG.balls.standard.knock, gain: CONFIG.balls.standard.gain,
-    chillTicks: 0, chillPace: 1, chillBurst: 0, plough: false,
+    chillTicks: 0, chillBurst: 0, plough: false,
     // the hit by kind (`BallDef.vs`)
     vs: { walker: 1, runner: 1, brute: 1 } as Record<ZombieType, number>,
-    burnTicks: 0, burnDps: 0, burnReach: 0, burnEvery: 0, burnChance: 0, burnDecay: 0, burnMin: 0, burnCap: 0, burnPanic: 1,
+    // it sets what it hits alight, by `fire`'s numbers
+    ignites: false,
     arcHops: 0, arcReach: 0, arcDamage: 0, arcJolt: 1,
     // a hop's hit by kind (`BallDef.arc.vs`), the arc's `damage` where unnamed
     arcVs: { walker: 0, runner: 0, brute: 0 } as Record<ZombieType, number>,
@@ -124,6 +126,19 @@ export class Sim {
     chargePer: 0, chargeMax: 0,
     rift: false,
   };
+  /** The fire's numbers and a chilled body's pace: those of the last ball in
+   *  play that burns or chills, kept when a switch puts in one that does not,
+   *  so what is alight burns on and what is slowed stays slow. */
+  readonly fire = { ticks: 0, dps: 0, reach: 0, every: 0, chance: 0, decay: 0, min: 0, cap: 0, panic: 1 };
+  chillPace = 1;
+  /** The balls the bearer brought and still has, by kind (`Ledger.bag`),
+   *  and the bag of numbers each plays under: a rally lost spends the ball
+   *  in play, and a waiting ball may be switched. No bag (a siege, a board
+   *  the Relief holds, a bare sim): the one ball is the board's, never spent. */
+  readonly carried = {} as Record<BallKind, number>;
+  private bagMods: Partial<Record<BallKind, RunMods>> | null = null;
+  /** the switch is taken on the tap, not while it is held; replay state */
+  swapHeld = false;
   /** the shield row, copied onto `paddle` at the opening */
   paddleKind: PaddleKind = 'cordon';
   /** the bearer's role; its verb is copied onto `survivor`. Who they are,
@@ -294,6 +309,7 @@ export class Sim {
     }
     for (let i = 0; i < CONFIG.pools.drops; i++) this.drops.push({ id: i, alive: false, kind: 'multi', x: 0, y: 0, py: 0 });
     for (let i = 0; i < CONFIG.pools.corpses; i++) this.corpses.push({ used: false, type: 'walker', id: -1, x: 0, y: 0, dx: 0, dy: 1, tick: 0, gen: 0, fell: false, burned: false, taken: false });
+    for (const k of BALL_KINDS) this.carried[k] = 0;
     for (let i = 0; i < EVENT_POOL; i++) this.events.push({ kind: 'serve', x: 0, y: 0, nx: 0, ny: 0, id: 0, value: 0 });
     // the grid covers the entry corridor too — bodies separate from each other
     // while they are still walking in
@@ -337,47 +353,15 @@ export class Sim {
     sv.bashStagger = bash ? Math.round(bash.stagger * CONFIG.sim.hz) : 0;
     this.diveUntil = -1;
     this.bashAt = -1;
-    // the ball's row, copied
-    const br = CONFIG.balls[this.ballKind];
-    const bl = this.ball;
-    bl.speed = br.speed;
-    bl.cap = br.cap;
-    // a perk's knock multiplies the row's
-    bl.knock = br.knock * (m ? m.knock : 1);
-    bl.gain = br.gain;
-    // a perk for a row's own verb multiplies it, only on a row that has it
-    bl.chillTicks = br.chill ? Math.round(br.chill.seconds * (m ? m.chill : 1) * CONFIG.sim.hz) : 0;
-    bl.chillPace = br.chill ? br.chill.pace : 1;
-    bl.chillBurst = br.chill?.burst ?? 0;
-    const vs = br.vs && m ? m.vs : 1;
-    bl.vs.walker = (br.vs?.walker ?? br.damage) * vs;
-    bl.vs.runner = (br.vs?.runner ?? br.damage) * vs;
-    bl.vs.brute = (br.vs?.brute ?? br.damage) * vs;
-    bl.plough = br.plough === true;
-    const bn = br.burn;
-    const burn = m ? m.burn : 1;
-    bl.burnTicks = bn ? Math.round(bn.seconds * burn * CONFIG.sim.hz) : 0;
-    bl.burnDps = bn ? bn.dps : 0;
-    bl.burnReach = bn ? bn.reach * burn : 0;
-    bl.burnEvery = bn ? Math.max(1, Math.round(bn.every * CONFIG.sim.hz)) : 0;
-    bl.burnChance = bn ? bn.chance : 0;
-    bl.burnDecay = bn ? bn.decay : 0;
-    bl.burnMin = bn ? Math.round(bn.min * CONFIG.sim.hz) : 0;
-    bl.burnCap = bn ? bn.cap : 0;
-    bl.burnPanic = bn ? bn.panic : 1;
-    // arc, pull, charge, rift: a zero skips the verb's pass
-    bl.arcHops = br.arc ? Math.min(br.arc.hops + (m ? m.arc : 0), this.arcChain.length - 1) : 0;
-    bl.arcReach = br.arc ? br.arc.reach : 0;
-    bl.arcDamage = br.arc ? br.arc.damage : 0;
-    bl.arcVs.walker = br.arc?.vs?.walker ?? bl.arcDamage;
-    bl.arcVs.runner = br.arc?.vs?.runner ?? bl.arcDamage;
-    bl.arcVs.brute = br.arc?.vs?.brute ?? bl.arcDamage;
-    bl.arcJolt = br.arc ? br.arc.jolt : 1;
-    bl.pullReach = br.pull ? br.pull.reach : 0;
-    bl.pullRate = br.pull ? br.pull.rate * (m ? m.pull : 1) : 0;
-    bl.chargePer = br.charge ? br.charge.per : 0;
-    bl.chargeMax = br.charge ? br.charge.max * (m ? m.charge : 1) : 0;
-    bl.rift = br.rift === true;
+    // the bag, and the ball in play: the opening's, a loss's, a switch's
+    const bag = ledger?.bag;
+    this.bagMods = bag ? bag.mods : null;
+    for (const k of BALL_KINDS) this.carried[k] = bag ? bag.carried[k] ?? 0 : 0;
+    this.swapHeld = false;
+    if (bag && this.ballKind !== 'standard' && this.carried[this.ballKind] <= 0) this.ballKind = 'standard';
+    this.fire.ticks = 0;
+    this.chillPace = 1;
+    this.useBall(this.ballKind, m);
     // the shield row, copied; a perk's width multiplies the row's
     const row = CONFIG.paddles[this.paddleKind];
     const p = this.paddle;
@@ -413,7 +397,6 @@ export class Sim {
     a.staggerTicks = row.active ? Math.round(row.active.stagger * CONFIG.sim.hz) : 0;
     a.rechargeTicks = row.active ? Math.round(row.active.recharge * CONFIG.sim.hz) : 0;
     a.nextAt = -1;
-    this.dropChance = CONFIG.drops.chance * (m ? m.drops : 1) * br.drops;
     // the floor opens with the board: the first kill is never held back
     this.dropReadyAt = this.tick;
     // per-encounter stream: the run seed picks the family, the encounter seed
@@ -773,6 +756,10 @@ export class Sim {
       pd.w += clamp(target - pd.w, -step, step);
     }
     this.updatePaddle(input);
+    // a tap on the tray switches the waiting ball, on the tap and not while held
+    const swap = input.swap === true;
+    if (swap && !this.swapHeld) this.swapBall();
+    this.swapHeld = swap;
     // a tap serves a waiting ball; with none waiting it spends the active.
     // Never both at once
     if (input.launch && !this.launch()) this.pulse();
@@ -798,6 +785,115 @@ export class Sim {
     this.updateThreat();
     this.resolveOutcome();
     this.tick++;
+  }
+
+  /** Put a row in play: its numbers onto `ball`, and a fire's or a chill's
+   *  onto `fire` and `chillPace` only when it has one. `m` is the bag of
+   *  numbers it plays under, its own marks and perks in it. */
+  private useBall(kind: BallKind, m: RunMods | undefined): void {
+    this.ballKind = kind;
+    const br = CONFIG.balls[kind];
+    const bl = this.ball;
+    bl.speed = br.speed;
+    bl.cap = br.cap;
+    // a perk's knock multiplies the row's
+    bl.knock = br.knock * (m ? m.knock : 1);
+    bl.gain = br.gain;
+    // a perk for a row's own verb multiplies it, only on a row that has it
+    bl.chillTicks = br.chill ? Math.round(br.chill.seconds * (m ? m.chill : 1) * CONFIG.sim.hz) : 0;
+    bl.chillBurst = br.chill?.burst ?? 0;
+    const vs = br.vs && m ? m.vs : 1;
+    bl.vs.walker = (br.vs?.walker ?? br.damage) * vs;
+    bl.vs.runner = (br.vs?.runner ?? br.damage) * vs;
+    bl.vs.brute = (br.vs?.brute ?? br.damage) * vs;
+    bl.plough = br.plough === true;
+    const bn = br.burn;
+    bl.ignites = !!bn;
+    if (bn) {
+      const burn = m ? m.burn : 1;
+      const f = this.fire;
+      f.ticks = Math.round(bn.seconds * burn * CONFIG.sim.hz);
+      f.dps = bn.dps;
+      f.reach = bn.reach * burn;
+      f.every = Math.max(1, Math.round(bn.every * CONFIG.sim.hz));
+      f.chance = bn.chance;
+      f.decay = bn.decay;
+      f.min = Math.round(bn.min * CONFIG.sim.hz);
+      f.cap = bn.cap;
+      f.panic = bn.panic;
+    }
+    if (br.chill) this.chillPace = br.chill.pace;
+    // arc, pull, charge, rift: a zero skips the verb's pass
+    bl.arcHops = br.arc ? Math.min(br.arc.hops + (m ? m.arc : 0), this.arcChain.length - 1) : 0;
+    bl.arcReach = br.arc ? br.arc.reach : 0;
+    bl.arcDamage = br.arc ? br.arc.damage : 0;
+    bl.arcVs.walker = br.arc?.vs?.walker ?? bl.arcDamage;
+    bl.arcVs.runner = br.arc?.vs?.runner ?? bl.arcDamage;
+    bl.arcVs.brute = br.arc?.vs?.brute ?? bl.arcDamage;
+    bl.arcJolt = br.arc ? br.arc.jolt : 1;
+    bl.pullReach = br.pull ? br.pull.reach : 0;
+    bl.pullRate = br.pull ? br.pull.rate * (m ? m.pull : 1) : 0;
+    bl.chargePer = br.charge ? br.charge.per : 0;
+    bl.chargeMax = br.charge ? br.charge.max * (m ? m.charge : 1) : 0;
+    bl.rift = br.rift === true;
+    this.dropChance = CONFIG.drops.chance * (m ? m.drops : 1) * br.drops;
+  }
+
+  /** the next kind after `k` in the table's order, and round again, that
+   *  the bag still holds; `orStandard`: the Standard is one of them (a
+   *  switch), else it is only what is left once the bag is empty (a loss) */
+  private nextBall(k: BallKind, orStandard: boolean): BallKind {
+    const n = BALL_KINDS.length;
+    const at = BALL_KINDS.indexOf(k);
+    for (let d = 1; d <= n; d++) {
+      const c = BALL_KINDS[(at + d) % n];
+      if (c === 'standard' ? orStandard : this.carried[c] > 0) return c;
+    }
+    return 'standard';
+  }
+
+  /** A rally lost spends the ball in play, if it is one of the bag's; the
+   *  next serve is another of its kind, else the next the bag still holds,
+   *  else the Standard. */
+  private spendBall(): void {
+    const k = this.ballKind;
+    if (!this.bagMods || k === 'standard' || this.carried[k] <= 0) return;
+    this.carried[k]--;
+    this.emit('spent', this.paddle.x, this.paddleTop(), 0, 0, 0, BALL_KINDS.indexOf(k));
+    if (this.carried[k] === 0) {
+      const next = this.nextBall(k, false);
+      this.useBall(next, this.bagMods[next]);
+    }
+  }
+
+  /** the board spends from a bag (`Ledger.bag`) */
+  get bagged(): boolean {
+    return this.bagMods !== null;
+  }
+
+  /** a tap now would switch the ball: a bag, the ball waiting, and another
+   *  ball to switch to */
+  get switchable(): boolean {
+    return this.bagMods !== null && this.waits() && this.nextBall(this.ballKind, true) !== this.ballKind;
+  }
+
+  /** nothing in flight: the ball waits on the shield, or is still to come */
+  private waits(): boolean {
+    let alive = 0;
+    for (const b of this.balls) if (b.alive && ++alive > 1) return false;
+    return alive === 0 || this.attachedBall() !== null;
+  }
+
+  /** A tap on the tray while the ball waits: the next ball the bag holds,
+   *  the Standard among them, is the one served. */
+  private swapBall(): void {
+    if (!this.bagMods || !this.waits()) return;
+    const next = this.nextBall(this.ballKind, true);
+    if (next === this.ballKind) return;
+    this.useBall(next, this.bagMods[next]);
+    const b = this.attachedBall();
+    if (b) { b.kind = next; b.charge = 0; }
+    this.emit('swap', b ? b.x : this.paddle.x, b ? b.y : this.paddleTop(), 0, 0, b ? b.id : -1, BALL_KINDS.indexOf(next));
   }
 
   private begin(): void {
@@ -969,11 +1065,11 @@ export class Sim {
       const def = z.def;
       const stunned = this.tick < z.staggerUntil;
       // chilled: the row's pace on everything forward, a committed run too
-      const chill = this.tick < z.chillUntil ? this.ball.chillPace : 1;
+      const chill = this.tick < z.chillUntil ? this.chillPace : 1;
       // alight: it panics — the panic pace forward, and it never stands or
       // holds. Chilled and alight multiply
       const alight = this.tick < z.burnUntil;
-      const pace = alight ? this.ball.burnPanic * chill : chill;
+      const pace = alight ? this.fire.panic * chill : chill;
 
       if (!stunned && this.tick >= z.nextDecide) this.decide(z);
       if (alight) { z.paused = false; z.pressing = true; }
@@ -1708,6 +1804,7 @@ export class Sim {
     const down = this.gapFree && this.wallOpen(b.y) && (this.gapWall === 0 ? b.x < b.r : b.x > this.W - b.r);
     this.emit('ballLost', b.x, b.y, 0, 0, b.id, down ? 1 : 0);
     if (this.aliveBalls() > 0) return;
+    this.spendBall();
     if (down) this.stats.overEdge++;
     else {
       this.stats.ballsLost++;
@@ -1746,7 +1843,7 @@ export class Sim {
     // the row's damage and shove, into the body, and its chill or fire. The
     // ball's own ignition always lands: the burn cap is on the spread
     if (this.ball.chillTicks > 0) z.chillUntil = this.tick + this.ball.chillTicks;
-    if (this.ball.burnTicks > 0) this.ignite(z, 0);
+    if (this.ball.ignites) this.ignite(z, 0);
     // the charge: whole points over the hit for the distance flown, capped.
     // The caller zeroes it after this returns
     let amount = this.ball.vs[z.type];
@@ -1915,9 +2012,9 @@ export class Sim {
    *  catches — which is what ends a chain. A body already alight takes the
    *  longer fire and the lower generation. Returns whether a fire was lit. */
   private ignite(z: Zombie, gen: number): boolean {
-    const bl = this.ball;
-    const ticks = Math.round(bl.burnTicks * powi(bl.burnDecay, gen));
-    if (ticks < bl.burnMin) return false;
+    const f = this.fire;
+    const ticks = Math.round(f.ticks * powi(f.decay, gen));
+    if (ticks < f.min) return false;
     const was = this.tick < z.burnUntil;
     const until = this.tick + ticks;
     if (until > z.burnUntil) z.burnUntil = until;
@@ -1927,7 +2024,7 @@ export class Sim {
     }
     z.burnAcc = 0;
     z.burnGen = gen;
-    z.burnNext = this.tick + bl.burnEvery;
+    z.burnNext = this.tick + f.every;
     // panic: it stops holding the moment it catches
     z.pressing = true;
     z.paused = false;
@@ -1936,14 +2033,14 @@ export class Sim {
   }
 
   /**
-   * The fire's tick. A burning body takes `burnDps` a second, spent a whole
+   * The fire's tick. A burning body takes `fire.dps` a second, spent a whole
    * point at a time (hp is an integer), and on its own clock tries to pass
    * the fire to every neighbour within `burnReach`, rolling on the burning
    * body's own stream, never past `burnCap` alight. Runs after the balls.
    */
   private burn(): void {
-    const bl = this.ball;
-    if (bl.burnTicks === 0) return;
+    const f = this.fire;
+    if (f.ticks === 0) return;
     let alight = 0;
     for (let i = 0; i < this.zombieCount; i++) {
       const z = this.zombies[i];
@@ -1958,24 +2055,24 @@ export class Sim {
         this.emit('burnOut', z.x, z.y, 0, 1, z.id);
         continue;
       }
-      z.burnAcc += bl.burnDps * this.dt;
+      z.burnAcc += f.dps * this.dt;
       if (z.burnAcc >= 1) {
         z.burnAcc -= 1;
         this.scorch(z);
         if (!z.alive) { alight--; continue; }
       }
       if (this.tick < z.burnNext) continue;
-      z.burnNext = this.tick + bl.burnEvery;
-      if (alight >= bl.burnCap) continue;
-      const reach = z.r + bl.burnReach + this.maxZombieR;
+      z.burnNext = this.tick + f.every;
+      if (alight >= f.cap) continue;
+      const reach = z.r + f.reach + this.maxZombieR;
       const n = this.grid.query(z.x - reach, z.y - reach, z.x + reach, z.y + reach, this.cand);
       for (let k = 0; k < n; k++) {
         const o = this.zombies[this.cand[k]];
         if (o === z || !o.alive || this.tick < o.burnUntil) continue;
         const gap = dhypot(o.x - z.x, o.y - z.y) - z.r - o.r;
-        if (gap > bl.burnReach) continue;
-        if (z.rng.next() >= bl.burnChance) continue;
-        if (this.ignite(o, z.burnGen + 1) && ++alight >= bl.burnCap) break;
+        if (gap > f.reach) continue;
+        if (z.rng.next() >= f.chance) continue;
+        if (this.ignite(o, z.burnGen + 1) && ++alight >= f.cap) break;
       }
     }
   }

@@ -1,11 +1,11 @@
 ---
 kind: decision
 title: A ball is a thing spent, settled only when a night is banked, by one tab at a time
-status: accepted
+status: superseded
 updated: 2026-09-24
 decided: 2026-09-24
 supersedes:
-superseded-by:
+superseded-by: 2026-09-25-a-ball-is-spent-when-it-is-lost.md
 source:
   - src/config/stash.ts
   - src/meta/run.ts

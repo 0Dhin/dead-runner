@@ -85,7 +85,7 @@ const app = el('div', 'kit-page',
   bay('v3 / Slots',
     slots([
       { art: plate('shields', 'cordon'), name: 'The Cordon', note: 'Shield', mark: { text: 'II', tone: 'tint' }, onTap: () => {} },
-      { art: plate('packs', 'backpack'), name: 'Backpack', note: '4 balls', onTap: () => {} },
+      { art: plate('packs', 'backpack'), name: 'Backpack', note: 'Two balls more', onTap: () => {} },
       { art: plate('balls', 'frost'), name: 'Frost', onTap: () => {} },
       { art: null, name: 'Empty', empty: true, onTap: () => {} },
     ]),

@@ -4,14 +4,16 @@
 // the reference on the real sim, a night made by `Run` and folded by
 // `recordNight` as the app does, the dailies rolled over, every contract
 // taken the day it is done. Each buys the cheapest row the day they can,
-// keeps a stash of balls stocked, packs four a night and plays one on every
-// board worth one. It prints the day each row was bought, where the scrap
-// came from and where it went.
+// keeps a stash of balls stocked, fills the bag and the ball a night opens
+// with, and plays one on every board worth one. It prints the day each row
+// was bought, where the scrap came from and where it went.
 //
 // The player is the model, not the sim: what a board yields is measured,
 // what a player does with a night (dawn rates, the hard road, skips, walks,
-// which boards get a ball) is assumed and stated in the table below. A lost
-// night parks the shield from a chosen board on and leaves a real fallen.
+// which boards get a ball, the rallies lost a board) is assumed and stated
+// below. A lost night parks the shield from a chosen board on and leaves a
+// real fallen. The autopilot never misses, so a ball of the bag is spent by
+// `LOST`, the rallies the reference that can miss loses a board.
 //
 //   npm run economy                     nine weeks, three players
 //   npm run economy -- --days 28        four weeks
@@ -33,7 +35,7 @@ import { claimDaily, dailiesReady, rolloverDaily } from '../src/meta/dailies.ts'
 import {
   ballsIn, buildBunks, bunkFree, buyBalls, buyLook, buyPack, choose, claim, mend, mendPrice, personOf, nextBunks, nightOpts, packSlots, replaceShield, contractsAfter, contractsReady, emptyProfile, keepFind, noBalls, placeOpen,
   recordNight, recruit, recruitPrice, recruitTaken, recruitsOn, spend, tierOpen, unlockedBalls, unlockedPaddles, walkOn, walkTo, type Profile, kitOf, withKit } from '../src/meta/profile.ts';
-import { isSiege, type NightNode } from '../src/meta/night.ts';
+import { isSiege } from '../src/meta/night.ts';
 import { goodOn } from '../src/meta/board.ts';
 import { Run, SCRAP_SOURCES, emptyIncome, type ScrapSource, type WalkLeg } from '../src/meta/run.ts';
 import { autopilot } from '../src/sim/autopilot.ts';
@@ -76,12 +78,6 @@ const PLAYERS: Player[] = [
     nights: () => 2, dawn: { easy: 0.7, medium: 0.55, hard: 0.4 }, hardRoad: 0.7, skip: 0.3, walk: 0.7, stash: 12, perDay: 2,
   },
 ];
-
-/** which boards a player spends a ball on: the ones that ask something —
- *  a hard road, a special, a Nest, Brutes, Dawn. A Shelter and a Start are
- *  the Standard's. The model's; a person may spend more freely. */
-const worthABall = (n: NightNode): boolean =>
-  n.hard || n.special !== undefined || n.type === 'nest' || n.type === 'brutes' || n.type === 'dawn';
 
 /** a band is a claim in nights — two, four, eight — so the shelf's nights
  *  are the sum of its rows' bands, and a player's window is those nights at
@@ -128,6 +124,9 @@ const IDLE: SimInput = { move: 0, target: NaN, launch: false };
 /** the longest a board is allowed to run, in seconds — the sim's own
  *  patience, generous, so a slow board still ends */
 const PATIENCE = 420;
+/** rallies lost a board by the reference that can miss, on every level:
+ *  each spends the ball in play (docs/measurements/economy.md) */
+const LOST = 1.6;
 
 function playBoard(sim: Sim, park: boolean): void {
   const input: SimInput = { move: 0, target: NaN, launch: false };
@@ -158,14 +157,28 @@ function rotate(p: Profile): Profile {
   return choose(p, best.id);
 }
 
-/** the ball a player picks for a board: the one the pack holds most of,
- *  on a board worth one; else the Standard */
+/** the kit of whoever goes out, filled: the night opens with the ball the
+ *  stash holds most of, and the bag takes the next, two of a kind at most */
+function fill(p: Profile): Profile {
+  const order = unlockedBalls(p).filter((k) => k !== 'standard').sort((a, b) => p.stock[b] - p.stock[a]);
+  const ball = order.find((k) => p.stock[k] > 0) ?? 'standard';
+  const want = noBalls();
+  let room = packSlots(p);
+  for (const k of order) {
+    const n = Math.max(0, Math.min(room, p.stock[k] - (k === ball ? 1 : 0), 2));
+    want[k] = n;
+    room -= n;
+  }
+  return withKit(p, { pack: want, ball });
+}
+
+/** the ball a player serves on a board: the one the preview says is *Good
+ *  here*, else the one the bag holds most of — a ball is cheap, and what is
+ *  brought is played; the Standard once the bag is empty */
 function pickBall(run: Run): BallKind {
-  // the one the preview says is *Good here*, if the pack holds it (`goodOn`)
   const board = run.board();
   const good = BALL_KINDS.find((k) => k !== 'standard' && run.carried[k] > 0 && goodOn(k, run.node, board));
   if (good) return good;
-  if (!worthABall(run.node)) return 'standard';
   let best: BallKind = 'standard';
   for (const k of BALL_KINDS) if (k !== 'standard' && run.carried[k] > (best === 'standard' ? 0 : run.carried[best])) best = k;
   return best;
@@ -185,9 +198,18 @@ function playNight(p: Profile, place: SceneKind, tier: Tier, who: Player, rng: P
   let onBall = 0;
   for (let board = 1; ; board++) {
     boards++;
-    if (sim.ballKind !== 'standard') onBall++;
+    const played = sim.ballKind;
+    if (played !== 'standard') onBall++;
     playBoard(sim, board >= loseAt);
     run.finish(sim);
+    // what the autopilot never misses, a player does: the ball in play spent
+    // by each rally lost, the next of the bag after it
+    let k = played;
+    for (let n = Math.floor(LOST) + (rng.next() < LOST % 1 ? 1 : 0); n > 0 && k !== 'standard' && run.carried[k] > 0; n--) {
+      run.carried[k]--;
+      run.spent++;
+      if (run.carried[k] === 0) k = BALL_KINDS.find((b) => b !== 'standard' && run.carried[b] > 0) ?? 'standard';
+    }
     if (run.done) break;
     if (run.owed === 'perk') {
       const ids = run.draft();
@@ -292,7 +314,7 @@ function walk(who: Player): Tally {
         // a walk's later legs go on with whoever walked the first; the one
         // going out is mended first when the shelf is bought and it is spare
         if (!leg) {
-          p = rotate(p);
+          p = fill(rotate(p));
           const out = personOf(p);
           if (mendPrice(out) > 0 && !SHELF.some((r) => !p.owned.includes(r.id)) && p.scrap >= mendPrice(out) + LOOK_RESERVE) {
             t.onMends += mendPrice(out);
@@ -353,8 +375,7 @@ function walk(who: Player): Tally {
       t.bought.push({ id: next.id, day: d + 1 });
     }
     // …and with what is left the stash is kept at the player's mark, a ball
-    // at a time across the rows that are theirs, the fewest first — and the
-    // pack is the four the stash holds most of
+    // at a time across the rows that are theirs, the fewest first
     const mine = unlockedBalls(p).filter((k) => k !== 'standard');
     for (let guard = 0; mine.length && ballsIn(p.stock) < who.stash && guard < 100; guard++) {
       const k = mine.reduce((a, b) => (p.stock[b] < p.stock[a] ? b : a));
@@ -365,14 +386,7 @@ function walk(who: Player): Tally {
       t.onBalls += was - p.scrap;
       t.balls++;
     }
-    const want = noBalls();
-    let room = packSlots(p);
-    for (const k of [...mine].sort((a, b) => p.stock[b] - p.stock[a])) {
-      const n = Math.min(room, p.stock[k], 2);
-      want[k] = n;
-      room -= n;
-    }
-    p = withKit(p, { pack: want });
+
     // …and past all that, a look (`CONFIG.wardrobe`): the cheapest one of a
     // row that is theirs, when a reserve is left over — only once the shelf
     // is theirs, since a player saves for the next row first

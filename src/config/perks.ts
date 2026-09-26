@@ -155,7 +155,7 @@ export const PERKS: Record<string, PerkDef> = {
   undertow: { name: 'Undertow', line: 'The Void pulls them in harder.', tier: 'common', slot: 'ball', ball: 'void', mods: { pull: 1.4 } },
   slipstream: { name: 'Slipstream', line: 'The Comet’s charge builds twice as high.', tier: 'common', slot: 'ball', ball: 'comet', mods: { charge: 2 } },
   hotIron: { name: 'Hot iron', line: 'The Ember drops a walker in one, too.', tier: 'common', slot: 'ball', ball: 'ember', mods: { vs: 2 } },
-  packRat: { name: 'Pack rat', line: 'One more of every ball in your pack, right now.', tier: 'common', slot: 'night', once: { pack: 1 } },
+  packRat: { name: 'Pack rat', line: 'One more of every ball in your bag, right now.', tier: 'common', slot: 'night', once: { pack: 1 } },
   // ── prized ──────────────────────────────────────────────────────────
   phalanx: { name: 'Phalanx', line: 'A wider shield, and a fourth pip that refills with the rest.', tier: 'prized', slot: 'shield', mods: { paddle: 1.3, shield: 4 } },
   juggernaut: { name: 'Juggernaut', line: 'Every hit shoves them back twice as hard.', tier: 'prized', slot: 'ball', mods: { knock: 2 } },
@@ -174,9 +174,9 @@ export const CONTRACTS: Record<string, ContractDef> = {
   firstLight: { name: 'First light', line: 'Walk one night all the way to dawn.', stat: 'dawns', n: 1, pay: 60, group: 'night' },
   regular: { name: 'Regular', line: 'Reach dawn five times.', stat: 'dawns', n: 5, pay: 100, group: 'night', after: 'firstLight' },
   // ── the loop: the pack spent, the fallen found, the walk ──
-  spendthrift: { name: 'Spendthrift', line: 'Play twenty-five balls from your pack.', stat: 'spent', n: 25, pay: 60, group: 'night' },
-  quartermaster: { name: 'Quartermaster', line: 'Play a hundred balls from your pack.', stat: 'spent', n: 100, pay: 120, group: 'night', after: 'spendthrift' },
-  homeAgain: { name: 'Home again', line: 'Put your fallen down and take the pack back.', stat: 'recovered', n: 1, pay: 60, group: 'night' },
+  spendthrift: { name: 'Spendthrift', line: 'Lose twenty-five balls past the shield.', stat: 'spent', n: 25, pay: 60, group: 'night' },
+  quartermaster: { name: 'Quartermaster', line: 'Lose a hundred balls past the shield.', stat: 'spent', n: 100, pay: 120, group: 'night', after: 'spendthrift' },
+  homeAgain: { name: 'Home again', line: 'Put your fallen down and take the bag back.', stat: 'recovered', n: 1, pay: 60, group: 'night' },
   undertaker: { name: 'Undertaker', line: 'Put your fallen down five times.', stat: 'recovered', n: 5, pay: 120, group: 'night', after: 'homeAgain' },
   theWalk: { name: 'The walk', line: 'Walk on from one dawn and reach the next.', stat: 'walked', n: 2, pay: 150, group: 'night' },
   oldHand: { name: 'Old hand', line: 'Reach dawn twenty times.', stat: 'dawns', n: 20, pay: 200, group: 'night', after: 'regular' },

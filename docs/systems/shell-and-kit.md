@@ -3,7 +3,7 @@ kind: system
 title: The shell, the kit and the HUD
 status: current
 updated: 2026-09-25
-verified: 03d0f671f6
+verified: 30220e09f2
 source:
   - src/ui/shell.ts
   - src/ui/shell.css

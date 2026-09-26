@@ -3,7 +3,7 @@ kind: system
 title: The run
 status: current
 updated: 2026-09-25
-verified: 26c113adc5
+verified: 5d369ddff1
 source:
   - src/meta/run.ts
   - src/sim/replay.ts
@@ -26,15 +26,19 @@ around it.
   place and a tier, the BEARER (`Bearer`: a person's id, their role and
   traits — never a name), the lives they open with (their wounds taken off),
   the seed a shelter's stranger is drawn from, their kit, `again` (the
-  campaign beaten before), the pack reserved from the stash, the fallen in
-  that place (holding out or turned), a walk's leg, `dread`, the pack's
-  `slots` and the `marks`; a siege takes `siegeOpts`
+  campaign beaten before), the balls reserved from the stash (the bag's and
+  the one the night opens with, `ball`), the fallen in that place (holding
+  out or turned), a walk's leg, `dread`, the `slots` for those balls and
+  the `marks`; a siege takes `siegeOpts`
   ([lodge and siege](lodge-and-siege.md)). The dev switches lay over either.
 - **The board** (`board()`): the pinned board or `boardFor(seed, node)`,
   plus the turned fallen appended last ([stash and fallen](stash-and-fallen.md)).
-  **What it opens with** (`ledger(relief)`): the ball is the Standard on a
-  board the Relief holds or when the pack has none of the pick.
-- **The bag** (`mods(ball)`, `RunMods`): the role's price first, siege
+  **What it opens with** (`ledger(relief)`): the ball in play (the Standard
+  on a board the Relief holds, or when the bag has none of it), and the BAG
+  — what is still carried, each kind under its own bag of numbers — unless
+  nothing is spent there: a board the Relief holds, a siege, a dev switch's
+  ball ([stash](stash-and-fallen.md)).
+- **The numbers** (`mods(ball)`, `RunMods`): the role's price first, siege
   and all, then the bearer's traits — a trait of the hour by this node's
   (`afterMidnight`), none on a siege — then
   the marks, the ball's and the shield's own ladders, then every perk held,
@@ -54,8 +58,9 @@ around it.
   before the road is walked ([survivors](survivors.md)).
 - **Taking a board back** (`fold`): a board the RELIEF held is STRUCK — no
   points, no record, not a board survived. Otherwise the row records and
-  `totals` take the board's tally, the ball is spent off the pack
-  (`spendBoard`), the turned fallen are met, and the node joins `path`.
+  `totals` take the board's tally under the ball in play at its end, the
+  bag is taken back off the sim with what it lost (`takeBag`), the turned
+  fallen are met, and the node joins `path`.
   Lives lost count as `wounds` whoever held the board. A board cleared by
   hand pays as it clears, marks the level held, brings home whoever was
   holding out on it (`bringHome`, `rescued`) and, at a shelter, may meet a
@@ -64,7 +69,7 @@ around it.
 - **Pay** (`payRate`, `takings`) is [the economy's](economy-and-contracts.md);
   `income` is the ledger by source and `traded` the one way out.
 - **Ending by hand** (`leave(sim)`): a siege folds its open board first
-  (one board is the whole run); a route spends the ball in play and meets a
+  (one board is the whole run); a route takes back what its board lost and meets a
   fallen already put down. `early` is overrun or left, on a route — both
   leave the bearer on the road.
 

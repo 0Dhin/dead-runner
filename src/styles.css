@@ -65,8 +65,8 @@ html, body {
  * the shell writes the top screen onto the document and this is the one
  * rule that reads it. */
 html[data-screen] .hud { opacity: 0; pointer-events: none; }
-/* …and its button too: a parent's `none` does not stop a child's `auto` */
-html[data-screen] .hud__menu { pointer-events: none; }
+/* …and its buttons too: a parent's `none` does not stop a child's `auto` */
+html[data-screen] .hud__menu, html[data-screen] .hud__ball { pointer-events: none; }
 
 /* What changes during a rally is drawn on the bearer (`render/paddle.ts`);
  * the margin is what you check between rallies, and dims while a ball is in
@@ -101,12 +101,12 @@ html[data-screen] .hud__menu { pointer-events: none; }
 }
 .hud--flight .hud__margin { opacity: 0.3; transition-duration: 0.12s; }
 .hud__col { display: flex; flex-direction: column; }
-.hud__col--right { align-items: flex-end; }
+.hud__col--right { flex-direction: row; align-items: flex-start; }
 /* the score kicks on an award (`app/hud.ts`), growing out of its corner */
 .hud__score { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; line-height: 1; transform-origin: 0 50%; }
-/* the menu glyph: a label for the top-edge gesture, and the one thing in the
- * HUD that takes the pointer. Padded to a 32px target; drop-shadow, since an
- * SVG takes no text-shadow. */
+/* the menu glyph: a label for the top-edge gesture, and with the ball the
+ * only things in the HUD that take the pointer. Padded to a 32px target;
+ * drop-shadow, since an SVG takes no text-shadow. */
 .hud__menu {
   pointer-events: auto;
   appearance: none;
@@ -122,6 +122,33 @@ html[data-screen] .hud__menu { pointer-events: none; }
   filter: drop-shadow(0 1px 4px var(--board-shadow));
 }
 .hud__menu-i { width: 18px; height: 18px; display: block; }
+/* the ball in play in its own colour, and how many of it are left: tapped
+ * while it waits on the shield, the next ball the bag holds. Out of the
+ * thumb's way up here */
+.hud__ball {
+  pointer-events: auto;
+  appearance: none;
+  border: 0;
+  background: none;
+  height: 32px;
+  min-width: 32px;
+  margin: -7px 4px 0 0;
+  padding: 0 4px;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  color: var(--ink);
+  font-size: 13px; font-weight: 700; line-height: 1;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  filter: drop-shadow(0 1px 4px var(--board-shadow));
+}
+/* it cannot switch only while a ball is in flight, where the margin dims */
+.hud__ball:disabled { cursor: default; }
+.hud__ball-dot {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 6px var(--tone);
+}
 /* the rally (`Sim.streak`), centred under the top edge. It does not dim in
  * flight. Tier 1 state colour, tier 2 gold; broken, red and falling. */
 .hud__rally {

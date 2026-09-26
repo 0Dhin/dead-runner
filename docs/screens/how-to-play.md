@@ -3,7 +3,7 @@ kind: screen
 title: How to play — the briefing sheet
 status: current
 updated: 2026-09-25
-verified: f47bfc3bc0
+verified: b1bb5108f1
 figma: S2 (the gestures list)
 source:
   - src/ui/screens/start.ts#briefingSheet
@@ -17,8 +17,8 @@ A sheet (`briefingSheet`) from the title's *How to play* and from
 **Top to bottom.**
 - *How to play*.
 - Four plain rows: *Drag* (the shield follows your thumb), *Tap* (serve),
-  *Survive* (until the sky goes grey), *Pack* (balls are spent by playing
-  them; fall, and yours walk on with the horde).
+  *Survive* (until the sky goes grey), *Bag* (a ball lost past the shield
+  is gone; fall, and your bag walks on with the horde).
 - **Got it** (Filled) → pop: its one control, the way back named at its
   foot, so its head has none ([decision](../decisions/2026-09-25-every-sheet-is-put-away-the-same-ways.md)).
 

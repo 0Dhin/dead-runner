@@ -4,16 +4,19 @@
 // What changes during a rally is drawn on the bearer; the margin is reference
 // and dims in flight, while the rail and the rally, being events, do not.
 
-import { CONFIG, ZOMBIE_TYPES, type DropKind } from '../config.ts';
+import { BALL_KINDS, CONFIG, ZOMBIE_TYPES, type DropKind } from '../config.ts';
 import { icon, type IconName } from '../ui/icon.ts';
 import type { Sim } from '../sim/sim.ts';
 import { el } from '../ui/el.ts';
-import { num } from '../ui/format.ts';
+import { cssHex, num } from '../ui/format.ts';
 import { clamp } from '../math.ts';
 
 export interface HudOpts {
   /** the corner glyph's tap: the pause, exactly what the top edge does */
   onMenu(): void;
+  /** the ball's tap, beside it: switch the waiting ball for the next the
+   *  bag holds (`Input.swap`) */
+  onSwap(): void;
   /** where a sim point is on screen, in CSS px (`Stage.screen`), for the mark */
   screen(x: number, y: number, h: number): readonly [number, number];
 }
@@ -72,11 +75,16 @@ export function createHud(opts: HudOpts): Hud {
   // sees the tap, so no drag starts there
   const menu = el('button', { class: 'hud__menu', type: 'button', 'aria-label': 'Pause' }, icon('menu', 'hud__menu-i'));
   menu.addEventListener('click', () => opts.onMenu());
+  // the ball in play and how many of it are left, beside the menu and out of
+  // the thumb's way: tapped while it waits, the next ball the bag holds
+  const ballN = el('span', { class: 'hud__ball-n' });
+  const ball = el('button', { class: 'hud__ball', type: 'button', hidden: true }, el('span', 'hud__ball-dot'), ballN);
+  ball.addEventListener('click', () => opts.onSwap());
   const bar = el('i');
   const progress = el('div', { class: 'hud__progress', 'aria-hidden': true }, bar);
   const margin = el('div', 'hud__margin',
     el('div', 'hud__col hud__col--left', score),
-    el('div', 'hud__col hud__col--right', menu),
+    el('div', 'hud__col hud__col--right', ball, menu),
   );
   const rallyNum = el('span', { class: 'hud__rally-n', text: '0' });
   const rally = el('div', { class: 'hud__rally', 'aria-hidden': true }, rallyNum, el('span', { class: 'hud__rally-l', text: 'Rally' }));
@@ -111,7 +119,7 @@ export function createHud(opts: HudOpts): Hud {
   const last = {
     score: -1, lives: -1, max: -1, left: -1, flight: false, watch: null as 'holds' | 'yours' | null,
     shield: -1, maxShield: -1, blast: -1, pierce: '', fuse: -1, active: -1, activeMax: -1, rally: 0,
-    endless: false,
+    endless: false, bagged: false, ball: '',
   };
   const cards: Card[] = [];
   let now = 0;
@@ -290,6 +298,24 @@ export function createHud(opts: HudOpts): Hud {
     if (pct !== last.left) { last.left = pct; bar.style.width = `${pct}%`; }
     const flight = sim.inFlight();
     if (flight !== last.flight) { last.flight = flight; hud.classList.toggle('hud--flight', flight); }
+    // the ball, while the board spends from a bag with a ball of its own in
+    // it: with only the Standard there is nothing to show or switch to
+    let bagged = sim.bagged && sim.ballKind !== 'standard';
+    for (let i = 0; sim.bagged && !bagged && i < BALL_KINDS.length; i++) bagged = BALL_KINDS[i] !== 'standard' && sim.carried[BALL_KINDS[i]] > 0;
+    if (bagged !== last.bagged) { last.bagged = bagged; ball.hidden = !bagged; }
+    if (bagged) {
+      const k = sim.ballKind;
+      const n = k === 'standard' ? 0 : sim.carried[k];
+      const can = sim.switchable;
+      const key = `${k}|${n}|${can}`;
+      if (key !== last.ball) {
+        last.ball = key;
+        ball.style.setProperty('--tone', cssHex(CONFIG.balls[k].core));
+        ballN.textContent = n > 0 ? String(n) : '';
+        ball.disabled = !can;
+        ball.setAttribute('aria-label', `${CONFIG.balls[k].name}${n > 0 ? `, ${n} left` : ''}${can ? '. Tap to switch' : ''}`);
+      }
+    }
 
     for (let i = cards.length - 1; i >= 0; i--) if (now > cards[i].until) drop(cards[i]);
   }
@@ -311,6 +337,12 @@ export function createHud(opts: HudOpts): Hud {
         case 'pierceEnd': say('pierce', 'Pierce over', 900, 'info', 5); break;
         // the Keeper's save
         case 'dive': say('dive', 'Saved', 1100, 'state', 3); break;
+        // a ball of the bag's lost with the rally, and what is served next
+        case 'spent': {
+          const k = BALL_KINDS[e.value];
+          if (k) say('spent', `${CONFIG.balls[k].name} lost`, 1600, 'danger', 2, sim.ballKind === k ? `${sim.carried[k]} left` : `Next: ${CONFIG.balls[sim.ballKind].name}`);
+          break;
+        }
         // a drop caught is said too: multi is not a held thing, and nothing
         // else says it happened
         case 'catch': {
@@ -328,7 +360,7 @@ export function createHud(opts: HudOpts): Hud {
           if (fallen && sim.zombies[e.id].fallen) say('fallen', `${fallen.name} has turned`, 3200, 'danger', 1, `Put them down. Carrying ${fallen.carried}`);
           break;
         case 'fallen':
-          if (e.value === 1) say('fallen', `${fallen?.name ?? 'They'} can rest now`, 2600, 'state', 1, `Your pack is back: ${fallen?.carried ?? 'nothing'}`);
+          if (e.value === 1) say('fallen', `${fallen?.name ?? 'They'} can rest now`, 2600, 'state', 1, `Your bag is back: ${fallen?.carried ?? 'nothing'}`);
           else say('fallen', `${fallen?.name ?? 'They'} got through`, 2600, 'danger', 1, 'Lost, and what they carried with them');
           break;
         default: break;

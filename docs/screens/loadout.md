@@ -3,7 +3,7 @@ kind: screen
 title: The loadout — W3
 status: current
 updated: 2026-09-25
-verified: 6b76cfb5d6
+verified: a8c4a50fbe
 figma: W3
 source:
   - src/ui/screens/loadout.ts#loadout
@@ -25,22 +25,21 @@ carries nothing Tonight already said.
   ([the live hero](../systems/render-stage-and-camera.md)).
 - *Standing in* — the Slots strip: who goes out (their portrait, first
   name and role; *For the night* on the road), the shield with its mark,
-  the pack (*What is left* on the road) and its slots. On a siege, *Today's
-  kit* with nothing to tap.
-- *The first board*: the **Ball** row, picked off what is packed (only
-  before the night — every later board's ball is picked on its preview),
-  and the **Perk** row, a value.
-- On the road, a footnote: a shield swapped here is the next board's.
+  the bag (*2 of 2*, or *1 left* on the road), and the ball the night opens
+  with (*In play* on the road). On a siege, *Today's kit*: the shield and
+  the day's ball, nothing to tap.
+- On the road, *The road*: the **Perk** row, a value, and a footnote — a
+  shield swapped here is the next board's, and the ball is switched on the
+  shield before a serve ([hud](hud.md)).
 - **Into the night** (Filled), or **Done** on the road.
 
 **What a tap does.** Every live slot opens [the picker](picker.md): who
 goes out (whenever there is anyone else at the Camp, never on the road or a
-siege), the shield's, a pack slot (before
-the night begins, never on a walk's later leg). The Ball row → the ball
-picker for the first board. *Into the night* → a row chosen since the board
-was opened reaches the sim and the rig, the run is begun and written down,
-the shell clears. *Done* → back to the map, remade so its Loadout row is
-current.
+siege), the shield's, the bag's and the ball's (before the night begins,
+never on a walk's later leg). *Into the night* → a row chosen since the
+board was opened reaches the sim and the rig, the run is begun and written
+down, the shell clears. *Done* → back to the map, remade so its Loadout row
+is current.
 
 **Kit.** Slots, Section header, Row, Button, Footnote.
 

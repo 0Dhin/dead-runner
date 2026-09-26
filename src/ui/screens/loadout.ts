@@ -7,8 +7,6 @@ import { shortName, type Person } from '../../meta/people.ts';
 import { dailyKit } from '../../meta/kit.ts';
 import { faceOf } from '../faces.ts';
 import type { Run } from '../../meta/run.ts';
-import type { NightNode } from '../../meta/night.ts';
-import { boardFor, goodOn } from '../../meta/board.ts';
 import { portrait, portraitPlate, standColour } from '../art.ts';
 import { el, svg } from '../el.ts';
 import { cssHex, num } from '../format.ts';
@@ -27,9 +25,9 @@ export interface LoadoutActions {
   onShop(): void;
   /** the shield slot's picker; absent on a siege, whose rows are the day's kit */
   onChoosePaddle?: (() => void) | undefined;
-  /** …the next board's ball: the Standard, or one from the pack */
+  /** the ball the night opens with, and the bag's: chosen before the night
+   *  begins, read-only after (the ball is switched at the serve) */
   onChooseBall?: (() => void) | undefined;
-  /** the pack: chosen before the night begins, read-only after */
   onPack?: (() => void) | undefined;
   /** …and the survivor's, whenever there is anyone else on the roster;
    *  absent on the road, where a night is walked as one survivor */
@@ -182,7 +180,7 @@ export const ballArt = (kind: BallKind, big = false): HTMLElement =>
   portraitPlate(portrait('balls', kind), standColour(kind), big ? 'ld-portrait--big' : '');
 
 /** a ball row as a tile; one that is yours says how many the stash holds
- *  (the Standard never runs out), and never equipped: a ball is packed and spent */
+ *  (the Standard never runs out), and never equipped: a ball goes in a bag */
 export const ballTile = (profile: Profile, id: BallKind, a: BallActions): HTMLElement =>
   earnedTile(id, CONFIG.balls[id], 'ball', profile, unlockedBalls(profile).includes(id), false, ballArt(id), a, stashNote(profile, id));
 
@@ -205,31 +203,6 @@ export function packLine(pack: Record<BallKind, number>): string {
  *  scrap", or nothing */
 export function carriedLine(balls: Record<BallKind, number>, scrap: number, shield: PaddleKind | null = null): string {
   return [shield && shield !== 'hands' ? CONFIG.paddles[shield].name : '', packLine(balls), scrap > 0 ? `${num(scrap)} scrap` : ''].filter(Boolean).join(' · ');
-}
-
-/** The next board's ball: the Standard and every ball still in the pack. The
- *  pick is that board's alone; the board after goes back to the Standard. */
-export function packTiles(run: Run, a: BallActions, node?: NightNode): HTMLElement[] {
-  // good here (`BallDef.good`, `goodOn`): what the board ahead is, against
-  // what each ball is measured to be right for
-  const board = node ? boardFor(run.seed, node) : null;
-  return BALL_KINDS.filter((id) => run.canPlay(id)).map((id) => {
-    const def = CONFIG.balls[id];
-    const picked = id === run.ballKind;
-    const n = run.carried[id];
-    const good = node && board ? goodOn(id, node, board) : false;
-    const count = id === 'standard' ? 'Never runs out' : `${n} in the pack`;
-    return tile({
-      name: def.name,
-      line: def.hook,
-      state: picked ? 'equipped' : 'owned',
-      badge: picked ? 'Picked' : undefined,
-      note: good ? `Good here · ${count}` : count,
-      noteTone: good ? 'tint' : picked ? 'state' : undefined,
-      art: ballArt(id),
-      onTap: picked ? undefined : () => a.onPick?.(id),
-    });
-  });
 }
 
 export const packedCount = (pack: Record<BallKind, number>): number => BALL_KINDS.reduce((n, k) => n + (k === 'standard' ? 0 : pack[k]), 0);
@@ -291,16 +264,14 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
       onTap: a.onChoosePaddle,
     },
   ];
-  if (kit) strip.push({ art: ballArt(run.ballKind), name: ball.name, note: 'Ball' });
-  else {
+  // the bag and the ball the night opens with (on the road, the one in
+  // play); a siege's is the day's ball alone
+  if (!kit) {
     const worn = packKindFor(profile, who.id);
-    strip.push({ art: packArt(worn), name: CONFIG.stash.packs[worn].name, note: road ? 'What is left' : `${run.slots} balls`, onTap: a.onPack });
-    const packed = packedList(run.carried);
-    for (let i = 0; i < run.slots; i++) {
-      const k = packed[i];
-      strip.push(k ? { art: ballArt(k), name: CONFIG.balls[k].name, onTap: a.onPack } : { art: null, name: 'Empty', empty: true, onTap: a.onPack });
-    }
+    const inBag = packedCount(run.carried) - (run.ballKind !== 'standard' && run.carried[run.ballKind] > 0 ? 1 : 0);
+    strip.push({ art: packArt(worn), name: CONFIG.stash.packs[worn].name, note: road ? `${inBag} left` : `${inBag} of ${run.slots - 1}`, onTap: a.onPack });
   }
+  strip.push({ art: ballArt(run.ballKind), name: ball.name, note: road ? 'In play' : 'Ball', onTap: a.onChooseBall });
   return {
     id: 'loadout',
     chrome: {
@@ -317,19 +288,9 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
       sectionHeader({ title: kit ? 'Today’s kit' : 'Standing in' }),
       slots(strip),
       kit ? footnote(KIT_NOTE) : null,
-      // the first board's ball is picked here; every later board's on the
-      // map's preview, so the road's loadout has no ball row
-      kit ? null : sectionHeader({ title: road ? 'The road' : 'The first board' }),
-      kit ? null : group(
-        road ? null : row({
-          kind: a.onChooseBall ? 'navigation' : 'value',
-          title: 'Ball',
-          subtitle: run.ballKind === 'standard' ? ball.hook : `${ball.hook} · ${run.carried[run.ballKind]} in the pack`,
-          detail: ball.name,
-          icon: ballArt(run.ballKind),
-          onTap: a.onChooseBall,
-        }),
-        // on the road the slot says what is held: a perk is drafted, never packed
+      // on the road, what is held: a perk is drafted, never packed
+      road ? sectionHeader({ title: 'The road' }) : null,
+      road ? group(
         row({
           kind: 'value',
           title: 'Perk',
@@ -339,8 +300,8 @@ export function loadout(run: Run, a: LoadoutActions, profile: Profile, mode: Loa
           icon: el('span', 'ld-dot ld-dot--perk'),
           dim: held.length === 0,
         }),
-      ),
-      road ? footnote('A shield swapped here is the next board’s. A ball is picked on the road ahead.') : null,
+      ) : null,
+      road ? footnote('A shield swapped here is the next board’s. The ball is switched on the shield, before a serve.') : null,
       button({ text: road ? 'Done' : 'Into the night', style: 'filled', role: 'primary', onTap: a.onStart }),
     ),
   };

@@ -3,7 +3,7 @@ kind: system
 title: The economy, the contracts and the dailies
 status: current
 updated: 2026-09-25
-verified: b18df77719
+verified: e213877bc2
 source:
   - src/config/economy.ts
   - src/config/stash.ts
@@ -31,9 +31,10 @@ day's kit. The game is free with one purchase, and the purchase is a seam.
 
 - **The bands** (`CONFIG.economy.bands`): 500 · 1,000 · 2,000, about two,
   four and eight nights. Every priced row picks a band, not a number.
-  Everything else priced is upkeep: balls (`stash.price`), marks, paint,
-  a replacement shield (`stash.replace`), and the people's prices, which
-  are `CONFIG.people`'s.
+  Everything else priced is upkeep: balls (`stash.price`, about two boards'
+  pay, since a ball lost past the shield is gone — [the stash](stash-and-fallen.md)),
+  marks, paint, a replacement shield (`stash.replace`), and the people's
+  prices, which are `CONFIG.people`'s.
 - **What a night pays** (`NIGHT.pay`, applied by [the run](run.md)): every
   board survived as it clears, the dawn on top, a siege by the wave, and
   the choices in full as they happen (a skipped draft, a duplicate find,

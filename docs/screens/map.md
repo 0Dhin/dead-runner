@@ -3,7 +3,7 @@ kind: screen
 title: The Night — the map, W5
 status: current
 updated: 2026-09-25
-verified: d0e3aac9d3
+verified: 77d77317ca
 figma: W5
 source:
   - src/ui/screens/night.ts#nightMap
@@ -28,7 +28,8 @@ just survived, a vertical veil doing the work where the nodes are.
   holding out or turned (`NightActions.fallen`, since the run knows only
   where). The
   drawing scales to its room (`fitRoute`).
-- THE FOOT: a *Loadout* row (the pack, the shield) and a hint.
+- THE FOOT: a *Loadout* row (*Bag · …*, what is left of it, and the
+  shield) and a hint.
 
 **What a tap does.** A reachable node → [the board preview](board-preview.md).
 *Tonight* → LEAVE FOR NOW: the night waits and Tonight offers *Continue*;

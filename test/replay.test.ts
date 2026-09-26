@@ -15,7 +15,7 @@ describe('deterministic replay', () => {
     const seed = 4242;
     const live = new Sim(seed, cal(1));
     const rec = new Recorder();
-    const input: SimInput = { move: 0, target: NaN, launch: false };
+    const input: SimInput = { move: 0, target: NaN, launch: false, swap: false };
     const N = ticks(40);
     const checkpoints: number[] = [];
     for (let t = 0; t < N; t++) {
@@ -28,7 +28,7 @@ describe('deterministic replay', () => {
 
     const back = new Sim(seed, cal(1));
     const player = new Player(rec.frames);
-    const inp: SimInput = { move: 0, target: NaN, launch: false };
+    const inp: SimInput = { move: 0, target: NaN, launch: false, swap: false };
     let k = 0;
     for (let t = 0; t < N; t++) {
       back.step(player.inputAt(back.tick, inp));
@@ -40,7 +40,7 @@ describe('deterministic replay', () => {
   it('the log is sparse: a held input is one frame, not one per tick', () => {
     const sim = new Sim(7);
     const rec = new Recorder();
-    const held: SimInput = { move: 1, target: NaN, launch: false };
+    const held: SimInput = { move: 1, target: NaN, launch: false, swap: false };
     for (let t = 0; t < 600; t++) { rec.record(sim.tick, held); sim.step(held); }
     expect(rec.frames.length).toBe(1);
     held.move = -1;
@@ -51,7 +51,7 @@ describe('deterministic replay', () => {
   it('a different seed is a different run', () => {
     const a = new Sim(1);
     const b = new Sim(2);
-    const input: SimInput = { move: 0, target: NaN, launch: true };
+    const input: SimInput = { move: 0, target: NaN, launch: true, swap: false };
     for (let t = 0; t < ticks(3); t++) { a.step(input); b.step(input); }
     expect(hashSim(a)).not.toBe(hashSim(b));
   });
@@ -59,7 +59,7 @@ describe('deterministic replay', () => {
   it('the same seed with no input is the same run', () => {
     const a = new Sim(9);
     const b = new Sim(9);
-    const input: SimInput = { move: 0, target: NaN, launch: false };
+    const input: SimInput = { move: 0, target: NaN, launch: false, swap: false };
     for (let t = 0; t < ticks(20); t++) { a.step(input); b.step(input); }
     expect(hashSim(a)).toBe(hashSim(b));
   });
@@ -70,7 +70,7 @@ describe('deterministic replay', () => {
 
 /** play an open board for `n` ticks on the autopilot, recording */
 function playInto(sim: Sim, rec: Recorder, n: number): void {
-  const input: SimInput = { move: 0, target: NaN, launch: false };
+  const input: SimInput = { move: 0, target: NaN, launch: false, swap: false };
   for (let t = 0; t < n; t++) {
     autopilot(sim, input);
     rec.record(sim.tick, input);
@@ -139,7 +139,7 @@ describe('a board in progress comes back from its log', () => {
 
   it('a recorder handed a log carries on from its tail as one log', () => {
     const a = new Recorder();
-    const held: SimInput = { move: 1, target: NaN, launch: false };
+    const held: SimInput = { move: 1, target: NaN, launch: false, swap: false };
     a.record(0, held);
     a.record(1, held);
     const b = new Recorder(a.frames);
@@ -156,7 +156,7 @@ describe('a board in progress comes back from its log', () => {
 
 /** the autopilot plays a board to its end; the tick it ended at, or −1 */
 function autoRunTo(sim: Sim, seconds: number): number {
-  const input: SimInput = { move: 0, target: NaN, launch: false };
+  const input: SimInput = { move: 0, target: NaN, launch: false, swap: false };
   for (let i = 0; i < ticks(seconds); i++) {
     sim.step(autopilot(sim, input));
     if (sim.phase === 'cleared' || sim.phase === 'over') return i;
@@ -192,22 +192,26 @@ describe('a log in bytes', () => {
 
   it('keys, taps, a pointer lifted and a long silence all survive', () => {
     const frames: Frame[] = [
-      { tick: 0, move: 0, target: NaN, launch: true },
-      { tick: 3, move: 1, target: NaN, launch: false },
-      { tick: 40, move: -1, target: NaN, launch: false },
-      { tick: 41, move: 0, target: snapTarget(6.2), launch: false },
-      { tick: 42, move: 0, target: snapTarget(0.4), launch: true },
-      { tick: 100_000, move: 0, target: NaN, launch: false },
+      { tick: 0, move: 0, target: NaN, launch: true, swap: false },
+      { tick: 3, move: 1, target: NaN, launch: false, swap: false },
+      { tick: 40, move: -1, target: NaN, launch: false, swap: false },
+      { tick: 41, move: 0, target: snapTarget(6.2), launch: false, swap: false },
+      { tick: 42, move: 0, target: snapTarget(0.4), launch: true, swap: false },
+      // the tray tapped, with a key held and without
+      { tick: 43, move: 1, target: NaN, launch: false, swap: true },
+      { tick: 44, move: 0, target: snapTarget(3), launch: false, swap: true },
+      { tick: 100_000, move: 0, target: NaN, launch: false, swap: false },
     ];
     expect(decodeFrames(encodeFrames(frames))).toEqual(frames);
   });
 
   it('anything that is not a log is refused, never half-read', () => {
-    const good = encodeFrames([{ tick: 5, move: 0, target: 4, launch: false }]);
+    const good = encodeFrames([{ tick: 5, move: 0, target: 4, launch: false, swap: false }]);
     expect(decodeFrames(new Uint8Array())).toBeNull();
     expect(decodeFrames(Uint8Array.from([LOG_FORMAT + 1, ...good.slice(1)]))).toBeNull();
-    // a move of +2 is not a move
-    expect(decodeFrames(Uint8Array.from([LOG_FORMAT, 0b0001_0110]))).toBeNull();
+    // a tap on the tray with its move cut off, or a move of +2
+    expect(decodeFrames(Uint8Array.from([LOG_FORMAT, 0b0001_1110]))).toBeNull();
+    expect(decodeFrames(Uint8Array.from([LOG_FORMAT, 0b0001_1110, 3]))).toBeNull();
     // cut off inside its target
     expect(decodeFrames(good.slice(0, good.length - 1))).toBeNull();
     // a varint that never ends
@@ -215,7 +219,7 @@ describe('a log in bytes', () => {
   });
 
   it('a log out of order is a bug in the caller, said at once — two frames on one tick included', () => {
-    const f = (tick: number, move = 0): Frame => ({ tick, move, target: NaN, launch: false });
+    const f = (tick: number, move = 0): Frame => ({ tick, move, target: NaN, launch: false, swap: false });
     expect(() => encodeFrames([f(9), f(3)])).toThrow();
     expect(() => encodeFrames([f(9), f(9)])).toThrow();
     expect(() => encodeFrames([f(1, 2)])).toThrow();
@@ -238,6 +242,6 @@ describe('what a replay is never asked to do', () => {
   it('a drag can never write an infinity into a log', () => {
     expect(snapTarget(Infinity)).toBe(64);
     expect(snapTarget(-Infinity)).toBe(-64);
-    expect(() => encodeFrames([{ tick: 0, move: 0, target: Infinity, launch: false }])).toThrow();
+    expect(() => encodeFrames([{ tick: 0, move: 0, target: Infinity, launch: false, swap: false }])).toThrow();
   });
 });

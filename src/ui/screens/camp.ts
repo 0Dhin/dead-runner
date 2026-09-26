@@ -8,14 +8,14 @@
 
 import { BALL_KINDS, CONFIG, PACK_KINDS, PERK_IDS, ZOMBIE_TYPES, type Earned } from '../../config.ts';
 import { hordePage } from './horde.ts';
-import { buyBalls, unlockedBalls, unlockedPacks, unlockedPaddles } from '../../meta/profile.ts';
+import { unlockedBalls, unlockedPacks, unlockedPaddles } from '../../meta/profile.ts';
 import { el } from '../el.ts';
 import { num } from '../format.ts';
-import { button, group, priced, row, sectionHeader, segmented, tile } from '../kit/index.ts';
+import { group, row, sectionHeader, segmented, tile } from '../kit/index.ts';
 import { PADDLE_ORDER, ballArt, ballTile, packArt, packTile, paddleArt, paddleTile, perkGlyph, wayIn, type WayIn } from './loadout.ts';
 import { PERK_NOTE, ballPage, dropsPage, packPage, paddlePage, perkPage } from './item.ts';
 import { rosterPart } from './people.ts';
-import { betweenPage, campAt, equippedRows, openPage, stackOf, type Between, type CampPart, type Page } from './between-shell.ts';
+import { betweenPage, campAt, equippedRows, openPage, type Between, type CampPart, type Page } from './between-shell.ts';
 import './between.css';
 import './camp.css';
 
@@ -45,7 +45,7 @@ function gear(c: Between, here: Page[], go: (part: CampPart) => void): Node[] {
     tiles(shields.map((k) => paddleTile(p, k, eq, { onOpen: () => openPage(c, here, paddlePage(k)) }))),
     sectionHeader({ title: `Balls · ${balls.length} of ${BALL_KINDS.length}` }),
     tiles(balls.map((k) => ballTile(p, k, { onOpen: () => openPage(c, here, ballPage(k)) }))),
-    sectionHeader({ title: `Packs · ${packs.length} of ${PACK_KINDS.length}` }),
+    sectionHeader({ title: `Bags · ${packs.length} of ${PACK_KINDS.length}` }),
     tiles(packs.map((k) => packTile(p, k, { onOpen: () => openPage(c, here, packPage()) }))),
     rest > 0
       ? group(row({ kind: 'navigation', title: 'The rest', subtitle: `${num(rest)} more in the Shop, to buy or to earn`, onTap: () => go('shop') }))
@@ -71,32 +71,6 @@ function earnTile(noun: string, def: Earned & { name: string; hook: string }, w:
   });
 }
 
-/** every ball that is yours, a lot bought in one tap — the count that moves
- *  is the confirmation, as on the ball's own page */
-function restock(c: Between, here: Page[]): Node[] {
-  const p = c.profile;
-  const mine = unlockedBalls(p).filter((k) => k !== 'standard');
-  const lot = CONFIG.stash.lots[CONFIG.stash.lots.length - 1];
-  return [
-    sectionHeader({ title: 'Restock' }),
-    mine.length
-      ? el('div', 'cp-stock', ...mine.map((k) => {
-        const cost = CONFIG.stash.price[k] * lot;
-        return el('div', 'cp-stock__cell',
-          ballArt(k),
-          el('div', { class: 'cp-stock__name t-footnote-sb', text: CONFIG.balls[k].name }),
-          el('div', { class: 'cp-stock__count t-caption', text: `${num(p.stock[k])} in the stash` }),
-          button({
-            ...priced(`Buy ${lot}`, cost),
-            style: 'tinted', small: true, disabled: p.scrap < cost,
-            onTap: () => c.onProfile(buyBalls(c.profile, k, lot), stackOf(here)),
-          }),
-        );
-      }))
-      : group(row({ kind: 'plain', title: 'Nothing to restock yet', subtitle: 'The Standard never runs out. Other balls come with a few when they are yours.' })),
-  ];
-}
-
 function shop(c: Between, here: Page[]): Node[] {
   const p = c.profile;
   const sale: { cost: number; tile: HTMLElement }[] = [];
@@ -112,14 +86,13 @@ function shop(c: Between, here: Page[]): Node[] {
   };
   for (const k of PADDLE_ORDER) consider('shield', CONFIG.paddles[k], unlockedPaddles(p).includes(k), () => paddleArt(k), paddlePage(k), (a) => paddleTile(p, k, null, a));
   for (const k of BALL_KINDS) consider('ball', CONFIG.balls[k], unlockedBalls(p).includes(k), () => ballArt(k), ballPage(k), (a) => ballTile(p, k, a));
-  for (const k of PACK_KINDS) consider('pack', CONFIG.stash.packs[k], unlockedPacks(p).includes(k), () => packArt(k), packPage(), (a) => packTile(p, k, a));
+  for (const k of PACK_KINDS) consider('bag', CONFIG.stash.packs[k], unlockedPacks(p).includes(k), () => packArt(k), packPage(), (a) => packTile(p, k, a));
   sale.sort((a, b) => a.cost - b.cost);
   return [
     sectionHeader({ title: 'For sale' }),
     sale.length
       ? tiles(sale.map((s) => s.tile))
       : group(row({ kind: 'plain', title: 'Nothing left to buy', subtitle: 'Every priced row is yours.' })),
-    ...restock(c, here),
     earn.length ? sectionHeader({ title: 'Still to earn' }) : null,
     earn.length ? tiles(earn) : null,
   ].filter((n): n is HTMLElement => n !== null);

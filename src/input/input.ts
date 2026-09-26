@@ -10,8 +10,11 @@ import type { Stage } from '../render/stage.ts';
 import { typing } from '../app/dom.ts';
 
 export interface Input {
-  /** fill `out` with the input in force right now; `launch` is one-shot */
+  /** fill `out` with the input in force right now; `launch` and `swap` are
+   *  one-shot */
   poll(out: SimInput): void;
+  /** switch the waiting ball (the HUD's ball, or S / down), taken on the next poll */
+  swap(): void;
   /** the hand is on the shield, which outranks the Relief: a finger down or a
    *  key held, or either within `input.reliefGrace` of lifting; or a clicked-in
    *  mouse over the board that moved within the grace. */
@@ -22,6 +25,7 @@ export interface Input {
 export function createInput(canvas: HTMLElement, stage: Stage, getPaddleX: () => number, onPause: () => void, dragFeel: () => number = () => 1): Input {
   let target = NaN;
   let launchQueued = false;
+  let swapQueued = false;
   let left = false;
   let right = false;
   let dragging = false;
@@ -101,6 +105,7 @@ export function createInput(canvas: HTMLElement, stage: Stage, getPaddleX: () =>
       case 'ArrowLeft': case 'KeyA': left = true; target = NaN; break;
       case 'ArrowRight': case 'KeyD': right = true; target = NaN; break;
       case 'Space': case 'ArrowUp': case 'KeyW': case 'Enter': launchQueued = true; e.preventDefault(); break;
+      case 'ArrowDown': case 'KeyS': swapQueued = true; e.preventDefault(); break;
       case 'KeyP': case 'Escape': onPause(); break;
       default: return;
     }
@@ -117,6 +122,11 @@ export function createInput(canvas: HTMLElement, stage: Stage, getPaddleX: () =>
       out.target = out.move !== 0 ? NaN : target;
       out.launch = launchQueued;
       launchQueued = false;
+      out.swap = swapQueued;
+      swapQueued = false;
+    },
+    swap() {
+      swapQueued = true;
     },
     driving(now) {
       const grace = CONFIG.input.reliefGrace * 1000;
@@ -126,6 +136,7 @@ export function createInput(canvas: HTMLElement, stage: Stage, getPaddleX: () =>
     reset() {
       target = NaN;
       launchQueued = false;
+      swapQueued = false;
       dragging = false;
       pointerId = -1;
       mouseSteers = false;

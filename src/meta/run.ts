@@ -67,7 +67,8 @@ export interface RunOpts {
   strangers?: number;
   /** beaten before: the base pay lands at `night.pay.repeat` */
   again?: boolean;
-  /** reserved from the stash (`packFor`), which is untouched until banked */
+  /** reserved from the stash (`packFor`), which is untouched until banked:
+   *  the bag's balls and the one opened with (`ball`) */
   pack?: Record<BallKind, number>;
   /** the fallen waiting in this place; the run does not know the profile */
   fallen?: FallenOnRoad | null;
@@ -264,23 +265,20 @@ export class Run {
     return this.siege || kind === 'standard' || kind === this.pinBall || (this.carried[kind] ?? 0) > 0;
   }
 
-  takeKit(kit: { paddle: PaddleKind; slots: number; pack: Record<BallKind, number> }): void {
+  /** someone's kit taken up (`kitForRun`): the shield, the balls and the one
+   *  opened with. Only before a board has been played, never on a later leg
+   *  of a walk */
+  takeKit(kit: { paddle: PaddleKind; slots: number; pack: Record<BallKind, number>; ball: BallKind }): void {
     if (this.path.length > 0 || this.leg > 0 || this.siege) return;
     this.paddleKind = kit.paddle;
     this.slots = kit.slots;
-    this.repack(kit.pack);
-  }
-
-  /** only before a board has been played, never on a later leg of a walk */
-  repack(pack: Record<BallKind, number>): void {
-    if (this.path.length > 0 || this.leg > 0 || this.siege) return;
     let room = this.slots;
     for (const k of BALL_KINDS) {
-      const n = k === 'standard' ? 0 : Math.min(room, pack[k] ?? 0);
+      const n = k === 'standard' ? 0 : Math.min(room, kit.pack[k] ?? 0);
       this.reserved[k] = this.carried[k] = n;
       room -= n;
     }
-    if (!this.canPlay(this.ballKind)) this.ballKind = 'standard';
+    this.ballKind = this.canPlay(kit.ball) ? kit.ball : 'standard';
   }
 
   /** the fallen is on this node's layer, holding out or turned, and not yet met */
@@ -351,7 +349,16 @@ export class Run {
     // a board the Relief holds banks nothing, so it spends nothing: the
     // Standard
     const ball = relief || !this.canPlay(this.ballKind) ? 'standard' : this.ballKind;
-    return { lives: this.lives, score: this.score, shield: this.shield, ball, paddle: this.paddleKind, role: this.role, mods: this.mods(ball), carry: this.carry };
+    const ledger: Ledger = { lives: this.lives, score: this.score, shield: this.shield, ball, paddle: this.paddleKind, role: this.role, mods: this.mods(ball), carry: this.carry };
+    // the bag, each kind under its own numbers, unless nothing is spent here:
+    // a board the Relief holds, a siege (the day's ball is everyone's), a
+    // dev switch's ball
+    if (!relief && !this.siege && !this.pinBall) {
+      const mods: Partial<Record<BallKind, RunMods>> = { standard: this.mods('standard') };
+      for (const k of BALL_KINDS) if (k !== 'standard' && this.carried[k] > 0) mods[k] = this.mods(k);
+      ledger.bag = { carried: { ...this.carried }, mods };
+    }
+    return ledger;
   }
 
   /** The role's, the marks', the perks' and the traits' as one bag. The rule
@@ -538,9 +545,9 @@ export class Run {
       this.totals.livesLost += sim.stats.livesLost;
       this.totals.ticks += sim.tick - sim.stats.startedAt;
     }
-    // the ball is spent by being played, won or lost, read off the sim's own
-    // row so a rebuilt board spends what it opened on
-    this.spendBoard(sim, struck);
+    // a ball is spent by being lost, read off the sim's own bag so a
+    // rebuilt board spends what it lost
+    this.takeBag(sim);
     this.meetFallen(sim, true);
     this.wounds += sim.stats.livesLost;
     this.lives = sim.lives;
@@ -606,18 +613,17 @@ export class Run {
     };
   }
 
-  private spendBoard(sim: Sim, struck: boolean): void {
-    if (this.siege) return;
-    // a board the Relief held spent nothing, and the pick waits
-    if (struck) return;
-    // a dev switch's ball (`?ball=`) is every board's and never spent
-    if (this.pinBall) { this.ballKind = this.pinBall; return; }
-    const k = sim.ballKind;
-    if (k !== 'standard' && this.carried[k] > 0) {
-      this.carried[k]--;
-      this.spent++;
+  /** What the board left in the bag, and the ball still in play, which the
+   *  next board opens with. A board with no bag (`ledger`) spent nothing. */
+  private takeBag(sim: Sim): void {
+    if (!sim.bagged) return;
+    for (const k of BALL_KINDS) {
+      if (k === 'standard') continue;
+      const left = Math.min(this.carried[k], sim.carried[k]);
+      this.spent += this.carried[k] - left;
+      this.carried[k] = left;
     }
-    this.ballKind = 'standard';
+    this.ballKind = sim.ballKind;
   }
 
   finish(sim: Sim): void {
@@ -736,7 +742,7 @@ export class Run {
     if (sim && !this.boardOver) {
       if (this.siege) this.fold(sim);
       else {
-        this.spendBoard(sim, this.watch === 'relief');
+        this.takeBag(sim);
         this.meetFallen(sim, sim.stats.fallen !== 0);
       }
     }
@@ -1068,6 +1074,20 @@ function readTotals(raw: unknown): Totals | null {
 /** a number as JSON left it: NaN (a target of "none") comes back as null */
 const finiteOr = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 
+/** a bag of numbers off a disk: a field the log predates is the row as
+ *  written, one present must be a number; null for anything else */
+function readMods(raw: unknown): RunMods | null {
+  if (!isObj(raw)) return null;
+  const mods = noMods();
+  for (const k of Object.keys(mods) as (keyof RunMods)[]) {
+    const v = raw[k];
+    if (v === undefined) continue;
+    if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+    mods[k] = v;
+  }
+  return mods;
+}
+
 /** the board log, or null — not fatal to the run: the board restarts */
 function readLog(raw: unknown): BoardLog | null {
   if (!isObj(raw) || !isObj(raw.ledger) || !Array.isArray(raw.frames)) return null;
@@ -1080,26 +1100,35 @@ function readLog(raw: unknown): BoardLog | null {
   const role: RoleKind = L.role ?? 'sentry';
   const carry = L.carry === null || L.carry === undefined ? null : DROP_KINDS.includes(L.carry as DropKind) ? L.carry as DropKind : undefined;
   if (carry === undefined) return null;
-  if (!isObj(L.mods)) return null;
-  // a field the log predates is the row as written; one present must be a
-  // number
-  const mods = noMods();
-  for (const k of Object.keys(mods) as (keyof RunMods)[]) {
-    const v = L.mods[k];
-    if (v === undefined) continue;
-    if (typeof v !== 'number' || !Number.isFinite(v)) return null;
-    mods[k] = v;
+  const mods = readMods(L.mods);
+  if (!mods) return null;
+  // the bag, when the board had one: every kind's numbers read as the
+  // opening's are, and a kind it plays with no numbers is not a bag
+  let bag: Ledger['bag'];
+  if (L.bag !== undefined) {
+    if (!isObj(L.bag) || !isObj(L.bag.mods)) return null;
+    const carried = readPack(L.bag.carried);
+    if (!carried) return null;
+    const by: Partial<Record<BallKind, RunMods>> = {};
+    for (const k of BALL_KINDS) {
+      if (L.bag.mods[k] === undefined) continue;
+      const m = readMods(L.bag.mods[k]);
+      if (!m) return null;
+      by[k] = m;
+    }
+    if (!by.standard || BALL_KINDS.some((k) => carried[k] > 0 && !by[k])) return null;
+    bag = { carried, mods: by };
   }
   const frames: Frame[] = [];
   let lastTick = -1;
   for (const f of raw.frames) {
     if (!isObj(f) || !isCount(f.tick) || f.tick <= lastTick || typeof f.launch !== 'boolean') return null;
     lastTick = f.tick;
-    frames.push({ tick: f.tick, move: finiteOr(f.move, 0), target: finiteOr(f.target, NaN), launch: f.launch });
+    frames.push({ tick: f.tick, move: finiteOr(f.move, 0), target: finiteOr(f.target, NaN), launch: f.launch, swap: f.swap === true });
   }
   return {
     startedAt: raw.startedAt,
-    ledger: { lives: L.lives, score: L.score, shield: L.shield, ball: L.ball, paddle: L.paddle, role, mods, carry },
+    ledger: { lives: L.lives, score: L.score, shield: L.shield, ball: L.ball, paddle: L.paddle, role, mods, carry, ...(bag ? { bag } : {}) },
     frames,
     ticks: raw.ticks,
     hash: raw.hash,

@@ -3,7 +3,7 @@ kind: screen
 title: The HUD — the margin, the rail and the tray
 status: current
 updated: 2026-09-25
-verified: 1e808f6678
+verified: b70d9c69a0
 figma: HUD page 29:2
 source:
   - src/app/hud.ts
@@ -25,7 +25,11 @@ when a value changed.
 - THE MARGIN, capped at `--app-max`: the score left (grouped, KICKED on an
   award), a three-bar MENU GLYPH right — a real button doing what the top
   edge does — and a hairline of the board's progress (gone on a siege).
-  Dims to 30 % while a ball is in flight (`Sim.inFlight`).
+  Beside the glyph, THE BALL in play, a dot in its own colour and how many
+  of it are left, whenever the bag holds a ball of its own: what you choose
+  between rallies, up here because the tray lets the thumb through
+  ([stash](../systems/stash-and-fallen.md)). Dims to 30 % while a ball is
+  in flight (`Sim.inFlight`).
 - THE RALLY (`Sim.streak`, `SCORE.rally`): the count of clean catches,
   centred, from three, popping on each, `--state` and then `--gold` at the
   tiers the music climbs at, red and falling on a loss. It pays nothing yet.
@@ -35,8 +39,10 @@ when a value changed.
   card at its opening, saying too when someone is holding out on this
   board and clearing it brings them home. The turned fallen are said as they
   walk on (*Lee has turned*, put them down, what they carry), as they are
-  put down (*Lee can rest now*, the pack back) and as they get through
-  (*Lee got through*). Never dims — a card is an event.
+  put down (*Lee can rest now*, the bag back) and as they get through
+  (*Lee got through*). A ball of the bag lost with a rally is *Frost lost*,
+  with what is left of it or what is served next. Never dims — a card is an
+  event.
 - THE MARK: `×3` at the body that made a multi-kill (`Sim.flightKills`),
   projected once through `Stage.screen`, the one number that floats in the
   lane.
@@ -52,8 +58,11 @@ Pops, the fall and the flash go through the Web Animations API and honour
 reduced motion. A brute down holds the world, and the HUD's clocks run on
 ([performance](../systems/performance.md)).
 
-**What a tap does.** Only the menu glyph takes the pointer: `togglePause`,
-exactly what the top edge does ([pause](pause.md)).
+**What a tap does.** Only the menu glyph and the ball take the pointer.
+The glyph: `togglePause`, exactly what the top edge does ([pause](pause.md)).
+The ball, while it waits on the shield: the next ball the bag holds, the
+Standard among them (`Input.swap`, and S or the down arrow); in flight it
+does nothing (`Sim.switchable`).
 
 **Kit.** None — `styles.css`, with `icon.ts`'s glyphs filled at 13 px.
 

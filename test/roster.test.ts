@@ -352,7 +352,7 @@ describe('what the Camp can do for them', () => {
   });
 
   it('a scrapped machine is rebuilt off its core: the same unit, its record and traits, nothing in its hands', () => {
-    const unit = grown({ ...person(5, { kind: 'robot' }), record: { nights: 9, dawns: 6, boards: 40, kills: 300, best: 9000 }, kit: { paddle: 'ram', packKind: 'rucksack', pack: { ...emptyProfile().stock, frost: 2 } } });
+    const unit = grown({ ...person(5, { kind: 'robot' }), record: { nights: 9, dawns: 6, boards: 40, kills: 300, best: 9000 }, kit: { paddle: 'ram', packKind: 'rucksack', pack: { ...emptyProfile().stock, frost: 2 }, ball: 'frost' } });
     const p: Profile = { ...fresh(), scrap: 1000, memorial: [{ who: unit, end: 'scrapped', place: 'street', hour: 1, night: 4 }] };
     const back = rebuild(p, 0);
     const again = back.roster.at(-1)!;

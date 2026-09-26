@@ -342,19 +342,19 @@ const CASES = [
     { name: 'remembered-page', q: 'seed=7&unlock', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Remembered"))', '.sh-layer:last-child .k-row--navigation:nth-child(1)'] },
     // by the row's title, not `text=Drops`: Ember's line begins "Drops a brute"
     { name: 'drops-page', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Drops"))'] },
-    // the pickers off the loadout (`picker.ts`): every slot of
-    // the character sheet's strip opens one — the shield's (the second slot)
-    // and the first board's ball (the one Navigation row under the strip)
+    // the pickers off the loadout (`picker.ts`): every slot of the character
+    // sheet's strip opens one — the shield's (the second slot) and the ball
+    // the night opens with (the fourth: survivor, shield, bag, ball)
     { name: 'paddle-sheet', q: 'seed=7&place=street', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-slots .k-slot:nth-child(2)'] },
-    { name: 'ball-sheet', q: 'seed=7&place=street', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-row--navigation'] },
-    // the roguelike: the loadout with a pack in it (the live hero over the
-    // strip), the pack picker off its third slot, the first board's ball
-    // picked off the pack, Tonight on Hard with Dread in the
-    // note row, and a shield's page down at its Paint — each on the
-    // unlocked profile, which has a stash to show
+    { name: 'ball-sheet', q: 'seed=7&place=street', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-slots .k-slot:nth-child(4)'] },
+    // the roguelike: the loadout with a bag in it (the live hero over the
+    // strip), the bag's picker off its third slot, the ball picker on a
+    // stash to buy from, Tonight on Hard with Dread in the note row, and a
+    // shield's page down at its Paint — each on the unlocked profile, which
+    // has a stash to show
     { name: 'loadout-pack', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]'] },
     { name: 'pack-sheet', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-slots .k-slot:nth-child(3)'] },
-    { name: 'first-ball', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-row--navigation'] },
+    { name: 'first-ball', q: 'seed=7&unlock&place=street&tier=easy', taps: ['.sh-layer:last-child [data-act="primary"]', '.sh-layer:last-child .k-slots .k-slot:nth-child(4)'] },
     { name: 'tonight-dread', q: 'seed=7&unlock&place=street&tier=hard', taps: [] },
     // bare hands, the marks and the pack: a fresh Gear leads with two
     // palms, a shield's page carries its ladder, the pack has a page of its
@@ -448,6 +448,9 @@ const CASES = [
   // the horde walking in out of the dark, before a ball is even launched
   { name: 'entering', q: 'seed=7&cal=0&play=1', run: (p) => p.evaluate((n) => __zb.step(n, false), s(9)) },
   { name: 'fight', q: 'seed=7&cal=0&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
+  // the bag on the board: the ball in play beside the menu, with how many of
+  // it are left, tappable while it waits on the shield and dim in flight
+  { name: 'hud-bag', q: 'seed=7&unlock&place=street&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(1)) },
   {
     name: 'commit', q: 'seed=7&cal=1&play=1',
     // step until a body has telegraphed its run at the line and is mid-lunge

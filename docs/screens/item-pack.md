@@ -1,41 +1,44 @@
 ---
 kind: screen
-title: The pack's page — W13b
+title: The bag's page — W13b
 status: current
 updated: 2026-09-25
-verified: d4b7a885a0
+verified: 0228dd67b0
 figma: W13b
 source:
   - src/ui/screens/item.ts#packPage
   - src/ui/screens/picker.ts#packPicker
 ---
 
-# The pack's page
+# The bag's page
 
-The INVENTORY (`packPage`): the tier worn, its slots, the stash and the
-three tiers. Reached from the pack's slot in a kit strip, on
+Where a survivor's bag is filled (`packPage`): the bag worn, its slots, and
+the three bags. Reached from the bag's slot in a kit strip, on
 [a survivor's page](item-survivor.md) and [the Camp's dock](camp.md), and
-from a pack's tile in the Camp's Gear or Shop; its back chevron names
-where.
+from a bag's tile in the Camp's Gear or Shop; its back chevron names
+where. PACK is the code's word, BAG the player's.
 
 **Top to bottom.**
-- THE HERO: the pack photographed, a chip of its size, *Pack · Worn*.
-- *In the pack* (*tonight* on the road): the Slots holding the packed
-  balls, the empty ones dashed.
-- *The stash*: every ball row that is yours as a row with its count.
-- *Packs*: the three tiers with their portraits — *Worn*, *Wear*, a price
-  through the buy sheet, or the feat's progress.
+- THE HERO: the bag photographed, a chip of what it holds (*Three balls
+  more.*), *Bag · Worn*.
+- *In the bag* (*tonight* on the road): the Slots holding its balls — the
+  ones beside the ball the night opens with, which is the kit strip's own
+  slot — the empty ones dashed; on the road, what is left of them.
+- *Bags*: the three tiers with their portraits and how many they hold —
+  *Worn*, *Wear*, a price through the buy sheet, or the feat's progress.
 
-**What a tap does.** A slot → [the pack picker](picker.md); on the road a
-packed ball opens its page, since a pack on the road stays packed. A stash
-row → the ball's page, its back chevron the pack's name. *Wear* → `wearPack`; a price → `buyPack`.
+**What a tap does.** A slot → [the bag's picker](picker.md), where a ball
+is put in, taken out, or bought with the tap when the stash has none to
+spare; on the road a ball opens its page, since a bag on the road stays as
+it went out. *Wear* → `wearPack`; a price → `buyPack`.
 
 **Whose kit**: the page is for whoever's kit strip opened it, or whoever
 goes out next. **Which kit** (`kitInUse`): a night under way is walked with
-the survivor it went out as, and their pack is the run's until it ends;
+the survivor it went out as, and their bag is the run's until it ends;
 otherwise the profile's for that survivor. A siege touches nobody's.
 
 **Kit.** Slots, Row, Group, Section header, Button, Footnote, Chip.
 
 **Rules.** [one picker and slots everywhere](../decisions/2026-09-24-one-picker-and-slots-everywhere.md) ·
-the pack is an object earned like a row ([stash](../systems/stash-and-fallen.md)).
+the bag is an object earned like a row, and a ball is spent when it is
+lost ([stash](../systems/stash-and-fallen.md)).

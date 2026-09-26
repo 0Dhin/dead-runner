@@ -109,9 +109,9 @@ describe('the sound table', () => {
     expect(c[2].f / c[0].f).toBeCloseTo(5.4, 1);
   });
 
-  it('every event kind says what it plays, and only the ones the planner resolves itself, and the flinch, are null', () => {
+  it('every event kind says what it plays, and only the ones the planner resolves itself, the flinch and a ball spent (heard as the ball lost) are null', () => {
     const nulls = (Object.keys(EVENTS) as EventKind[]).filter((k) => EVENTS[k] === null).sort();
-    expect(nulls).toEqual(['ballLost', 'catch', 'commit', 'enter', 'hazard', 'kill', 'near']);
+    expect(nulls).toEqual(['ballLost', 'catch', 'commit', 'enter', 'hazard', 'kill', 'near', 'spent']);
     for (const k of DROP_KINDS) expect(SOUNDS[DROP_CATCH[k]]).toBeDefined();
     expect(SOUNDS.ballLost).toBeDefined();
     expect(SOUNDS.ballDown).toBeDefined();

@@ -18,25 +18,33 @@ source:
 npm run economy
 ```
 
-Last run 2026-09-25, after survivors became people: wounds and rest, the
-road, recruits at 120 · 320 · 520 by kind, bunks at 300 · 700 · 1,400, a
-wound mended for 60 (a machine's 80), the survivors' outfits gone. Three
-modelled players (nightly · three a week · twice a day) over nine weeks.
+Last run 2026-09-25, after a ball became a thing spent when it is LOST:
+the kit a shield, a bag of one, two or three and the ball a night opens
+with, balls at 20–28 scrap (from 40–55), the model serving a bag ball
+whenever the bag holds one, and `LOST` = 1.6 rallies a board — what the
+reference that can miss loses on every level (91 over 57 boards, 53 of them
+over an open edge). Three modelled players (nightly · three a week · twice
+a day) over nine weeks.
 
 | Claim | Rule | Last verdict |
 |---|---|---|
-| The shelf's pace | the bands summed over the shelf under the top band, within 0.7–1.6× | PASS for all three (day 12, 49 and 8) |
-| Scrap keeps a job | under fifteen nights' pay idle at the end | PASS for the nightly player (4.9) and the grinder (13.6); FAIL for the weekend player (18.4), whose idle scrap is saved toward the last row, since the people's sinks open only once the shelf is bought |
-| A ball is played where it is worth one | a stocked ball on a fifth to two thirds of the boards | PASS |
+| The shelf's pace | the bands summed over the shelf under the top band, within 0.7–1.6× | PASS for the nightly (day 12) and weekend (day 41) players; FAIL for the grinder, a day early (day 5 against a window from day 6) |
+| Scrap keeps a job | under fifteen nights' pay idle at the end | PASS for the nightly (4.8) and weekend (7.3) players; FAIL for the grinder (24.4) |
+| A ball is played | a stocked ball on a fifth to two thirds of the boards | PASS (42 %, 39 %, 32 %) |
 | The split | no source over 60 % or under 15 % of the first four weeks (target about 40 / 30 / 30) | PASS |
 
-Before people, the same instrument failed the job for the weekend player
-(18.1) and the grinder (37.8), who had bought 24 of the 26 looks there were
-and had nothing left to spend on. The grinder now spends 4,440 on 37 recruits, 2,400 on bunks and
-120 on mending. The model loses most nights (51 of 66 for the nightly
-player), so it buries many survivors: 19, 6 and 33 remembered. The recruit
-prices were measured at 150 · 350 · 550 and 200 · 420 · 650 too, and each
-cost the weekend player the shelf's window.
+What set the numbers:
+
+- **At 10–14 a ball** the grinder idled 41 nights' pay and the ball, the
+  sink with no bottom, took 2,463 of its scrap; a bag caps what a night can
+  lose, so the price is the dial. At 20–28 it idles 24.4; at 25–35 it
+  passed (14.2), but a ball there is no longer cheap, and its shelf was a
+  day early all the same, so the early pace is not the balls'.
+- **Served only on a board worth one** (a fifth of them), the players
+  bought a third as many balls; a cheap ball in the bag is played.
+- **The kit of whoever goes out** has to be the one filled: the grinder
+  rotates the least wounded, and a kit filled once a day went out empty.
+- The weekend player, who failed the job before (18.4), passes it now.
 
 The model also set two numbers: at a replacement of 0.4 the nightly player
 bought shields back eighteen times in nine weeks for 6,000 scrap, so it is

@@ -3,7 +3,7 @@ kind: system
 title: The profile and the save
 status: current
 updated: 2026-09-25
-verified: c9786d9757
+verified: 6fdc13c31c
 source:
   - src/meta/profile.ts#read
   - src/meta/profile.ts#MIGRATIONS
@@ -33,7 +33,7 @@ why a dev session can be sealed off from the disk there.
 - **What it keeps** (`Profile`, `SAVE_VERSION`): `full` (the purchase,
   cached), `scrap`, `owned`, the remembered choices, `lost`, `marks`,
   `stock`, `granted`; the people — `roster` (each a `Person` with their own
-  `SurvivorKit`), `survivor` (who goes out next), `seed` (what this game's
+  `SurvivorKit`: a shield, a bag, the ball a night opens with), `survivor` (who goes out next), `seed` (what this game's
   people are drawn off), `bunks`, the day's `recruits` taken, `fallen` (who
   is on the road) and the `memorial`; `walks`, `dread`, `looks` and `worn`
   (a shield's paints); the counters rows are earned off
@@ -54,6 +54,7 @@ why a dev session can be sealed off from the disk there.
 | v3 → v4 | the Cordon written into `owned`, since it is a find now |
 | v4 → v5 | the one kit handed to every survivor |
 | v5 → v6 | survivors became people: the crew off a seed, the first of each role taking that row's kit and record, a machine for a Relief opened by a dawn; outfits handed back as scrap; the fallen turned with nobody inside; `stats.survivors` → `stats.roles` |
+| v6 → v7 | a kit is a shield, a bag and a ball: each kit's first packed ball is the one its nights open with, and its bag keeps what its new size holds; the stash keeps every ball |
 
 - **The salvage** (`meta/salvage.ts`, shared with the saved run): `count`
   (a finite non-negative integer — `NaN` and `Infinity` pass `typeof`),
@@ -130,7 +131,7 @@ window throws), every write is the whole record and silent on failure.
   [a place opens by beating the one before](../decisions/2026-09-18-a-place-opens-by-beating-the-one-before.md) ·
   [every survivor holds their own kit](../decisions/2026-09-24-the-collection-is-a-roster.md) ·
   [a survivor is a person in a role](../decisions/2026-09-25-a-survivor-is-a-person-in-a-role.md) ·
-  [one tab at a time](../decisions/2026-09-24-a-ball-is-a-thing-spent.md) ·
+  [one tab at a time](../decisions/2026-09-25-a-ball-is-spent-when-it-is-lost.md) ·
   [?unlock writes nothing](../decisions/2026-09-20-the-switch-list-is-recorded-not-restated.md)
 - Log: [campaigns](../log/2026-09-18-campaigns.md) ·
   [campaigns reshaped](../log/2026-09-20-campaigns-reshaped-and-params-recorded.md) ·

@@ -147,6 +147,16 @@ export function autoRun(sim: Sim, seconds: number, until: (s: Sim) => boolean, e
   return -1;
 }
 
+/** the waiting ball served, then dropped past the shield: a rally lost */
+export function loseRally(sim: Sim): void {
+  // after a loss the next ball is served a moment later
+  for (let i = 0; i < ticks(5) && !sim.attachedBall(); i++) sim.step(IDLE);
+  sim.step({ ...IDLE, launch: true });
+  sim.step(IDLE);
+  for (const b of sim.balls) if (b.alive) { b.attached = false; b.x = b.px = sim.paddle.x; b.y = b.py = CONFIG.ball.loseY - 1; b.vx = 0; b.vy = -10; }
+  sim.step(IDLE);
+}
+
 export const speedOf = (b: Ball): number => Math.hypot(b.vx, b.vy);
 
 /** people enough to meet every kind and body, the same on every run: what a

@@ -10,9 +10,14 @@ export interface Ledger {
   lives: number;
   score: number;
   shield: number;
-  /** the ball row `serve` hands out; the rows below are likewise read once
+  /** the ball row `serve` hands out first; the rows below are likewise read
    *  at the opening and never looked up by name again */
   ball?: BallKind;
+  /** the balls the bearer brought and still has, by kind, and the bag of
+   *  numbers each plays under (a ball's marks and perks are its own, so each
+   *  kind has its own bag, the Standard's among them). Absent, `ball` is the
+   *  board's alone and never spent */
+  bag?: { carried: Record<BallKind, number>; mods: Partial<Record<BallKind, RunMods>> };
   paddle?: PaddleKind;
   /** the role whose one verb is copied onto `Sim.survivor` — never the
    *  person, whose name the sim never learns. The Relief is not here: who
@@ -33,6 +38,8 @@ export interface SimInput {
    *  When both are present the target wins. */
   target: number;
   launch: boolean;
+  /** a tap on the tray: the waiting ball switched for the next the bag holds */
+  swap?: boolean;
 }
 
 export interface Ball {
@@ -180,6 +187,9 @@ export type EventKind =
   | 'enter' | 'commit' | 'near' | 'breach' | 'ballLost' | 'lifeLost'
   | 'drop' | 'catch' | 'pierceEnd'
   | 'pulse' | 'dive' | 'bash'
+  // the ball in play spent by a lost rally, and a waiting ball switched
+  // (`value` the kind's index in `BALL_KINDS`)
+  | 'spent' | 'swap'
   | 'gapCrack' | 'gapBreak' | 'fall'
   // the ball on one of the board's solids (`value` the index into its blocks,
   // then its bars), and the wreck's alarm going off (`value` its ticks)

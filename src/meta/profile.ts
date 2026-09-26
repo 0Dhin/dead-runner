@@ -14,7 +14,7 @@ import { HOLD_MOST, bearerOf, cleanName, crew, grown, healOf, holdOf, hourFrom, 
 export type { SurvivorKit } from './people.ts';
 
 /** Bumped only when a field is renamed or changes meaning (`MIGRATIONS`). */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 /** every bit of the `cleared` ladder set — one per difficulty (`TIERS`) */
 const ALL_TIERS = (1 << TIERS.length) - 1;
@@ -322,6 +322,35 @@ const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string
       looks: ids(raw.looks).filter((id) => isRow(CONFIG.wardrobe.paints, id)),
       fallen: isObj(raw.fallen) ? { ...raw.fallen, who: null, nights: 0 } : null,
       stats: { ...stats, roles: records },
+    };
+  },
+  // v6 → v7: a kit is a shield, a bag and a ball. The first ball packed is
+  // the one a night opens with, and the bag keeps what its new size holds;
+  // the stash keeps every ball, since a bag only reserves
+  6: (raw) => {
+    const kit = (k: unknown): unknown => {
+      if (!isObj(k) || !isObj(k.pack)) return k;
+      const pack: Record<string, number> = {};
+      let ball: BallKind = 'standard';
+      for (const b of BALL_KINDS) {
+        if (b === 'standard') continue;
+        const n = count(k.pack[b]);
+        pack[b] = ball === 'standard' && n > 0 ? n - 1 : n;
+        if (ball === 'standard' && n > 0) ball = b;
+      }
+      let room = CONFIG.stash.packs[isRow(CONFIG.stash.packs, k.packKind) ? k.packKind : 'satchel'].slots;
+      for (const b of BALL_KINDS) {
+        if (b === 'standard') continue;
+        pack[b] = Math.min(pack[b], room);
+        room -= pack[b];
+      }
+      return { ...k, pack, ball };
+    };
+    const kitted = (x: unknown): unknown => (isObj(x) ? { ...x, kit: kit(x.kit) } : x);
+    return {
+      ...raw,
+      roster: Array.isArray(raw.roster) ? raw.roster.map(kitted) : raw.roster,
+      fallen: isObj(raw.fallen) && isObj(raw.fallen.who) ? { ...raw.fallen, who: kitted(raw.fallen.who) } : raw.fallen,
     };
   },
 };
@@ -939,16 +968,18 @@ export function grantStarters(p: Profile): Profile {
   const due = unlockedBalls(p).filter((k) => k !== 'standard' && !p.granted.includes(k));
   if (due.length === 0) return p;
   const stock = { ...p.stock };
-  const pack = { ...kitOf(p).pack };
-  // and into the pack where there is room, so a new ball gets played
+  const kit = kitOf(p);
+  const pack = { ...kit.pack };
+  let ball = kit.ball;
+  // and one into the kit, so a new ball gets played: the one the night opens
+  // with where that is the Standard, else the bag where it has room
   let room = packSlots(p) - ballsIn(pack);
   for (const k of due) {
     stock[k] += CONFIG.stash.starter;
-    const n = Math.max(0, Math.min(room, CONFIG.stash.starter));
-    pack[k] = (pack[k] ?? 0) + n;
-    room -= n;
+    if (ball === 'standard') ball = k;
+    else if (room > 0) { pack[k] = (pack[k] ?? 0) + 1; room--; }
   }
-  return withKit({ ...p, stock, granted: [...p.granted, ...due] }, { pack });
+  return withKit({ ...p, stock, granted: [...p.granted, ...due] }, { pack, ball });
 }
 
 /** the fallen this place holds, as a night meets them, or null */
@@ -970,10 +1001,10 @@ export function nightOpts(p: Profile, place: SceneKind, tier: Tier, o: { walk?: 
     place, tier, paddle: paddleFor(p), again: beaten(p, place, tier),
     bearer: bearerOf(who), lives: livesOf(who, CONFIG.run.lives),
     strangers: mix(p.seed, p.stats.nights, STRANGER_SALT),
-    pack: packFor(p), fallen: fallenIn(p, place),
+    pack: packFor(p), ball: ballFor(p), fallen: fallenIn(p, place),
     ...(o.walk ? { walk: o.walk } : {}),
     dread: o.dread ?? 0,
-    slots: packSlots(p), marks: p.marks,
+    slots: packSlots(p) + 1, marks: p.marks,
   };
 }
 
@@ -1003,19 +1034,69 @@ export function buyBalls(p: Profile, kind: BallKind, n: number): Profile {
   return { ...p, scrap: p.scrap - cost, stock: { ...p.stock, [kind]: p.stock[kind] + n } };
 }
 
-/** the pack a night can take: what was packed, as far as the stash holds it
- *  and the pack has room */
+/** the ball a night opens with: the kit's, while the stash has one of it */
+export function ballFor(p: Profile, who: string = p.survivor): BallKind {
+  const k = kitOf(p, who).ball;
+  return k !== 'standard' && unlockedBalls(p).includes(k) && p.stock[k] > 0 ? k : 'standard';
+}
+
+/** the balls a night takes: the one it opens with, then the bag's (`want`,
+ *  else the kit's), as far as the stash holds them and the bag has room */
 export function packFor(p: Profile, want?: Record<BallKind, number>, who: string = p.survivor): Record<BallKind, number> {
   const w = want ?? kitOf(p, who).pack;
   const out = noBalls();
+  const opening = ballFor(p, who);
+  if (opening !== 'standard') out[opening] = 1;
   let room = packSlots(p, who);
   for (const k of BALL_KINDS) {
     if (k === 'standard' || !unlockedBalls(p).includes(k)) continue;
-    const n = Math.min(w[k] ?? 0, p.stock[k], room);
-    out[k] = n;
+    const n = Math.min(w[k] ?? 0, p.stock[k] - out[k], room);
+    out[k] += n;
     room -= n;
   }
   return out;
+}
+
+/** the bag's balls a night takes, the one it opens with not among them */
+export function bagOf(p: Profile, who: string = p.survivor): Record<BallKind, number> {
+  const out = packFor(p, undefined, who);
+  const opening = ballFor(p, who);
+  if (opening !== 'standard') out[opening]--;
+  return out;
+}
+
+/** how many of a ball the stash has past what someone's kit already takes */
+export const freeStock = (p: Profile, k: BallKind, who: string = p.survivor): number =>
+  k === 'standard' ? Infinity : p.stock[k] - packFor(p, undefined, who)[k];
+
+/** a change from a picker: the bag's balls, or the ball the night opens with */
+export type KitPatch = { pack: Record<BallKind, number> } | { ball: BallKind };
+
+/** A picker's change to someone's kit, made on the kit as it will be taken
+ *  (`packFor`), so a kit never asks for more than it shows. A ball it adds
+ *  that the stash cannot spare is bought, one a tap; with the scrap short,
+ *  or no room in the bag, nothing changes. */
+export function kitSet(p: Profile, patch: KitPatch, who: string = p.survivor): Profile {
+  const ball = 'ball' in patch ? patch.ball : ballFor(p, who);
+  const bag = 'pack' in patch ? patch.pack : bagOf(p, who);
+  if (ball !== 'standard' && !unlockedBalls(p).includes(ball)) return p;
+  let packed = 0;
+  for (const k of BALL_KINDS) if (k !== 'standard') packed += bag[k] ?? 0;
+  if (packed > packSlots(p, who)) return p;
+  const was = packFor(p, undefined, who);
+  let out = p;
+  for (const k of BALL_KINDS) {
+    if (k === 'standard') continue;
+    const want = (bag[k] ?? 0) + (ball === k ? 1 : 0);
+    const short = Math.min(want - was[k], want - out.stock[k]);
+    if (short <= 0) continue;
+    const bought = buyBalls(out, k, short);
+    if (bought === out) return p;
+    out = bought;
+  }
+  const pack = noBalls();
+  for (const k of BALL_KINDS) if (k !== 'standard') pack[k] = bag[k] ?? 0;
+  return withKit(out, { pack, ball }, who);
 }
 
 /** On the tab: a chained contract once the one before is paid, a place's
@@ -1171,8 +1252,10 @@ export function buyPack(p: Profile, k: PackKind): Profile {
   return withKit({ ...p, scrap: p.scrap - def.cost, owned: [...p.owned, k] }, { packKind: k });
 }
 export const wearPack = (p: Profile, k: PackKind, who: string = p.survivor): Profile => (unlockedPacks(p).includes(k) ? withKit(p, { packKind: k }, who) : p);
-export const kitForRun = (p: Profile, who: string = p.survivor): { paddle: PaddleKind; slots: number; pack: Record<BallKind, number> } =>
-  ({ paddle: paddleFor(p, who), slots: packSlots(p, who), pack: packFor(p, undefined, who) });
+/** what a night takes of someone's kit: the shield, room for the bag's
+ *  balls and the one it opens with, those balls, and that one */
+export const kitForRun = (p: Profile, who: string = p.survivor): { paddle: PaddleKind; slots: number; pack: Record<BallKind, number>; ball: BallKind } =>
+  ({ paddle: paddleFor(p, who), slots: packSlots(p, who) + 1, pack: packFor(p, undefined, who), ball: ballFor(p, who) });
 
 /** a row's next mark (`CONFIG.marks`): bought in order, once the row has
  *  cleared the boards it asks and the scrap is there */

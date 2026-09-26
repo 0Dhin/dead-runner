@@ -428,7 +428,7 @@
    "y": 2356,
    "width": 180,
    "height": 180,
-   "text": "#### Satchel\n3 balls\n\n*Everyone starts with one*"
+   "text": "#### Satchel\n1 balls\n\n*Everyone starts with one*"
   },
   {
    "id": "pack-backpack-art",
@@ -446,7 +446,7 @@
    "y": 2356,
    "width": 180,
    "height": 180,
-   "text": "#### Backpack\n4 balls\n\n*Survive twelve boards*"
+   "text": "#### Backpack\n2 balls\n\n*Survive twelve boards*"
   },
   {
    "id": "pack-rucksack-art",
@@ -464,7 +464,7 @@
    "y": 2356,
    "width": 180,
    "height": 180,
-   "text": "#### Rucksack\n6 balls\n\n*1,000 scrap*"
+   "text": "#### Rucksack\n3 balls\n\n*1,000 scrap*"
   },
   {
    "id": "horde-walker-art",
@@ -816,7 +816,7 @@
    "y": 4179,
    "width": 200,
    "height": 420,
-   "text": "#### Ember\nHits a brute for four, so it goes down in one. It leaves little behind, and a plain horde wears it down.\n\nGood on brutes\n\n*500 scrap · 50 scrap a ball*"
+   "text": "#### Ember\nHits a brute for four, so it goes down in one. It leaves little behind, and a plain horde wears it down.\n\nGood on brutes\n\n*500 scrap · 24 scrap a ball*"
   },
   {
    "id": "ball-frost-art",
@@ -834,7 +834,7 @@
    "y": 4179,
    "width": 200,
    "height": 420,
-   "text": "#### Frost\nWhat it hits walks at a third of its pace for three seconds, and what it puts down shatters and chills the pack around it. It throws little light.\n\nGood on runners\n\n*Found on the road · 40 scrap a ball*"
+   "text": "#### Frost\nWhat it hits walks at a third of its pace for three seconds, and what it puts down shatters and chills the pack around it. It throws little light.\n\nGood on runners\n\n*Found on the road · 20 scrap a ball*"
   },
   {
    "id": "ball-bowling-art",
@@ -852,7 +852,7 @@
    "y": 4179,
    "width": 200,
    "height": 420,
-   "text": "#### Bowling\nPuts a walker down in one hit and carries on through it. Slow, and no use against the quick or the heavy.\n\nGood on a crowd\n\n*1,000 scrap · 45 scrap a ball*"
+   "text": "#### Bowling\nPuts a walker down in one hit and carries on through it. Slow, and no use against the quick or the heavy.\n\nGood on a crowd\n\n*1,000 scrap · 22 scrap a ball*"
   },
   {
    "id": "ball-lantern-art",
@@ -870,7 +870,7 @@
    "y": 4179,
    "width": 200,
    "height": 420,
-   "text": "#### Lantern\nLights the road and everything on it, so a board with the lamps out reads like one with them on. What it puts down drops more.\n\nGood on the dark\n\n*Reach dawn three times · hidden until then · 40 scrap a ball*"
+   "text": "#### Lantern\nLights the road and everything on it, so a board with the lamps out reads like one with them on. What it puts down drops more.\n\nGood on the dark\n\n*Reach dawn three times · hidden until then · 20 scrap a ball*"
   },
   {
    "id": "ball-wildfire-art",
@@ -888,7 +888,7 @@
    "y": 4898,
    "width": 200,
    "height": 420,
-   "text": "#### Wildfire\nWhat it hits burns, and the fire spreads to the body beside it. What burns runs at you, and leaves nothing behind.\n\nGood on brutes\n\n*Put down 400 · hidden until then · 55 scrap a ball*"
+   "text": "#### Wildfire\nWhat it hits burns, and the fire spreads to the body beside it. What burns runs at you, and leaves nothing behind.\n\nGood on brutes\n\n*Put down 400 · hidden until then · 28 scrap a ball*"
   },
   {
    "id": "ball-arc-art",
@@ -906,7 +906,7 @@
    "y": 4898,
    "width": 200,
    "height": 420,
-   "text": "#### Arc\nA body it puts down throws the charge to the next, and the next. A runner it lands on goes down; anything heavier is flung aside.\n\nGood on runners\n\n*2,000 scrap · 55 scrap a ball*"
+   "text": "#### Arc\nA body it puts down throws the charge to the next, and the next. A runner it lands on goes down; anything heavier is flung aside.\n\nGood on runners\n\n*2,000 scrap · 28 scrap a ball*"
   },
   {
    "id": "ball-void-art",
@@ -924,7 +924,7 @@
    "y": 4898,
    "width": 200,
    "height": 420,
-   "text": "#### The Void\nPulls every body near it toward it in flight, and what it puts down is unmade. It throws almost no light.\n\nGood on a thin crowd\n\n*Be overrun ten times · hidden until then · 55 scrap a ball*"
+   "text": "#### The Void\nPulls every body near it toward it in flight, and what it puts down is unmade. It throws almost no light.\n\nGood on a thin crowd\n\n*Be overrun ten times · hidden until then · 28 scrap a ball*"
   },
   {
    "id": "ball-comet-art",
@@ -942,7 +942,7 @@
    "y": 4898,
    "width": 200,
    "height": 420,
-   "text": "#### Comet\nA clean flight the length of the lane lands an extra blow on whatever it meets. Best on a board with room in it; it throws little light.\n\nGood on a thin crowd\n\n*Found on the road · 45 scrap a ball*"
+   "text": "#### Comet\nA clean flight the length of the lane lands an extra blow on whatever it meets. Best on a board with room in it; it throws little light.\n\nGood on a thin crowd\n\n*Found on the road · 22 scrap a ball*"
   },
   {
    "id": "ball-rift-art",
@@ -960,7 +960,7 @@
    "y": 4898,
    "width": 200,
    "height": 420,
-   "text": "#### Rift\nIt does not rebound off the side walls. Out through one, back in through the other.\n\nGood on a board with hazards\n\n*Survive 40 boards · 45 scrap a ball*"
+   "text": "#### Rift\nIt does not rebound off the side walls. Out through one, back in through the other.\n\nGood on a board with hazards\n\n*Survive 40 boards · 22 scrap a ball*"
   },
   {
    "id": "scrap-in-boards",
@@ -1051,7 +1051,7 @@
    "y": 5566,
    "width": 620,
    "height": 108,
-   "text": "**Balls for the stash** — 40–55 a ball, a lot of 1 or 5; a new row brings 3"
+   "text": "**Balls for the bag** — 20–28 a ball, bought into the bag; one is gone when it is lost; a new row brings 3"
   },
   {
    "id": "scrap-out-marks",

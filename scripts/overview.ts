@@ -301,7 +301,7 @@ export function overview(): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
   ];
   const sinks: [string, string][] = [
     ['rows', `**Rows** — priced at ${C.economy.bands.map(num).join(' · ')}: ${priced.join(', ')}`],
-    ['balls', `**Balls for the stash** — ${Math.min(...ballPrices)}–${Math.max(...ballPrices)} a ball, a lot of ${C.stash.lots.join(' or ')}; a new row brings ${C.stash.starter}`],
+    ['balls', `**Balls for the bag** — ${Math.min(...ballPrices)}–${Math.max(...ballPrices)} a ball, bought into the bag; one is gone when it is lost; a new row brings ${C.stash.starter}`],
     ['marks', `**Marks** — two per ball and shield, ${num(mark[0].cost)} and ${num(mark[1].cost)}, after ${mark[0].boards} and ${mark[1].boards} boards on it`],
     ['replace', `**A lost shield** — replaced at ${pct(C.stash.replace)} of its price`],
     ['people', `**People** — a recruit ${KINDS.map((k) => `${C.people.kinds[k].price}`).join(' · ')} by kind; bunks past ${C.people.bunks[0]} at ${C.people.bunkPrice.slice(1).map(num).join(' · ')}; a wound mended; a machine's rebuild`],

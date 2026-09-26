@@ -3,7 +3,7 @@ kind: system
 title: The sim
 status: current
 updated: 2026-09-25
-verified: 911387d97a
+verified: b3c5739805
 source:
   - src/sim/sim.ts
   - src/sim/types.ts
@@ -41,12 +41,13 @@ nothing writes back. The night, the run and the profile are the
 | `autopilot.ts`, `human.ts` | the two reference players; not sim code |
 
 - **One owner at a time.** `Ledger` (lives, score, pips, the rows,
-  `RunMods`, a carried drop) is the run's between boards and the sim's
+  `RunMods`, a carried drop, the bag) is the run's between boards and the sim's
   while one is played: `startBoard(enc, ledger)` takes it, the run reads it
   back at the end. `Sim.stats` is this board's tally. `Phase` is a
   board's (`ready`, `playing`, `cleared`, `over`); dawn is the run's.
-- **A row is copied, never named.** `startBoard` copies the ball row onto
-  `Sim.ball`, the shield row onto `Sim.paddle` and `Sim.active`, the
+- **A row is copied, never named.** `startBoard` copies the ball row in
+  play onto `Sim.ball` (`useBall`, which a loss or a switch calls again for
+  another of the bag's), the shield row onto `Sim.paddle` and `Sim.active`, the
   numbers of the role's verb, when it is a sim's, onto `Sim.survivor`
   (`Ledger.role`, never a person), and `RunMods` — the role's, the perks',
   the marks' and the traits' — into each as multipliers ([balls](balls.md), [shields](shields.md),
@@ -64,8 +65,9 @@ nothing writes back. The night, the run and the profile are the
    row's `top` and `lag` (early braking, `v²/2a` plus half a tick); frozen
    while the bearer is down. `syncBox` once, so the ball, the horde and the
    drop catch see ONE box.
-4. A tap goes to `launch` first; with nothing waiting it is the active's
-   `pulse`.
+4. A tap on the tray switches the waiting ball (`swapBall`, on the tap
+   and not while held); then a tap goes to `launch` first, and with nothing
+   waiting it is the active's `pulse`.
 5. `spawnDue` — a siege's feed, freed slots re-armed, bodies walking on.
 6. `moveZombies`, `pull`, `alarmPull`, `separate`, `blockAtHazards`,
    `blockAtPaddle`, `breachCheck` ([horde](horde.md)).
@@ -118,8 +120,9 @@ is one-way and the paddle never yields.
   every path that sets a velocity goes through it.
 - **The dive** is checked last ([survivors](survivors.md)).
 - **Lost** below `ball.loseY` or through an open gap: the rally ends; with
-  no ball left, a life — or `overEdge` on a place's open drop, the rally
-  and not a life.
+  no ball left, the ball in play is spent from the bag (`spendBall`,
+  [stash](stash-and-fallen.md)) and a life lost — or `overEdge` on a place's
+  open drop, the rally and the ball and not a life.
 
 ## Damage, kills and corpses
 
@@ -145,12 +148,14 @@ snapshot of slots (`splitSrc`), never a child it just made.
   the autopilot may use `Math`, since the log holds what it made
   ([engines](../instruments/engines.md)).
 - **The drag is on a grid** (`snapTarget`, `TARGET_STEPS` a unit), and a
-  log travels as bytes (`encodeFrames`, `LOG_FORMAT`); `decodeFrames`
-  answers null for anything else.
+  log travels as bytes (`encodeFrames`, `LOG_FORMAT`: a frame with the tray
+  tapped carries its move in a byte of its own); `decodeFrames` answers
+  null for anything else.
 - **`hashSim`** is FNV-1a over float bits of every piece of replay state:
   the ledger, the paddle and its carried pace, the balls, the queue and the
   waves, every live body and its stream, drops, threat, the rally, the
-  modifiers, the dive, the bash, the alarm, the fallen's fate.
+  modifiers, the dive, the bash, the bag and the ball in play, the alarm,
+  the fallen's fate.
 - **A board in progress is a `BoardLog`**; `rebuild` sets the clock BEFORE
   opening (the horde is scheduled off it), plays the log and refuses a
   hash that disagrees, and refuses unplayed a log past `MAX_BOARD_TICKS` —

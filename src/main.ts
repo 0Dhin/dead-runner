@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 import { BALL_KINDS, CONFIG, verbOf, type BallKind, type EncounterDef, type Look, type PaddleKind, type SceneKind, type Tier } from './config.ts';
 import { Run, plainBearer, type RunOpts, type WalkLeg } from './meta/run.ts';
 import type { NightNode } from './meta/night.ts';
-import { type News, type Opened, type Profile, ballsIn, newsOf, nightOpts, choose, dreadOpen, paintOf, heldPaddles, walkOn, walkTo, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, homePlace, keepFind, paddleFor, personOf, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, unlockedBalls, unlockedPacks, unlockedPaddles, withKit, kitForRun } from './meta/profile.ts';
+import { type KitPatch, type News, type Opened, type Profile, ballsIn, newsOf, nightOpts, choose, dreadOpen, paintOf, heldPaddles, walkOn, walkTo, bestOf, chosenTier, clearedFor, contractsAfter, contractsReady, emptyProfile, homePlace, keepFind, paddleFor, personOf, placeAllowed, placeOpen, placeOrder, recordNight, reliefHolds, unlockedBalls, unlockedPacks, unlockedPaddles, withKit, kitForRun, kitSet } from './meta/profile.ts';
 import { bearerOf, livesOf, person, shortName, type Person } from './meta/people.ts';
 import { lookOf, type Sitter } from './meta/look.ts';
 import { dailyKit } from './meta/kit.ts';
@@ -38,11 +38,10 @@ import { createDissolve } from './render/dissolve.ts';
 import { createHud } from './app/hud.ts';
 import { createShell, type Screen } from './ui/shell.ts';
 import { createRunScreens, giveUpSheet, type View } from './ui/screens/run.ts';
-import { nightMap, nodePreview, type NightActions } from './ui/screens/night.ts';
+import { nightMap, type NightActions } from './ui/screens/night.ts';
 import { takeOne, theFind, theTrader } from './ui/screens/draft.ts';
 import { type LoadoutMode, type PickActions, carriedLine, loadout } from './ui/screens/loadout.ts';
-import { chooseBallFor, choosePaddle, chooseSurvivor, packPicker } from './ui/screens/picker.ts';
-import { boardFor, goodOn } from './meta/board.ts';
+import { choosePaddle, chooseSurvivor, openBag, openBall } from './ui/screens/picker.ts';
 import { tabScreen } from './ui/screens/between.ts';
 import { campAt, type Between } from './ui/screens/between-shell.ts';
 import type { TabId } from './ui/kit/index.ts';
@@ -489,7 +488,7 @@ function announceBoard(): void {
   hud.board(boardLine(), parts.length ? parts.join(' · ') : undefined);
 }
 
-const hud = createHud({ onMenu: togglePause, screen: (x, y, h) => stage.screen(x, y, h) });
+const hud = createHud({ onMenu: togglePause, onSwap: () => input.swap(), screen: (x, y, h) => stage.screen(x, y, h) });
 // the shell sounds its own moves, and every button under the thumb
 const shell = createShell(document.body, {
   // defeat is quiet, so a screen fading over the board gets the quietest tick
@@ -623,7 +622,7 @@ function between(): Between {
       chooseNight(place, 'hard', false);
     },
     onHero: showHero,
-    onPackSet: setPack,
+    onKitSet: setKit,
     onSurvivor(id, stack) {
       takeSurvivor(id);
       save(profile);
@@ -710,10 +709,10 @@ function loadoutScreen(mode: LoadoutMode): Screen {
     onShop: () => { shell.pop(); if (mode === 'road') persist(); campAt.part = 'shop'; showTab('camp'); },
     // no pickers on a siege (the day's kit); a shield never on the road
     onChoosePaddle: run.siege ? undefined : chooser<PaddleKind>(choosePaddle, (kind) => { run.paddleKind = kind; profile = withKit(profile, { paddle: kind }, run.bearer.id); }, redraw, mode === 'night'),
-    // the next board's ball, from the pack: the run's, never the profile's
-    onChooseBall: run.siege ? undefined : chooser<BallKind>(chooseBallFor(mode === 'night' ? run.node : undefined), (kind) => { run.ballKind = kind; }, redraw, false),
-    // the pack, only before the night begins
-    onPack: run.siege || begun || run.leg > 0 ? undefined : () => openPack(redraw),
+    // the bag and the ball the night opens with, only before it begins: on
+    // the road the ball is switched at the serve
+    onChooseBall: kitOpen() ? () => openBall(shell, () => profile, run.bearer.id, (patch) => setKit(patch), redraw) : undefined,
+    onPack: kitOpen() ? () => openBag(shell, () => profile, run.bearer.id, (patch) => setKit(patch), redraw) : undefined,
     // the roster, whenever there is anyone else on it; never mid-night, which
     // is walked as one, and never on a siege (the day's person)
     onChooseSurvivor: profile.roster.length > 1 && !suspended() && !run.siege
@@ -723,23 +722,11 @@ function loadoutScreen(mode: LoadoutMode): Screen {
   }, profile, mode);
 }
 
-/** the pack picker over the loadout: each tap re-packs the run and the
- *  remembered pack, the sheet redrawn in place */
-function openPack(redraw: () => void): void {
-  const node = run.node;
-  const board = boardFor(run.seed, node);
-  const sheet = (): Screen => packPicker(run.carried, profile, run.slots, {
-    onChange(next) { setPack(next); shell.replace(sheet); },
-    onClose() { shell.pop(); redraw(); },
-    good: (kind) => goodOn(kind, node, board),
-  }, run.bearer.id);
-  shell.push(sheet);
-}
+/** the kit is the night's to change: not a siege (the day's), not begun */
+const kitOpen = (): boolean => !run.siege && !begun && run.leg === 0;
 
 const mapActions = (): NightActions => ({
   onWalk: walk, onHome: suspend, onLoadout: () => openLoadout('road'),
-  onBall: (node) => chooser<BallKind>(chooseBallFor(node), (kind) => { run.ballKind = kind; },
-    () => shell.rebuild([mapScreen, () => nodePreview(run, node, mapActions(), shell)]), false)(),
   // with the Relief along, who holds each road — the whole rule (never the
   // fallen's board, never with Dread on)
   holds: verbOf(run.role) === 'relief' ? (node) => P.held || reliefHolds(profile, run, node) : undefined,
@@ -873,8 +860,8 @@ let idleInput = false;
 function stepOnce(): void {
   // nobody plays under a harness's still; the reference player drives for
   // `auto` and for the Relief on a board it holds, unless the thumb is on it
-  if (idleInput) { inp.move = IDLE.move; inp.target = IDLE.target; inp.launch = IDLE.launch; }
-  else if (auto) autopilot(sim, inp);
+  if (idleInput) { inp.move = IDLE.move; inp.target = IDLE.target; inp.launch = IDLE.launch; inp.swap = false; }
+  else if (auto) { autopilot(sim, inp); inp.swap = false; }
   else if (unitDrives()) {
     // the controls are still polled, so a tap made while the unit drove is
     // spent now; the unit waits a beat before serving so the card is read
@@ -925,11 +912,12 @@ function showHero(plate: HTMLCanvasElement, who: Person, paddle: PaddleKind = he
   heroOn = { plate, card: '', seen: false, since: performance.now() };
   dressBearer(who, paddle, true);
 }
-/** the pack as it should be now: remembered, and tonight's while the night
- *  has not begun (`Run.repack`) */
-function setPack(next: Record<BallKind, number>, who: string = run.bearer.id): void {
-  if (who === run.bearer.id && !run.siege && !begun && run.leg === 0) run.repack(next);
-  profile = withKit(profile, { pack: { ...next } }, who);
+/** a kit changed from a picker, its bag or the ball it opens with (a ball
+ *  the stash lacks bought first): remembered, and tonight's while the night
+ *  has not begun (`Run.takeKit`) */
+function setKit(patch: KitPatch, who: string = run.bearer.id): void {
+  profile = kitSet(profile, patch, who);
+  if (who === run.bearer.id && kitOpen()) run.takeKit(kitForRun(profile, who));
   save(profile);
   audio.ui('equip');
 }

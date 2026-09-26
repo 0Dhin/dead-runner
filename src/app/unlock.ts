@@ -46,16 +46,16 @@ const nightRecord = (): NightRecord => ({ nights: 8, dawns: 4, boards: 40, kills
  *  recruit, a veteran and a legend, someone wounded and a machine damaged,
  *  each in a kit of their own */
 function roster(seed: number): Person[] {
-  const kit = (paddle: PaddleKind, packKind: PackKind, balls: Partial<Record<BallKind, number>>): Person['kit'] =>
-    ({ ...noKit(), paddle, packKind, pack: { ...noKit().pack, ...balls } });
+  const kit = (paddle: PaddleKind, packKind: PackKind, balls: Partial<Record<BallKind, number>>, ball: BallKind = 'standard'): Person['kit'] =>
+    ({ ...noKit(), paddle, packKind, pack: { ...noKit().pack, ...balls }, ball });
   const who: [Draw, number, number, Person['kit']][] = [
-    [{ kind: 'human', body: 'masc', role: 'sentry', joined: 'start' }, 12, 0, kit('cordon', 'rucksack', { frost: 2, wildfire: 2 })],
-    [{ kind: 'human', body: 'fem', role: 'keeper', joined: 'start' }, 6, 1, kit('net', 'backpack', { ember: 2, arc: 1 })],
-    [{ kind: 'cyborg', role: 'sentry', joined: 'recruit' }, 20, 0, kit('blade', 'satchel', { bowling: 2 })],
+    [{ kind: 'human', body: 'masc', role: 'sentry', joined: 'start' }, 12, 0, kit('cordon', 'rucksack', { frost: 2, wildfire: 1 }, 'ember')],
+    [{ kind: 'human', body: 'fem', role: 'keeper', joined: 'start' }, 6, 1, kit('net', 'backpack', { arc: 2 }, 'ember')],
+    [{ kind: 'cyborg', role: 'sentry', joined: 'recruit' }, 20, 0, kit('blade', 'satchel', { lantern: 1 }, 'bowling')],
     [{ kind: 'robot', role: 'relief', joined: 'shelter' }, 3, 2, kit('ram', 'satchel', {})],
     [{ kind: 'human', body: 'fem', role: 'sentry', joined: 'recruit' }, 0, 0, noKit()],
-    [{ kind: 'human', body: 'masc', role: 'brawler', joined: 'recruit' }, 9, 0, kit('barrier', 'backpack', { frost: 1, bowling: 2 })],
-    [{ kind: 'cyborg', body: 'fem', role: 'scout', joined: 'shelter' }, 2, 0, kit('gate', 'satchel', { ember: 1 })],
+    [{ kind: 'human', body: 'masc', role: 'brawler', joined: 'recruit' }, 9, 0, kit('barrier', 'backpack', { bowling: 2 }, 'frost')],
+    [{ kind: 'cyborg', body: 'fem', role: 'scout', joined: 'shelter' }, 2, 0, kit('gate', 'satchel', { ember: 1 }, 'void')],
   ];
   const out: Person[] = [];
   who.forEach(([draw, dawns, wounds, k], i) => {

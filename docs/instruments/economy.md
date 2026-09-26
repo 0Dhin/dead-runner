@@ -3,7 +3,7 @@ kind: instrument
 title: economy — how many days a row costs, and whether scrap keeps a job
 status: current
 updated: 2026-09-25
-verified: e61120127b
+verified: 057e405134
 command: npm run economy
 source:
   - scripts/economy.ts
@@ -15,11 +15,13 @@ source:
 "is this price fair". Three kinds of player (nightly, three a week, twice a
 day) walk nine weeks with every night played FOR REAL — the reference on
 the real sim, made off `nightOpts` and folded by `recordNight` as the app
-does, the people and their wounds, the pack, the fallen, the dailies, every
+does, the people and their wounds, the bag, the fallen, the dailies, every
 contract taken the day it is done. Each sends out whoever is least
 wounded, buys the cheapest row the day they can, takes in the cheapest
-recruit when the Camp is down to one, keeps balls stocked, plays one on
-every board worth one, walks on from some dawns, goes back for a fallen,
+recruit when the Camp is down to one, keeps balls stocked, fills the kit of
+whoever goes out (the ball the stash holds most of to open with, the bag
+after it), serves a bag ball whenever the bag holds one, walks on from some
+dawns, goes back for a fallen,
 and once the shelf is theirs buys paint, mends whoever goes out, fills the
 bunks with recruits and builds more. It prints the day each row was bought,
 the split of scrap by source, balls, looks and people, what sits idle, and
@@ -41,8 +43,10 @@ luck by about two days.
 
 **What it cannot feel.** THE PLAYER IS THE MODEL, NOT THE SIM: what a board
 yields is measured; how often a player reaches dawn, takes the hard road,
-skips a draft, walks on or spends a ball is ASSUMED (`PLAYERS`) and
-printed. Whether a price feels fair. Move a price, a pay or a contract and
+skips a draft, walks on or serves a ball is ASSUMED (`PLAYERS`) and
+printed. The reference never misses, so what a ball is lost to is ASSUMED
+too: `LOST`, the rallies the reference that can miss loses a board, each
+spending the ball in play. Whether a price feels fair. Move a price, a pay or a contract and
 run this before believing it.
 
 **Its numbers**: [economy](../measurements/economy.md).
