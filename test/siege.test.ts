@@ -323,7 +323,7 @@ describe('the profile', () => {
     expect(p.dawns).toBe(0);
     expect(p.cleared.street).toBeUndefined();
     expect(p.stats.places.street.nights).toBe(3);
-    expect(p.stats.places.street.overruns[0]).toBe(3);
+    expect(p.stats.places.street.overruns.easy[0]).toBe(3);
   }));
 
   it('a run banked twice on the same day is still one best', () => asSiege(() => {

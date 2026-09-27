@@ -72,6 +72,11 @@
   /* the start menu's murk: lighter than the void, as fog is on a silhouette */
   --murk: #0a1120;
   --silhouette: #0f1523;
+  /* the night a route is drawn on: dusk at its head, the dead of night, and
+   * the first of the dawn at its foot */
+  --sky-dusk: #231c48;
+  --sky-night: #0b0f1d;
+  --sky-dawn: #402812;
 
   /* ── metrics ──────────────────────────────────────────────────────── */
   /* The app is never wider than the widest phone (430); the board is not

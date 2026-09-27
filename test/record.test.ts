@@ -8,7 +8,7 @@ import {
   NIGHT_BEST, addPlaceRecord, addRecord, copyRecords, emptyNightRecord, emptyPlaceRecord, emptyRowRecord, recordsFor,
   type NightRecord, type PlaceNight,
 } from '../src/meta/record.ts';
-import { BALL_KINDS, PLACES, ROLE_KINDS } from '../src/config.ts';
+import { BALL_KINDS, PLACES, ROLE_KINDS, TIERS } from '../src/config.ts';
 
 describe('a record is a table of tallies', () => {
   it('starts every row of a table at zero', () => {
@@ -73,25 +73,29 @@ describe('a BEST is the highest, never the sum', () => {
 
 describe('a record per place', () => {
   const night = (over: Partial<PlaceNight> = {}): PlaceNight =>
-    ({ nights: 1, dawns: 1, boards: 6, kills: 80, breaches: 3, ticks: 9000, best: 4000, endedAt: -1, ...over });
+    ({ nights: 1, dawns: 1, boards: 6, kills: 80, breaches: 3, ticks: 9000, best: 4000, endedAt: -1, tier: 'easy', ...over });
 
-  it('starts at zero with a slot per level', () => {
+  it('starts at zero with a slot per level at every difficulty', () => {
     const r = emptyPlaceRecord(8);
-    expect(r.overruns).toHaveLength(8);
-    expect(r.overruns.every((n) => n === 0)).toBe(true);
+    for (const t of TIERS) {
+      expect(r.overruns[t]).toHaveLength(8);
+      expect(r.overruns[t].every((n) => n === 0)).toBe(true);
+    }
     expect(r.nights).toBe(0);
   });
 
-  it('sums the counts, keeps the best, and tallies the level a night ended on', () => {
+  it('sums the counts, keeps the best, and tallies the level a night ended on at its difficulty', () => {
     const r = emptyPlaceRecord(6);
     addPlaceRecord(r, night());
     addPlaceRecord(r, night({ dawns: 0, boards: 3, best: 2500, endedAt: 2 }));
-    addPlaceRecord(r, night({ dawns: 0, boards: 4, best: 6100, endedAt: 2 }));
+    addPlaceRecord(r, night({ dawns: 0, boards: 4, best: 6100, endedAt: 2, tier: 'hard' }));
     expect(r.nights).toBe(3);
     expect(r.dawns).toBe(1);
     expect(r.boards).toBe(13);
     expect(r.best).toBe(6100);
-    expect(r.overruns).toEqual([0, 0, 2, 0, 0, 0]);
+    expect(r.overruns.easy).toEqual([0, 0, 1, 0, 0, 0]);
+    expect(r.overruns.medium).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(r.overruns.hard).toEqual([0, 0, 1, 0, 0, 0]);
   });
 
   it('a dawn ends on no level, and a level the record has no slot for is not counted', () => {
@@ -99,19 +103,19 @@ describe('a record per place', () => {
     addPlaceRecord(r, night({ endedAt: -1 }));
     addPlaceRecord(r, night({ endedAt: 3 }));
     addPlaceRecord(r, night({ endedAt: 99 }));
-    expect(r.overruns).toEqual([0, 0, 0]);
+    expect(r.overruns.easy).toEqual([0, 0, 0]);
     expect(r.nights).toBe(3);
     // …and the tally is still a number, not the string "0" an array would
     // have made of it through `addRecord`
-    for (const n of r.overruns) expect(typeof n).toBe('number');
+    for (const n of r.overruns.easy) expect(typeof n).toBe('number');
   });
 
-  it('is copied two levels down, the array included', () => {
+  it('is copied down to its arrays, the difficulties included', () => {
     const a = recordsFor(PLACES, () => emptyPlaceRecord(4));
     const b = copyRecords(a);
-    b.street.overruns[1] = 5;
+    b.street.overruns.easy[1] = 5;
     b.street.nights = 2;
-    expect(a.street.overruns[1]).toBe(0);
+    expect(a.street.overruns.easy[1]).toBe(0);
     expect(a.street.nights).toBe(0);
   });
 });

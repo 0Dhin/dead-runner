@@ -2,8 +2,8 @@
 kind: system
 title: The shell, the kit and the HUD
 status: current
-updated: 2026-09-25
-verified: ffd6bc1d46
+updated: 2026-09-26
+verified: eb8d8c274a
 source:
   - src/ui/shell.ts
   - src/ui/shell.css
@@ -119,13 +119,13 @@ the Figma has the sizes.
 | Stepper | a count with a less and a more, a row's detail (Dread's rung) |
 | Slots | a strip of plates, an empty one a dashed ring, a mark chip |
 | Tab bar | the floating glass capsule (below) |
-| Nav bar | Large or Inline, a back chevron, an action or a `detail`; under a large title an `accessory` pinned with it (the Camp's Segmented) |
+| Nav bar | Large or Inline, a back chevron, an action or a `detail`; under a large title an `accessory` pinned with it (the Camp's Segmented); `late`, an inline title that waits for the page's own to scroll under the bar |
 | Sheet | the head a sheet is drawn with (`sheetHead`: grabber, title and line, art, trail, the one control, what is pinned) and the one layout of its content (`sheetBody`) |
 | Tile | Owned · Equipped · Locked · Hidden · New, art first |
 | Shelf | tiles in a snapped row, with drag, arrows and wheel for a mouse |
 | Deck | big cards, one in the middle, one card a gesture, `onSettle` at rest |
-| Poster | a place as a card with its photograph; never outlined |
-| Node | the map's circles, a type and a state |
+| Poster | a place as a card with its photograph; never outlined; `hero`, the head of a place's own page, its name the page's title |
+| Node | the map's tokens: a type drawn by its KIND — a fight small and grey, a gift in its own colour, the danger red and larger, Dawn the largest, in gold (`nodeSize`) — a state, and `hard`, the hard road's, red whatever it holds |
 | Toggle | the switch, the only thing ever `--switch-on` |
 | Logotype | Inter Black's outlines (`wordmark.ts`, generated), the eyes in the O |
 | Scrap | an AMOUNT: the nut and the number as one span, rolling a change; `priced` (*Buy · 320 scrap*) and `shortOf` (*320 scrap · 40 more*) are a button's words for a price, the amount wearing the nut |
@@ -136,7 +136,8 @@ the Figma has the sizes.
 `tokens.css` is the only place a colour, a size or a weight is written:
 `--tint` is the ONLY interactive colour; `--state` teal, `--danger`,
 `--gold`, `--perk` are meanings; the board's inks, the drops' three, the
-geometry and `--font-ui`. `styles.css` `@import`s it because it paints
+geometry, the sky a route is drawn on (`--sky-dusk`, `--sky-night`,
+`--sky-dawn`) and `--font-ui`. `styles.css` `@import`s it because it paints
 before any JS — the fatal screen's whole job is to be legible when the
 bundle did not load. `[hidden] { display: none !important }` is stated there
 once, because the UA's rule loses to any author `display`.
@@ -165,8 +166,12 @@ from a pushed page unwinds the stack first (`showTab`).
 - **The rebuild rule**: `onProfile` and `onSettings` redraw the TAB from a
   tab and REBUILD THE STACK from a pushed page that names its trail —
   redrawing the tab would unwind the page from under the thumb.
-- `betweenPage` is the one page shape: a large title (and its accessory),
-  scrap in the nav bar opening the Camp's Shop (`openCamp`; absent on the
+- `betweenPage` is the one page shape: a large title (and its accessory) —
+  or, with `hero`, the page's own title in a picture that heads it, the bar
+  inline and its title arriving once that has scrolled under it
+  (`watchPast`, measured against the page's own scroller, so the bar's foot
+  whatever the safe area over it; a page may use it for its own chrome
+  too) — scrap in the nav bar opening the Camp's Shop (`openCamp`; absent on the
   free side), the tab bar (live on a pushed page too, `PageOpts.tab`),
   scrim 0.82. `equippedRows` is what a tile calls equipped. `campAt` keeps
   the Camp's part across a rebuild ([the Camp](../screens/camp.md)).
@@ -185,8 +190,9 @@ every slot ([picker](../screens/picker.md),
 ## The rules it keeps
 
 - A colour lives once, in `tokens.css`; no component or screen names one; a
-  screen's CSS is layout only, except the three screens that are art (the
-  eye field, the map, the find's halo)
+  screen's CSS is layout only, except the screens that are art (the eye
+  field, the map and a place's night, the find's halo) and the tones a
+  level's facts are said in
   ([decision](../decisions/2026-09-15-the-shell-is-a-kit-and-a-colour-lives-once.md)).
 - The HUD hides under any screen by one rule in `styles.css`
   ([decision](../decisions/2026-09-15-the-hud-is-the-boards-chrome-and-the-shell-takes-it-away.md)).
@@ -210,4 +216,5 @@ every slot ([picker](../screens/picker.md),
   [the sheets](../log/2026-09-25-the-sheets.md) ·
   [the tray and the rail](../log/2026-09-20-the-tray-the-rail-and-the-hud.md) ·
   [the copy pass](../log/2026-09-21-the-copy-pass-and-the-settings-router.md) ·
-  [the tab bar](../log/2026-09-23-the-floating-tab-bar.md)
+  [the tab bar](../log/2026-09-23-the-floating-tab-bar.md) ·
+  [the board pages](../log/2026-09-26-the-board-pages.md)

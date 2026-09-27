@@ -13,18 +13,28 @@
 }
 
 /* the veil: the ground is light and this darkens the middle, where the
- * nodes are, so the street stays present without reading through the map */
+ * nodes are, so the street stays present without reading through the map;
+ * over it the route's sky, faint — dusk at the head, the dawn at the foot */
 .ng-veil {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--bg-base) 38%, transparent) 0%,
-    color-mix(in srgb, var(--bg-base) 82%, transparent) 16%,
-    color-mix(in srgb, var(--bg-base) 82%, transparent) 78%,
-    color-mix(in srgb, var(--bg-base) 66%, transparent) 100%
-  );
+  background:
+    radial-gradient(90% 26% at 50% 100%, color-mix(in srgb, var(--gold) 12%, transparent), transparent 70%),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--sky-dusk) 40%, transparent) 0%,
+      transparent 30%,
+      transparent 72%,
+      color-mix(in srgb, var(--sky-dawn) 45%, transparent) 100%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bg-base) 38%, transparent) 0%,
+      color-mix(in srgb, var(--bg-base) 82%, transparent) 16%,
+      color-mix(in srgb, var(--bg-base) 82%, transparent) 78%,
+      color-mix(in srgb, var(--bg-base) 66%, transparent) 100%
+    );
 }
 
 /* the route takes the room left and sits in its middle; `min-height: 0` lets

@@ -2,8 +2,8 @@
 kind: system
 title: The stash, the bag and the fallen
 status: current
-updated: 2026-09-25
-verified: 4f6cd56fc5
+updated: 2026-09-26
+verified: 5074a30ba5
 source:
   - src/config/stash.ts
   - src/meta/profile.ts#grantStarters

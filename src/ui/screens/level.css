@@ -1,14 +1,11 @@
-/* A level's sheet — W6 the node preview and the place page's level sheet —
- * one layout (`level.ts`). */
+/* A level's sheet — W6 the road preview and the place page's level sheet —
+ * one layout (`level.ts`). Every colour is a token. */
 
-.lv-other {
-  color: var(--label-tertiary);
-  padding: 4px var(--inset) 0;
-}
+.k-sheet__body > :is(.lv-facts, .lv-fork, .lv-notes) { margin-inline: var(--inset); }
 
 /* ── threat, as five pips ──────────────────────────────────────────────── */
 
-.lv-pips { display: flex; gap: 4px; align-items: center; }
+.lv-pips { display: flex; gap: 4px; align-items: center; height: 18px; }
 
 .lv-pips i {
   width: 14px;
@@ -17,4 +14,161 @@
   background: var(--label-quaternary);
 }
 
-.lv-pips i.on { background: var(--danger); }
+.lv-pips i.on { background: var(--danger); box-shadow: 0 0 6px color-mix(in srgb, var(--danger) 45%, transparent); }
+
+/* ── what walks in: each kind as itself, its count under it ────────────── */
+
+.lv-horde { display: flex; align-items: flex-end; gap: 6px; min-height: 62px; }
+.lv-horde__kind { display: flex; flex-direction: column; align-items: center; gap: 0; }
+/* the portrait's frame is the whole table's, so a body stands small in it:
+ * drawn large, and the frame's air let overlap its neighbour's */
+.lv-horde .ld-portrait { width: 42px; height: 56px; margin: -8px -6px -3px; }
+.lv-horde__n { color: var(--label-primary); font-variant-numeric: tabular-nums; }
+
+/* ── what it pays: the word in its colour, a half-line under it ────────── */
+
+.lv-pays { display: flex; flex-direction: column; min-width: 0; }
+.lv-pays__word { white-space: nowrap; }
+.lv-pays__sub { margin-top: 2px; color: var(--label-tertiary); }
+
+/* ── the three facts of one road, side by side ─────────────────────────── */
+
+.lv-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 18px;
+  padding: 14px var(--inset) 14px;
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+}
+.lv-fact { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lv-fact__name { color: var(--label-tertiary); text-transform: uppercase; letter-spacing: 0.6px; }
+/* the pips sit where the faces' counts do, so the three read as one line */
+.lv-fact > .lv-pips { height: 62px; }
+.lv-fact > .lv-pays { justify-content: center; min-height: 62px; }
+
+/* ── a fork: both roads as cards, the one this sheet is about picked ───── */
+
+.lv-fork {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.lv-road {
+  -webkit-appearance: none;
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 12px 14px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+  box-shadow: inset 0 0 0 1.5px transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.18s, box-shadow 0.18s;
+}
+.lv-road:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+.lv-road.is-picked {
+  background: var(--bg-card2);
+  box-shadow: inset 0 0 0 1.5px var(--tint);
+  cursor: default;
+}
+
+.lv-road__head { display: flex; align-items: center; gap: 10px; align-self: stretch; }
+.lv-road .k-node { width: 34px; height: 34px; flex: none; }
+.lv-road .k-node svg { width: 16px; height: 16px; }
+.lv-road__name { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.lv-road__title { color: var(--label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-road__kind { color: var(--danger); }
+.lv-road.is-hard .lv-road__title { color: var(--danger); }
+
+/* the pick: a ring, filled in the tint with a check when picked */
+.lv-road__tick {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  align-self: flex-start;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--label-tertiary);
+}
+.lv-road.is-picked .lv-road__tick { background: var(--tint); box-shadow: none; }
+.lv-road.is-picked .lv-road__tick::after {
+  content: '';
+  width: 8px;
+  height: 4px;
+  margin-top: -2px;
+  border: solid var(--label-on-tint);
+  border-width: 0 0 2px 2px;
+  rotate: -45deg;
+}
+
+.lv-road .lv-horde { min-height: 0; }
+.lv-road__special { display: flex; align-items: center; gap: 6px; color: var(--perk); }
+.lv-road__special::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+}
+
+/* ── the notes: only what is out of the ordinary, one line each ────────── */
+
+.lv-notes {
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+  overflow: hidden;
+}
+.lv-note {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px var(--inset);
+}
+/* the separator is inset to the text, as a Row's is */
+.lv-note + .lv-note::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(var(--inset) + 20px);
+  right: 0;
+  height: var(--hairline);
+  background: var(--separator);
+}
+.lv-note__mark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 6px 0 0;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 6px color-mix(in srgb, currentColor 60%, transparent);
+}
+/* a note led by a picture (a ball, a face) gives it the mark's column */
+.lv-note > .ld-portrait,
+.lv-note > .ld-dot { margin-left: -4px; }
+.lv-note__text { flex: 1; min-width: 0; margin: 0; }
+.lv-note__lead { color: var(--label-primary); font-weight: 600; }
+.lv-note__rest { color: var(--label-secondary); }
+.lv-note > .k-chip { flex: none; align-self: center; }
+
+/* a tone, for a word or a mark: last, so it outranks a part's own ink */
+.lv-tone--plain { color: var(--label-tertiary); }
+.lv-tone--neutral { color: var(--label-secondary); }
+.lv-tone--tint { color: var(--tint); }
+.lv-tone--state { color: var(--state); }
+.lv-tone--danger { color: var(--danger); }
+.lv-tone--gold { color: var(--gold); }
+.lv-tone--perk { color: var(--perk); }

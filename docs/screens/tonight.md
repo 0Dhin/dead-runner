@@ -2,11 +2,18 @@
 kind: screen
 title: Tonight — W2
 status: current
-updated: 2026-09-25
-verified: 07dbf4f56a
+updated: 2026-09-26
+verified: 2c7b72dad1
 figma: W2
 source:
   - src/ui/screens/tonight.ts
+  - src/ui/screens/place.ts#shapeOf
+  - src/ui/screens/place.ts#factOf
+  - src/ui/screens/place.ts#tierNote
+  - src/ui/screens/place.ts#fallenHere
+  - src/ui/screens/place.ts#pipsChip
+  - src/ui/screens/place.ts#lockChip
+  - src/ui/screens/place.ts#todaysKit
   - src/ui/kit/deck.ts
   - src/ui/kit/poster.ts
 ---
@@ -22,7 +29,7 @@ never a cut ([stage](../systems/render-stage-and-camera.md)).
 - Nav bar: *Tonight*, scrap right.
 - THE DECK: a Poster per place in `placeOrder` and ONE *Still to come*
   card. A card is the place's PHOTOGRAPH ([posters](../systems/studio-and-art.md)),
-  the night's shape as its eyebrow, the name, a corner chip (the difficulty
+  the night's shape as its eyebrow (*6 boards a night · 22:00–08:00*), the name, a corner chip (the difficulty
   pips, gold where beaten; *New*, derived, never stored; *Daily*; *Locked*
   or *Full game*), and at the foot the rule — or where your fallen is,
   holding out with the nights left, or turned and what they carry — over a
@@ -44,7 +51,8 @@ never a cut ([stage](../systems/render-stage-and-camera.md)).
 **What a tap does.** A card at rest is the choice: `Between.onChoose`
 re-dresses the board behind the page on the task after the next frame, with
 no redraw. A neighbour tapped is brought in; the card in the middle tapped
-opens [the place's page](place.md). Play lands a pending choice and opens
+opens [the place's page](place.md), headed by that same card (its words
+are `place.ts`'s, so the two never disagree). Play lands a pending choice and opens
 [the loadout](loadout.md). A place just opened is brought into the middle
 once (`takeReveal`). A siege writes no difficulty over the profile's.
 

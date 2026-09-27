@@ -19,7 +19,7 @@ export { tile, type TileState, type TileOpts } from './tile.ts';
 export { shelf } from './shelf.ts';
 export { deck, type Deck, type DeckOpts } from './deck.ts';
 export { poster, type Poster, type PosterFoot, type PosterOpts, type PosterRank, type PosterTone } from './poster.ts';
-export { mapNode, type NodeType, type NodeState } from './node.ts';
+export { mapNode, nodeSize, type NodeType, type NodeState } from './node.ts';
 export { toggle } from './toggle.ts';
 export { statusBar, homeIndicator } from './phone.ts';
 export { logotype, type LogoOpts } from './logotype.ts';

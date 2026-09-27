@@ -1,6 +1,6 @@
 /* The route's drawing (`route.ts`): the map's field and the place page's
- * itinerary. The tint is the road taken, red the hard road; each means one
- * thing. */
+ * itinerary. The tint is the road taken, red the hard road; a node's own
+ * colour is what it holds (the kit's Node). */
 
 /* `--rt-h` is the drawing's own height, `--rt-k` its scale to fit a stage
  * (`fitRoute`), about its centre since the map's stage centres it */
@@ -19,16 +19,64 @@
   overflow: visible;
 }
 
-.rt-roads line {
-  stroke: var(--label-quaternary);
+/* The SVG stretches to its width, so every stroke is drawn in the screen's
+ * pixels rather than the viewBox's, or a road would thicken on its bends. */
+.rt-roads path {
+  fill: none;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* the road's bed: a broad, faint band the line runs down the middle of */
+.rt-bed {
+  stroke: color-mix(in srgb, var(--label-primary) 4%, transparent);
+  stroke-width: 8;
+}
+.rt-line {
+  stroke: color-mix(in srgb, var(--label-primary) 24%, transparent);
   stroke-width: 1.5;
 }
 
-/* the road walked */
-.rt-roads line.on { stroke: var(--tint); stroke-width: 2.5; }
+/* the road walked, lit in the tint */
+.rt-bed:is(.on, .arrived) { stroke: var(--tint-soft); stroke-width: 12; }
+.rt-line:is(.on, .arrived) {
+  stroke: var(--tint);
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--tint) 60%, transparent));
+}
 
-/* …and the roads out of where you stand: the brightest neutral there is */
-.rt-roads line.live { stroke: var(--label-primary); stroke-width: 2; }
+/* …the last of it drawn in as the map arrives, from where you were to where
+ * you stand (`pathLength="1"`, so the dash is the whole road) */
+.rt-line.arrived {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  animation: rt-draw 0.7s cubic-bezier(0.3, 0.6, 0.3, 1) 0.12s forwards;
+}
+@keyframes rt-draw { to { stroke-dashoffset: 0; } }
+
+/* the roads out of where you stand: the brightest neutral there is, its
+ * dashes walking down toward the choice */
+.rt-bed.live { stroke: color-mix(in srgb, var(--label-primary) 10%, transparent); }
+.rt-line.live {
+  stroke: var(--label-primary);
+  stroke-width: 2;
+  stroke-dasharray: 0.035 0.03;
+  animation: rt-walk 1.6s linear infinite;
+}
+@keyframes rt-walk { to { stroke-dashoffset: -0.065; } }
+
+/* ── the hard road: dashed in the danger colour, the one tap on the map
+   that can end a night; once walked it is the road taken, solid ──────── */
+.rt-line.hard:not(.on):not(.arrived) { stroke-dasharray: 0.03 0.022; }
+.rt-line.hard:not(.on):not(.arrived):not(.live) { stroke: color-mix(in srgb, var(--danger) 55%, transparent); }
+.rt-bed.hard:not(.on):not(.arrived) { stroke: color-mix(in srgb, var(--danger) 7%, transparent); }
+/* its dashes walk by their own length, or the loop jumps */
+.rt-line.hard.live { stroke: var(--danger); animation: rt-walk-hard 1.2s linear infinite; }
+@keyframes rt-walk-hard { to { stroke-dashoffset: -0.052; } }
+@media (prefers-reduced-motion: reduce) {
+  .rt-line.live, .rt-line.hard.live { animation: none; }
+  .rt-line.arrived { animation: none; stroke-dashoffset: 0; }
+}
 
 /* `--s` is how far off a node is (`SCALE` in night.ts); only the transform
  * changes, so nothing lays the page out again */
@@ -39,7 +87,8 @@
 }
 
 /* The label is out of flow: the kit's wrapper is node plus caption, and
- * centring that drew a labelled node 15 px above the point its roads run to. */
+ * centring that drew a labelled node 15 px above the point its roads run to.
+ * A road runs on under its caption, so the type carries a halo of the night. */
 .rt-at .k-node-wrap { position: relative; display: block; }
 
 .rt-at .k-node__label {
@@ -47,38 +96,42 @@
   left: 50%;
   top: 100%;
   translate: -50% 0;
-  /* clear of the halo where you stand */
-  margin-top: 11px;
+  margin-top: 7px;
   white-space: nowrap;
+  text-align: center;
+  text-shadow: 0 0 3px var(--bg-base), 0 0 3px var(--bg-base), 0 0 8px var(--bg-base);
   /* the label does not shrink with its node: shrinking type is just small */
   scale: calc(1 / var(--s, 1));
+  transform-origin: 50% 0;
 }
 
-/* where you stand at a fork, the label goes above, out of the V of the roads */
+/* a special's name, under the level's */
+.rt-special { display: block; margin-top: 1px; color: var(--perk); }
+
+/* where you stand at a fork, the label goes above, clear of the roads out */
 .rt-at--over .k-node__label {
   top: auto;
   bottom: 100%;
   margin: 0 0 11px;
+  transform-origin: 50% 100%;
 }
 
-/* Dawn, in gold: what reaching it is */
-.rt-at--dawn .k-node { box-shadow: 0 0 0 5px color-mix(in srgb, var(--gold) 20%, transparent); }
-
-/* a road you can take lifts off the field in plain white — never the tint,
- * which would read as a second "you are here" */
-.rt-at--live .k-node {
-  opacity: 1;
-  background: var(--bg-card2);
-  box-shadow: inset 0 0 0 1.5px var(--label-tertiary);
-}
+/* on the map, what lies ahead recedes; a road you can take lifts off the
+ * field in full — never the tint, which would read as a second "you are
+ * here". A place's page draws every level at full strength. */
+.rt-field:not(.rt--page) .rt-at:not(.rt-at--live) .k-node--ahead { opacity: 0.55; }
+.rt-at--live:not(.rt-at--hard) .k-node { --node-rim: color-mix(in srgb, var(--label-primary) 70%, transparent); }
 .rt-at--live .k-node__label { color: var(--label-primary); }
 
-/* the whole 52 × 52 is the tap target, laid over the node: a label under it
- * must not extend what the finger hits */
+/* the tap target is the circle and a little round it, laid over the node: a
+ * label under it must not extend what the finger hits */
 .rt-hit {
   position: absolute;
-  inset: 0 0 auto;
-  height: 52px;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  translate: -50% -50%;
   border: 0;
   border-radius: 50%;
   background: transparent;
@@ -86,17 +139,10 @@
 }
 .rt-hit:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
 
-/* ── the hard road: a ring, a label and a dashed road in the danger colour,
-   the one tap on the map that can end a night ─────────────────────────── */
-.rt-at--hard .k-node {
-  box-shadow: 0 0 0 2px var(--danger), 0 0 12px color-mix(in srgb, var(--danger) 45%, transparent);
-}
+/* the hard road is named in red (its token is the kit's `hard`) */
 .rt-at--hard .k-node__label { color: var(--danger); }
-.rt-roads line.hard { stroke-dasharray: 5 4; }
-.rt-roads line.hard:not(.on):not(.live) { stroke: color-mix(in srgb, var(--danger) 40%, transparent); }
-.rt-roads line.hard.live { stroke: var(--danger); }
 
-/* a special wears a mark of its own: the preview says which, this says "look" */
+/* a special unnamed wears a mark of its own: the preview says which */
 .rt-mark {
   position: absolute;
   top: -2px;
@@ -109,16 +155,50 @@
   pointer-events: none;
 }
 
-/* ── the page's itinerary: every level drawn, nothing "here". A level not
-   yet held stands full with a hairline ring (dimness is distance on the map
-   only); one held at the difficulty shown wears the tint ring. ────────── */
-.rt--page .k-node--ahead { opacity: 1; }
-.rt--page .rt-at--ahead:not(.rt-at--hard):not(.rt-at--dawn) .k-node { box-shadow: inset 0 0 0 1.5px var(--label-quaternary); }
-.rt--page .rt-at--ahead.rt-at--dawn .k-node {
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--gold) 20%, transparent), inset 0 0 0 1.5px var(--label-quaternary);
+/* ── the marks a level has earned (a place's page) ─────────────────────
+   A check in gold on the foot of a level cleared by hand, and a count in
+   red on its shoulder of the nights that ended there. */
+.rt-done,
+.rt-ended {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 2px var(--bg-base);
+  scale: calc(1 / var(--s, 1));
+  pointer-events: none;
 }
-.rt-at--dawn .k-node--taken {
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--gold) 20%, transparent), inset 0 0 0 1.5px var(--tint);
+.rt-done {
+  right: -5px;
+  bottom: -3px;
+  background: var(--gold);
 }
+.rt-done::after {
+  content: '';
+  width: 7px;
+  height: 4px;
+  margin-top: -2px;
+  border: solid var(--bg-base);
+  border-width: 0 0 2px 2px;
+  rotate: -45deg;
+}
+.rt-ended {
+  top: -4px;
+  right: -6px;
+  padding: 0 4px;
+  background: var(--danger);
+  color: var(--label-primary);
+  font-weight: 700;
+}
+
+/* the drawing arrives a layer at a time, from dusk down */
+.rt-at { animation: rt-in 0.36s cubic-bezier(0.2, 0.9, 0.3, 1) both; animation-delay: calc(var(--d, 0) * 45ms); }
+@keyframes rt-in { from { opacity: 0; translate: -50% calc(-50% - 6px); } }
+@media (prefers-reduced-motion: reduce) { .rt-at { animation: none; } }
+
+/* ── the page's itinerary: nothing "here", and what is held wears the
+   check, not a ring ───────────────────────────────────────────────────── */
 .rt--page .k-node__label { color: var(--label-secondary); }
-.rt--page .rt-at--taken .k-node__label { color: var(--label-primary); }

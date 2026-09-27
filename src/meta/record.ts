@@ -3,7 +3,7 @@
 // the boards it was served on, a shield's the whole board; a survivor's per
 // night. And the count of balls by row that a stash, a bag and a night share.
 
-import { BALL_KINDS, type BallKind } from '../config.ts';
+import { BALL_KINDS, TIERS, type BallKind, type Tier } from '../config.ts';
 
 export interface RowRecord {
   boards: number;
@@ -26,9 +26,9 @@ export interface NightRecord {
 }
 
 /** A place's record: the nights walked there, at any difficulty.
- *  `overruns` counts where nights ended, by node id — sized to the place's
- *  levels and keyed like `Profile.held`, so a reshaped campaign must zero it
- *  in its migration. */
+ *  `overruns` counts where nights ended, by difficulty and then node id —
+ *  sized to the place's levels and keyed like `Profile.held`, so a reshaped
+ *  campaign must zero it in its migration. */
 export interface PlaceRecord {
   nights: number;
   dawns: number;
@@ -37,10 +37,11 @@ export interface PlaceRecord {
   breaches: number;
   ticks: number;
   best: number;
-  overruns: number[];
+  overruns: Record<Tier, number[]>;
 }
 
-/** `endedAt` is a node id, or −1 for a dawn */
+/** `endedAt` is a node id, or −1 for a dawn; `tier` the difficulty it was
+ *  walked at */
 export interface PlaceNight {
   nights: number;
   dawns: number;
@@ -50,16 +51,19 @@ export interface PlaceNight {
   ticks: number;
   best: number;
   endedAt: number;
+  tier: Tier;
 }
 
 export const emptyRowRecord = (): RowRecord => ({ boards: 0, cleared: 0, kills: 0, hits: 0, breaches: 0, ballsLost: 0, points: 0 });
 export const emptyNightRecord = (): NightRecord => ({ nights: 0, dawns: 0, boards: 0, kills: 0, best: 0 });
-export const emptyPlaceRecord = (levels: number): PlaceRecord =>
-  ({ nights: 0, dawns: 0, boards: 0, kills: 0, breaches: 0, ticks: 0, best: 0, overruns: Array.from({ length: levels }, () => 0) });
+export const emptyPlaceRecord = (levels: number): PlaceRecord => ({
+  nights: 0, dawns: 0, boards: 0, kills: 0, breaches: 0, ticks: 0, best: 0,
+  overruns: recordsFor(TIERS, () => Array.from({ length: levels }, () => 0)),
+});
 
-export function recordsFor<K extends string, R>(keys: readonly K[], empty: () => R): Record<K, R> {
+export function recordsFor<K extends string, R>(keys: readonly K[], empty: (key: K) => R): Record<K, R> {
   const out = {} as Record<K, R>;
-  for (const k of keys) out[k] = empty();
+  for (const k of keys) out[k] = empty(k);
   return out;
 }
 
@@ -78,15 +82,14 @@ export function besideBall(balls: Record<BallKind, number>, ball: BallKind): Rec
 /** the balls a count holds, the Standard (never counted) aside */
 export const ballsIn = (b: Record<BallKind, number>): number => BALL_KINDS.reduce((n, k) => n + (k === 'standard' ? 0 : b[k] ?? 0), 0);
 
-/** a keyed table of records, copied two levels down — arrays too, or a
- *  place's `overruns` would be shared between two profiles */
+/** a keyed table of records, copied down to its arrays — a table of arrays
+ *  too, or a place's `overruns` would be shared between two profiles */
 export function copyRecords<K extends string, R extends object>(t: Record<K, R>): Record<K, R> {
+  const copy = (v: unknown): unknown => Array.isArray(v) ? v.slice()
+    : v !== null && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copy(x)]))
+      : v;
   const out = {} as Record<K, R>;
-  for (const k of Object.keys(t) as K[]) {
-    const rec = { ...t[k] } as Record<string, unknown>;
-    for (const f of Object.keys(rec)) if (Array.isArray(rec[f])) rec[f] = (rec[f] as unknown[]).slice();
-    out[k] = rec as R;
-  }
+  for (const k of Object.keys(t) as K[]) out[k] = copy(t[k]) as R;
   return out;
 }
 
@@ -112,9 +115,10 @@ export const NIGHT_BEST: readonly (keyof NightRecord)[] = ['best'];
  * `addRecord`, which handed an array would silently make the string "0".
  */
 export function addPlaceRecord(into: PlaceRecord, from: PlaceNight): void {
-  const { endedAt, ...counts } = from;
+  const { endedAt, tier, ...counts } = from;
   const { overruns, ...tallies } = into;
   addRecord(tallies, counts, ['best']);
   Object.assign(into, tallies);
-  if (endedAt >= 0 && endedAt < overruns.length) overruns[endedAt]++;
+  const at = overruns[tier];
+  if (endedAt >= 0 && endedAt < at.length) at[endedAt]++;
 }

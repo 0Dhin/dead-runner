@@ -359,6 +359,9 @@ button.k-row:active { background: var(--bg-card2); }
 .k-nav__side { display: flex; }
 .k-nav__side--end { justify-content: flex-end; }
 .k-nav__title { color: var(--label-primary); }
+/* a title that waits for the page's own to scroll under the bar */
+.k-nav--late .k-nav__title { opacity: 0; translate: 0 5px; transition: opacity 0.2s, translate 0.2s; }
+.is-past > .k-nav--late .k-nav__title { opacity: 1; translate: 0 0; }
 .k-nav__back, .k-nav__action { display: flex; align-items: center; gap: 4px; color: var(--tint); }
 .k-nav__back:active, .k-nav__action:active, .k-sec__action:active { opacity: 0.5; }
 .k-nav__detail { color: var(--label-secondary); }
@@ -551,26 +554,56 @@ button.k-tile:active { opacity: 0.72; }
 }
 .k-shelf .k-tile__note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* ── Node — the map's circles ────────────────────────────────────────── */
+/* ── Node — the map's tokens ──────────────────────────────────────────
+ * A token, not a flat disc: its own colour lit from above into the card, a
+ * rim of it, and a shadow that stands it off the ground. `--node-k` is its
+ * kind's size (`node.ts`), the glyph growing with it. */
 .k-node-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .k-node {
+  --node-lit: color-mix(in srgb, var(--node-tone) 30%, var(--bg-card2));
+  --node-deep: color-mix(in srgb, var(--node-tone) 9%, var(--bg-card));
+  --node-rim: color-mix(in srgb, var(--node-tone) 55%, transparent);
+  --node-glow: 0 0 0 transparent;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 52px;
-  height: 52px;
+  width: calc(52px * var(--node-k, 1));
+  height: calc(52px * var(--node-k, 1));
   border-radius: 50%;
-  background: var(--bg-card);
+  background: radial-gradient(circle at 50% 26%, var(--node-lit), var(--node-deep) 74%);
   color: var(--node-tone, var(--label-primary));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--label-primary) 16%, transparent),
+    inset 0 0 0 1.5px var(--node-rim),
+    0 5px 14px color-mix(in srgb, var(--bg-base) 70%, transparent),
+    var(--node-glow);
 }
-.k-node--ahead { opacity: 0.55; }
-.k-node--taken { box-shadow: inset 0 0 0 1.5px var(--tint); }
+.k-node svg { width: calc(24px * var(--node-k, 1)); height: calc(24px * var(--node-k, 1)); }
+/* a plain fight is grey: the colour is kept for what a road holds */
+.k-node--fight {
+  --node-lit: color-mix(in srgb, var(--label-primary) 14%, var(--bg-card2));
+  --node-deep: var(--bg-card);
+  --node-rim: var(--label-quaternary);
+}
+.k-node--danger { --node-glow: 0 0 16px color-mix(in srgb, var(--danger) 40%, transparent); }
+.k-node--dawn { --node-glow: 0 0 0 6px var(--gold-soft), 0 0 26px color-mix(in srgb, var(--gold) 38%, transparent); }
+/* walked: the rim is the road's tint */
+.k-node--taken { --node-rim: var(--tint); }
+/* the hard road's, whatever it holds — and still red once walked */
+.k-node--hard {
+  --node-rim: var(--danger);
+  --node-glow: 0 0 16px color-mix(in srgb, var(--danger) 45%, transparent);
+}
+.k-node--hard.k-node--fight {
+  --node-lit: color-mix(in srgb, var(--danger) 22%, var(--bg-card2));
+  --node-deep: color-mix(in srgb, var(--danger) 6%, var(--bg-card));
+}
 
-/* where you are is the one solid thing on the map (`taken` is a ring) */
+/* where you are is the one solid thing on the map */
 .k-node--here {
-  background: var(--tint);
+  background: radial-gradient(circle at 50% 26%, color-mix(in srgb, var(--label-primary) 30%, var(--tint)), var(--tint) 70%);
   color: var(--bg-base);
-  box-shadow: 0 0 0 5px var(--tint-soft);
+  box-shadow: 0 0 0 5px var(--tint-soft), 0 0 22px color-mix(in srgb, var(--tint) 45%, transparent);
 }
 .k-node__label { color: var(--label-secondary); }
 

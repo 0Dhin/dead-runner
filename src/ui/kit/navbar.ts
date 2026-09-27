@@ -16,6 +16,9 @@ export interface NavOpts {
   /** under a large title, pinned with it while the page scrolls: a control
    *  that chooses what the page shows (the Camp's parts) */
   accessory?: Node;
+  /** an inline bar whose title waits until the page's own has scrolled
+   *  under it (a page headed by a picture): the panel wears `is-past` */
+  late?: boolean;
 }
 
 export function navBar(o: NavOpts): HTMLElement {
@@ -32,7 +35,7 @@ export function navBar(o: NavOpts): HTMLElement {
       : null;
 
   if (!large) {
-    return el('div', 'k-nav k-nav--inline',
+    return el('div', `k-nav k-nav--inline${o.late ? ' k-nav--late' : ''}`,
       el('div', 'k-nav__side', back),
       el('div', { class: 'k-nav__title t-headline', text: o.title }),
       el('div', 'k-nav__side k-nav__side--end', action),

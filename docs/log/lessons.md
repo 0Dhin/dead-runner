@@ -103,6 +103,10 @@ number a [measurement](../measurements/), a choice a [decision](../decisions/).
   read as a sliver on one arm; blown up, it lay behind the chest, so the
   line-up's three-quarter lens sees that arm from outside and the sliver
   was the whole band. Find what hides a box before moving it.
+- **A window behind another plays at a crawl** (09-26): a browser throttles
+  the frames of one it cannot see, so a board on the autopilot barely moves
+  and its result card lands only as screenshots force frames. Step it with
+  `__zb.step` and let the card land.
 
 ## The deploy
 
@@ -130,6 +134,10 @@ number a [measurement](../measurements/), a choice a [decision](../decisions/).
 - **A migration names what it refunds** (09-25): one that pays back
   "anything not in today's table" mints value from junk a save happens to
   hold. Name the old ids.
+- **A claim on a card is checked against every board** (09-26): *Far more
+  of them* on the hard road was true on the Street and false on one Park
+  fork (96 walkers on the safe road, 41 on the hard). Say what the table
+  promises, and show what the board holds.
 
 ## The docs
 

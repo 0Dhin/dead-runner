@@ -125,7 +125,7 @@ async function main() {
       const kept = await page.evaluate(() => ({
         probe: document.querySelector('.sh-layer:last-child')?.dataset.probe ?? null,
         top: document.querySelector('.sh-layer:last-child .sh-body').scrollTop,
-        kit: document.querySelector('.sh-layer:last-child .tn-kit') !== null,
+        kit: document.querySelector('.sh-layer:last-child .pl-kit') !== null,
       }));
       check(s.place === 'illuminati' && s.screen === 'tonight', 'a card coming to rest chooses its place and re-dresses the board', `${s.place} screen=${s.screen}`);
       check(kept.probe === 'kept' && kept.top === top0, 'without redrawing the page or moving its scroll', `probe=${kept.probe} scroll ${top0} → ${kept.top}`);

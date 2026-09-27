@@ -6,8 +6,9 @@
 // Callers hand in the state; the geometry lives here, so a road always stops
 // at the edge of the circle it runs to.
 
+import { CONFIG } from '../../config.ts';
 import { el } from '../el.ts';
-import { mapNode, type NodeState } from '../kit/index.ts';
+import { mapNode, nodeSize, type NodeState } from '../kit/index.ts';
 import type { Night, NightNode } from '../../meta/night.ts';
 import './route.css';
 
@@ -15,21 +16,35 @@ import './route.css';
  *  a ratio: the drawing stretches to its width. */
 export const FIELD = 361;
 
-/** the Node component's radius, and the air a road leaves around one */
+/** the Node component's radius at a gift's size, and the air a road leaves
+ *  around one */
 const NODE_R = 26;
 const GAP = 5;
 
 /** a forked layer's two roads, as a fraction of the field — wide, or the
  *  roads out of Start run through its label */
-const LANES = [0.27, 0.73];
+const LANES = [0.26, 0.74];
+
+/** how far a lone board between Start and Dawn swings off the middle, turn
+ *  and turn about, so the road winds rather than running down a ruler */
+const WIND = 0.08;
+
+/** how far down its layer a road runs straight before it turns: a road
+ *  leaves a node from its foot and comes into the next from above */
+const BEND = 0.45;
 
 /** how a node is drawn: how big, which state, and whether it stands up out
  *  of the field as something that can be tapped (the map's roads out) */
 export interface RouteSpot { scale: number; state: NodeState; live: boolean }
 
 /** a road's own state: the tint (walked), the brightest neutral (a road out
- *  of where you stand), or plain */
-export type RoadState = 'on' | 'live' | '';
+ *  of where you stand), or plain. `arrived` is the walked road into where
+ *  you stand, drawn in as the map arrives. */
+export type RoadState = 'on' | 'arrived' | 'live' | '';
+
+/** what a level has earned, worn on its token: cleared by hand, and the
+ *  nights that ended there */
+export interface RouteMarks { cleared: boolean; ended: number }
 
 export interface RouteOpts {
   /** the pitch between layers, and the room at the ends: what a node and its
@@ -39,13 +54,16 @@ export interface RouteOpts {
   bottom?: number;
   spot(node: NightNode): RouteSpot;
   road(from: NightNode, to: NightNode): RoadState;
-  /** the caption a node carries, if any */
+  /** the caption a node carries, if any; a labelled special says its name
+   *  under it */
   label(node: NightNode): string | undefined;
   /** a node whose caption sits above it (the map, where you stand at a fork:
    *  below would sit in the V of the two roads) */
   over?(node: NightNode): boolean;
   /** a tap on the node, for one that can be tapped */
   tap?(node: NightNode): (() => void) | undefined;
+  /** the marks a level wears (a place's page) */
+  marks?(node: NightNode): RouteMarks;
   /** a class the field wears, for a caller's own rules */
   cls?: string;
 }
@@ -58,18 +76,33 @@ export interface Route {
   y(depth: number): number;
 }
 
-/** where a node sits: x in the FIELD's 361-wide space, y in px */
-const at = (node: NightNode, wide: boolean, o: RouteOpts): { x: number; y: number } => ({
-  x: FIELD * (wide ? LANES[node.lane] : 0.5),
-  y: o.top + node.depth * o.row,
-});
+/** Where each node stands across the field, as a fraction: a fork's two
+ *  roads in their lanes, Start and Dawn in the middle, and every lone board
+ *  between them off to one side and then the other. The night's seed picks
+ *  the side the first one takes, so two places wind differently. */
+function across(night: Night): Map<number, number> {
+  const xs = new Map<number, number>();
+  const last = night.layers.length - 1;
+  let turn = night.seed & 1;
+  night.layers.forEach((ids, d) => {
+    if (ids.length > 1) { for (const id of ids) xs.set(id, LANES[night.nodes[id].lane]); return; }
+    xs.set(ids[0], d === 0 || d === last ? 0.5 : 0.5 + (turn++ % 2 ? WIND : -WIND));
+  });
+  return xs;
+}
 
 /** …the same x, as the percentage a DOM node is positioned by */
 const pct = (x: number): string => `${((x / FIELD) * 100).toFixed(3)}%`;
 
-/** Every node of a layer leads to every node of the next; each road stops at
- *  the edge of the circles it joins. */
-function roads(night: Night, spots: Map<number, { x: number; y: number; scale: number }>, height: number, o: RouteOpts): SVGSVGElement {
+interface Spot { x: number; y: number; r: number; spot: RouteSpot }
+
+/** Every node of a layer leads to every node of the next, as a curve that
+ *  leaves from the foot of one circle and comes down into the top of the
+ *  next. Vertical at both ends, so the stretch that fits the SVG to its
+ *  width never moves where a road meets its circle. Two strokes each: the
+ *  road's bed, and its line. */
+function roads(night: Night, spots: Map<number, Spot>, height: number, o: RouteOpts): SVGSVGElement {
+  const beds: string[] = [];
   const lines: string[] = [];
   night.layers.forEach((layer, d) => {
     if (d + 1 >= night.layers.length) return;
@@ -77,15 +110,15 @@ function roads(night: Night, spots: Map<number, { x: number; y: number; scale: n
       for (const toId of night.layers[d + 1]) {
         const a = spots.get(fromId)!;
         const b = spots.get(toId)!;
-        const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-        const ux = (b.x - a.x) / len;
-        const uy = (b.y - a.y) / len;
-        const ra = NODE_R * a.scale + GAP;
-        const rb = NODE_R * b.scale + GAP;
+        const y1 = a.y + a.r + GAP;
+        const y2 = b.y - b.r - GAP;
+        const k = (y2 - y1) * BEND;
+        const path = `M${a.x.toFixed(1)} ${y1.toFixed(1)}C${a.x.toFixed(1)} ${(y1 + k).toFixed(1)} ${b.x.toFixed(1)} ${(y2 - k).toFixed(1)} ${b.x.toFixed(1)} ${y2.toFixed(1)}`;
         const state = o.road(night.nodes[fromId], night.nodes[toId]);
         // the road into the hard road is dashed
         const cls = [state, night.nodes[toId].hard ? 'hard' : ''].filter(Boolean).join(' ');
-        lines.push(`<line x1="${(a.x + ux * ra).toFixed(1)}" y1="${(a.y + uy * ra).toFixed(1)}" x2="${(b.x - ux * rb).toFixed(1)}" y2="${(b.y - uy * rb).toFixed(1)}" class="${cls}"/>`);
+        beds.push(`<path d="${path}" class="rt-bed ${cls}"/>`);
+        lines.push(`<path d="${path}" class="rt-line ${cls}" pathLength="1"/>`);
       }
     }
   });
@@ -96,8 +129,18 @@ function roads(night: Night, spots: Map<number, { x: number; y: number; scale: n
   // beside the nodes at every width but one
   s.setAttribute('preserveAspectRatio', 'none');
   s.setAttribute('aria-hidden', 'true');
-  s.innerHTML = lines.join('');
+  s.innerHTML = beds.join('') + lines.join('');
   return s;
+}
+
+/** the marks on a token: a check for a level cleared by hand, and the
+ *  nights that ended on it */
+function markEls(m: RouteMarks | undefined): HTMLElement[] {
+  if (!m) return [];
+  const out: HTMLElement[] = [];
+  if (m.cleared) out.push(el('span', { class: 'rt-done', role: 'img', 'aria-label': 'cleared' }));
+  if (m.ended > 0) out.push(el('span', { class: 'rt-ended t-caption', role: 'img', text: String(m.ended), 'aria-label': `${m.ended} ended here` }));
+  return out;
 }
 
 /** The night as a drawing: the roads as an SVG under kit Nodes placed by
@@ -105,29 +148,34 @@ function roads(night: Night, spots: Map<number, { x: number; y: number; scale: n
  *  kit's wrapper is circle and caption). */
 export function routeField(night: Night, o: RouteOpts): Route {
   const height = o.top + (night.layers.length - 1) * o.row + (o.bottom ?? o.top);
-  const spots = new Map<number, { x: number; y: number; scale: number }>();
+  const xs = across(night);
+  const spots = new Map<number, Spot>();
   for (const layer of night.layers) {
     for (const id of layer) {
       const node = night.nodes[id];
-      const p = at(node, layer.length > 1, o);
-      spots.set(id, { x: p.x, y: p.y, scale: o.spot(node).scale });
+      const spot = o.spot(node);
+      spots.set(id, { x: FIELD * xs.get(id)!, y: o.top + node.depth * o.row, r: NODE_R * nodeSize(node.type) * spot.scale, spot });
     }
   }
 
   const field = el('div', { class: `rt-field${o.cls ? ` ${o.cls}` : ''}`, style: `--rt-h: ${height}px` }, roads(night, spots, height, o));
   for (const [id, p] of spots) {
     const node = night.nodes[id];
-    const spot = o.spot(node);
-    const dawn = node.roads.length === 0;
+    const { spot } = p;
     const label = o.label(node);
     const fanning = o.over?.(node) ?? false;
+    const token = mapNode(node.type, spot.state, label, node.hard);
+    // a labelled special names itself under its label; one unlabelled wears
+    // a mark that says "look", and the preview says which
+    const special = node.special ? CONFIG.specials[node.special].name : null;
+    if (label && special) token.querySelector('.k-node__label')?.append(el('span', { class: 'rt-special', text: special }));
+    // the token wears its own state; the wrapper only what the field draws
+    // round it
     const dot = el('div', {
-      class: `rt-at rt-at--${spot.state}${spot.live ? ' rt-at--live' : ''}${dawn ? ' rt-at--dawn' : ''}${fanning ? ' rt-at--over' : ''}`
-        + `${node.hard ? ' rt-at--hard' : ''}${node.special ? ' rt-at--special' : ''}`,
-      style: `left: ${pct(p.x)}; top: ${p.y}px; --s: ${spot.scale.toFixed(3)}`,
-    }, mapNode(node.type, spot.state, label));
-    // a special wears a mark of its own on the node
-    if (node.special) dot.append(el('span', { class: 'rt-mark', 'aria-hidden': true }));
+      class: `rt-at${spot.live ? ' rt-at--live' : ''}${fanning ? ' rt-at--over' : ''}${node.hard ? ' rt-at--hard' : ''}`,
+      style: `left: ${pct(p.x)}; top: ${p.y}px; --s: ${spot.scale.toFixed(3)}; --d: ${node.depth}`,
+    }, token, ...markEls(o.marks?.(node)));
+    if (special && !label) dot.append(el('span', { class: 'rt-mark', 'aria-hidden': true }));
     const tap = o.tap?.(node);
     if (tap) {
       dot.append(el('button', {

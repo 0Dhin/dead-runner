@@ -3,7 +3,7 @@ kind: system
 title: The URL switches and the dev doors
 status: current
 updated: 2026-09-26
-verified: f3ac253e9a
+verified: c1b999a270
 source:
   - src/app/params.ts
   - src/app/unlock.ts
@@ -60,7 +60,10 @@ honours any place on the dev server and only an entitled one in a deploy.
   (claiming is the thing to look at), and a roster of one of everything —
   each kind, both bodies, every role, a recruit, a veteran and a legend,
   someone wounded and a machine damaged, each in a kit of their own — with
-  a bunk to spare and every ending on the memorial. `sandbox(p)` makes every
+  a bunk to spare and every ending on the memorial; and a record at every
+  place whose nights ended differently at each difficulty (Dawn on Easy,
+  the hard roads on Medium, both on Hard), so a place's map has marks to
+  show at all three. `sandbox(p)` makes every
   write stop in `app/save.ts` ([profile and save](profile-and-save.md)).
 - **`window.__zb`** (dev only): the harnesses' handle — `sim`, `step`,
   `play`, `photo`, `sample`, `bodyAt`, `audio`, `state()` and the rest.

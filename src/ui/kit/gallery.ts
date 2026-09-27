@@ -121,7 +121,7 @@ const app = el('div', 'kit-page',
     el('div', 'sheet-bay', sheetHead({ title: 'Choose a shield', control: 'close' }, () => {}, 'kit-sheet-1')),
     el('div', 'sheet-bay', sheetHead({ title: 'Rucksack', trail: '4 of 6', control: 'done' }, () => {}, 'kit-sheet-2')),
     el('div', 'sheet-bay', sheetHead({ title: 'Give up the night?', line: 'Night 3 · board 2 of 6', control: 'none' }, () => {}, 'kit-sheet-3')),
-    el('div', 'sheet-bay', sheetHead({ title: 'Brutes', line: 'Halloway Street · 00:00', art: mapNode('brutes', 'ahead'), trail: chip('Hard road', 'danger'), tone: 'danger' }, () => {}, 'kit-sheet-4')),
+    el('div', 'sheet-bay', sheetHead({ title: 'Brutes', line: 'Halloway Street · 00:00', art: mapNode('brutes', 'ahead', undefined, true), trail: chip('Hard road', 'danger'), tone: 'danger' }, () => {}, 'kit-sheet-4')),
   ),
 
   bay('v3 / Tile', el('div', 'tiles', ...TILES.map((state) => tile({

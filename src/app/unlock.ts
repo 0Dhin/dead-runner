@@ -20,14 +20,16 @@ const SCRAP = 19_999;
 const ALL_TIERS = (1 << TIERS.length) - 1;
 const allLevels = (place: SceneKind): number => (1 << levelsOf(place)) - 1;
 
-/** a record per place, the nights that ended put on the hard roads and Dawn */
+/** a record per place, the nights that ended put on Dawn at Easy, the hard
+ *  roads at Medium, and both at Hard */
 function placeRecord(place: SceneKind, i: number): PlaceRecord {
   const night = nightFor(place, 'easy');
-  const ended: number[] = night.nodes.map((n) => (n.hard ? 2 : n.roads.length === 0 ? 1 : 0));
+  const on = { easy: [false, true], medium: [true, false], hard: [true, true] } as const;
+  const ended = recordsFor(TIERS, (t): number[] => night.nodes.map((n) => ((n.hard && on[t][0]) || (n.roads.length === 0 && on[t][1]) ? 1 : 0)));
   const nights = 14 - i * 4;
   return {
     nights,
-    dawns: nights - ended.reduce((s, n) => s + n, 0),
+    dawns: nights - TIERS.reduce((s, t) => s + ended[t].reduce((a, n) => a + n, 0), 0),
     boards: nights * 5,
     // past every place contract's kills
     kills: nights * 130,

@@ -208,13 +208,19 @@ function placeRecords(): Record<SceneKind, PlaceRecord> {
   return out;
 }
 
-/** the place records off a save, overruns rebuilt at each place's length now */
+/** the place records off a save, overruns rebuilt at each place's length
+ *  now and per difficulty. A bare list names no difficulty, so it is not
+ *  placed on one. */
 function rebuiltPlaces(base: Record<SceneKind, PlaceRecord>, raw: unknown): Record<SceneKind, PlaceRecord> {
   const src = isObj(raw) ? raw : {};
   const out = {} as Record<SceneKind, PlaceRecord>;
   for (const place of PLACES) {
     const from = isObj(src[place]) ? src[place] : {};
-    const ended = Array.isArray(from.overruns) ? from.overruns : [];
+    const ended = isObj(from.overruns) ? from.overruns : {};
+    const overruns = recordsFor(TIERS, (t) => {
+      const at = Array.isArray(ended[t]) ? ended[t] : [];
+      return base[place].overruns[t].map((_, i) => count(at[i]));
+    });
     out[place] = {
       nights: count(from.nights),
       dawns: count(from.dawns),
@@ -223,7 +229,7 @@ function rebuiltPlaces(base: Record<SceneKind, PlaceRecord>, raw: unknown): Reco
       breaches: count(from.breaches),
       ticks: count(from.ticks),
       best: count(from.best),
-      overruns: base[place].overruns.map((_, i) => count(ended[i])),
+      overruns,
     };
   }
   return out;
@@ -695,6 +701,7 @@ export function recordNight(p: Profile, run: Run): { profile: Profile; opened: O
     ticks: run.totals.ticks,
     best: score,
     endedAt: run.outcome === 'overrun' || (run.siege && run.outcome !== 'running') ? run.node.id : -1,
+    tier,
   });
 
   if (run.siege) {

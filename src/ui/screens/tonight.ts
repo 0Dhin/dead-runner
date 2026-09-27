@@ -4,26 +4,21 @@
 // never moves. With a night waiting, the deck is that night's one card.
 
 import { CONFIG, TIERS, type SceneKind, type Tier } from '../../config.ts';
-import { dreadOpen, beaten, bestOf, chosenTier, entitled, placeOpen, placeOrder, tierOpen, tierWayIn } from '../../meta/profile.ts';
-import { clockOf, isSiege, lengthOf } from '../../meta/night.ts';
+import { dreadOpen, chosenTier, entitled, placeOpen, placeOrder, tierOpen } from '../../meta/profile.ts';
+import { isSiege } from '../../meta/night.ts';
 import { dayIndex } from '../../meta/daily.ts';
-import { dailyKit } from '../../meta/kit.ts';
 import { portrait } from '../art.ts';
 import { el, fill } from '../el.ts';
 import { count, hhmm, num } from '../format.ts';
-import { icon } from '../icon.ts';
-import { stepper, button, chip, deck, poster, segmented, type Poster, type PosterFoot, type PosterOpts, type PosterTone } from '../kit/index.ts';
+import { stepper, button, chip, deck, poster, segmented, type Poster, type PosterFoot, type PosterOpts } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { todaySection } from './contracts.ts';
 import { IN_FULL_GAME, unlockSheet } from './fullgame.ts';
-import { KIT_NOTE, ballArt, paddleArt } from './loadout.ts';
-import { fallenLine } from './people.ts';
-import { faceOf } from '../faces.ts';
-import { shortName } from '../../meta/people.ts';
-import { placePage, type PlacePageOpts } from './place.ts';
+import { KIT_NOTE } from './loadout.ts';
+import { factOf, fallenHere, lockChip, pipsChip, placePage, shapeOf, tierNote, todaysKit, type PlacePageOpts } from './place.ts';
 import { END_RUN } from './run.ts';
 import { lodgeFace, yesterdaySection } from './standings.ts';
-import { betweenPage, stackOf, tierPips, type Between, type Page } from './between-shell.ts';
+import { betweenPage, stackOf, type Between, type Page } from './between-shell.ts';
 import './tonight.css';
 
 /** how long the page sits still before a place just opened slides into the
@@ -38,49 +33,10 @@ interface Slot {
   card: Poster;
 }
 
-/** a night's shape in an eyebrow's width: so many boards between these hours */
-function shapeOf(place: SceneKind): string {
-  if (isSiege(place)) return 'Endless';
-  const { from, span } = clockOf(place);
-  const n = lengthOf(place);
-  return `${count(n, 'board')} · ${hhmm(from)}–${hhmm((from + span) % 24)}`;
-}
-
-function lockChip(text: string): HTMLElement {
-  return chip(text, 'neutral', icon('lock', 'k-chip__glyph'));
-}
-
-function pipsChip(c: Between, place: SceneKind): HTMLElement {
-  const pips = chip('', 'neutral', tierPips(c.profile, place));
-  pips.classList.add('tn-pips');
-  return pips;
-}
-
 /** a place open and never played, once the player has played anything at all
  *  (on a first launch everything is new). Derived, never stored. */
 function isNew(c: Between, place: SceneKind): boolean {
   return placeOpen(c.profile, place) && c.profile.stats.nights > 0 && c.profile.stats.places[place].nights === 0;
-}
-
-/** the line under a card: the best at the difficulty, and whether it is
- *  beaten — beaten outranks a score, so it never contradicts the pips */
-function factOf(c: Between, place: SceneKind, tier: Tier): { fact: string; factTone: PosterTone } {
-  if (isSiege(place)) {
-    const best = bestOf(c.profile, place, tier);
-    const today = c.profile.siege.day === dayIndex() ? c.profile.siege : null;
-    // your place on the day, when the standings have said it: the server's
-    // best and rank, never the local best beside it
-    const day = c.standings.cached(dayIndex());
-    if (day?.you) return { fact: `Best today ${num(day.you.score)} · #${num(day.you.rank)} of ${num(day.total)}`, factTone: day.you.rank <= 3 ? 'gold' : 'plain' };
-    if (today && today.best > 0) return { fact: `Best today ${num(today.best)} · wave ${today.wave + 1}`, factTone: 'plain' };
-    // …and before you have played, the day itself
-    if (day && day.total > 0 && day.top.length) return { fact: `${num(day.total)} on today’s standings · top ${num(day.top[0].score)}`, factTone: 'plain' };
-    return { fact: best > 0 ? `Best ever ${num(best)} · not yet played today` : 'Not yet played', factTone: 'plain' };
-  }
-  const t = CONFIG.difficulty[tier].name;
-  const best = bestOf(c.profile, place, tier);
-  if (beaten(c.profile, place, tier)) return { fact: best > 0 ? `Beaten on ${t} · best ${num(best)}` : `Beaten on ${t}`, factTone: 'gold' };
-  return { fact: best > 0 ? `${t} · best ${num(best)}` : `${t} · not yet beaten`, factTone: 'plain' };
 }
 
 /** the Lodge's card keeps its sentence until the player has run it, then
@@ -100,37 +56,11 @@ function dreadLine(n: number): string {
   return n > 1 ? `${top.line} On top of ${n - 1} more.` : top.line;
 }
 
-/** your fallen is here, said where the place's rule was */
-function fallenHere(c: Between, place: SceneKind): string | null {
-  const f = c.profile.fallen;
-  return f && f.place === place ? fallenLine(f) : null;
-}
-
 function wayIn(place: SceneKind): { text: string; after: SceneKind | null } {
   const by = CONFIG.unlocks[place];
   return by
     ? { text: `Beat ${CONFIG.scenes[by.after].name} on Easy to open`, after: by.after }
     : { text: 'Not open yet', after: null };
-}
-
-/** what to say under the difficulty: what the chosen one asks, and the way
- *  into the next one shut */
-function tierNote(c: Between, place: SceneKind, tier: Tier): string {
-  const next = TIERS.find((t) => !tierOpen(c.profile, place, t));
-  const line = CONFIG.difficulty[tier].line;
-  return next ? `${line} ${tierWayIn(next)}.` : `${line} Every difficulty here is open.`;
-}
-
-/** today's kit, on one row the height of the Segmented it stands in for */
-function todaysKit(): HTMLElement {
-  const kit = dailyKit(dayIndex());
-  const cell = (art: HTMLElement, name: string): HTMLElement =>
-    el('div', 'tn-kit__cell', art, el('span', { class: 'tn-kit__name t-footnote-sb', text: name }));
-  return el('div', { class: 'tn-kit', role: 'group', 'aria-label': 'Today’s kit' },
-    cell(faceOf(kit.who), shortName(kit.who)),
-    cell(ballArt(kit.ball), CONFIG.balls[kit.ball].name),
-    cell(paddleArt(kit.paddle), CONFIG.paddles[kit.paddle].name),
-  );
 }
 
 export function tonight(c: Between): Screen {

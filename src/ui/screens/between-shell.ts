@@ -96,6 +96,42 @@ export interface PageOpts {
   tab?: TabId;
   /** pinned under the large title (`NavOpts.accessory`) */
   accessory?: Node;
+  /** the page's own title, in a picture that heads it in place of the large
+   *  one: the bar is inline, and shows its title once this has scrolled
+   *  under it */
+  hero?: HTMLElement;
+}
+
+/** Watch `target` scroll up under the bar, and say whether it has. The
+ *  page's own scroller is the root, so its top edge is the bar's foot
+ *  whatever the safe area over it. A page is built before it is mounted, so
+ *  the watch starts once the target is in its scroller: at the end of the
+ *  push, or a frame or two later. */
+export function watchPast(target: HTMLElement, onPast: (past: boolean) => void): { disconnect(): void } {
+  let io: IntersectionObserver | null = null;
+  let frame = 0;
+  let tries = 0;
+  let gone = false;
+  const start = (): void => {
+    if (gone) return;
+    const root = target.closest('.sh-body');
+    if (!root) {
+      if (++tries < 30) frame = requestAnimationFrame(start);
+      return;
+    }
+    io = new IntersectionObserver(([e]) => {
+      if (e?.rootBounds) onPast(!e.isIntersecting && e.boundingClientRect.bottom <= e.rootBounds.top);
+    }, { root });
+    io.observe(target);
+  };
+  queueMicrotask(start);
+  return {
+    disconnect() {
+      gone = true;
+      cancelAnimationFrame(frame);
+      io?.disconnect();
+    },
+  };
 }
 
 /** The Camp's three parts (docs/screens/camp.md). Which one shows is kept
@@ -113,12 +149,16 @@ export function openCamp(c: Between, part: CampPart): void {
 /** The one page shape: a large title, then the tab bar or a back chevron. The
  *  scrim is stated against the board; `shell.ts` decides otherwise. */
 export function betweenPage(c: Between, o: PageOpts, ...body: (Node | null)[]): Screen {
+  const hero = o.hero;
+  const past = hero ? watchPast(hero, (on) => hero.closest('.sh-panel')?.classList.toggle('is-past', on)) : null;
   return {
     id: o.id,
+    ...(past ? { release: () => past.disconnect() } : {}),
     chrome: {
       nav: {
         title: o.title,
-        kind: 'large',
+        kind: hero ? 'inline' : 'large',
+        ...(hero ? { late: true } : {}),
         ...(o.back ? { back: { text: o.back, onTap: () => c.shell.pop() } } : {}),
         // scrap rides the nav bar and goes where scrap is spent — so not on
         // the free side, where it is spent nowhere

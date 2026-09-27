@@ -335,20 +335,22 @@ const CASES = [
     { name: 'horde', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("The horde"))'] },
     // W14b: the heavy's page, off the roster
     { name: 'body', taps: ['.k-tabs__item:nth-child(2)', '.sh-layer:last-child .k-seg__item:nth-child(2)', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("The horde"))', '.sh-layer:last-child .k-row:has(.k-row__title:text-is("Brute"))'] },
-    // W19, a place, off the card in the middle of Tonight: the itinerary on a
-    // fresh player's Street — no level held, no night ended, Medium and Hard
-    // shut. The Street asked for, since a fresh profile lands on the Lodge
-    // and a siege has no itinerary
+    // W19, a place, off the card in the middle of Tonight: its picture, the
+    // dock and the night on a fresh player's Street — no level held, no night
+    // ended, Medium and Hard shut. The Street asked for, since a fresh
+    // profile lands on the Lodge and a siege has no itinerary
     { name: 'place-tiers', q: 'seed=7&place=street', taps: ['.sh-layer:last-child .k-poster.is-centre .k-poster__hit'] },
     // …a level off it: the third node is the Street's first hard road, the
-    // Brutes under the blackout, so the sheet shows the danger row, the
-    // special and the record together
+    // Brutes under the blackout, so the sheet shows the fork's two roads side
+    // by side, the special and the record together
     { name: 'place-level', q: 'seed=7&place=street', taps: ['.sh-layer:last-child .k-poster.is-centre .k-poster__hit', ':nth-match(.sh-layer:last-child .rt-hit, 3)'] },
-    // …and the Park on a played profile: eight levels, every one held by
-    // hand on the difficulty shown, red counts down the right where nights
-    // ended, the record tiles full — the other end of the ladder from the
-    // fresh Street above
+    // …and the Park on a played profile: every level held by hand on the
+    // difficulty shown, a red count where nights ended at it, the record
+    // full — the other end of the ladder from the fresh Street above.
+    // Scrolled to the night, so the dock's Play has gone and the pinned one
+    // stands over the tab bar
     { name: 'place-park', q: 'seed=7&unlock&place=park', taps: ['.sh-layer:last-child .k-poster.is-centre .k-poster__hit'] },
+    { name: 'place-park-night', q: 'seed=7&unlock&place=park', taps: ['.sh-layer:last-child .k-poster.is-centre .k-poster__hit'], scroll: 760 },
     { name: 'place-park-level', q: 'seed=7&unlock&place=park', taps: ['.sh-layer:last-child .k-poster.is-centre .k-poster__hit', ':nth-match(.sh-layer:last-child .rt-hit, 6)'] },
     // about this place, off Tonight's card: the same page
     // pushed over the Tonight tab, its back chevron reading Tonight and its

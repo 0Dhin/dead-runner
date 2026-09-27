@@ -32,8 +32,8 @@ function wellFormed(p: Profile): void {
   // a record per place, each sized to the place's own levels
   for (const place of PLACES) {
     const r = p.stats.places[place];
-    expect(r.overruns).toHaveLength(levelsOf(place));
-    for (const n of [r.nights, r.dawns, r.boards, r.kills, r.breaches, r.ticks, r.best, ...r.overruns]) {
+    for (const t of TIERS) expect(r.overruns[t]).toHaveLength(levelsOf(place));
+    for (const n of [r.nights, r.dawns, r.boards, r.kills, r.breaches, r.ticks, r.best, ...TIERS.flatMap((t) => r.overruns[t])]) {
       expect(Number.isFinite(n)).toBe(true);
       expect(n).toBeGreaterThanOrEqual(0);
     }
@@ -335,8 +335,8 @@ describe('what a night does to it', () => {
     expect(p.stats.overruns.reduce((s, n) => s + n, 0)).toBe(1);
     expect(p.stats.overruns[bandOf(pastDusk(run.node.hour))]).toBe(1);
     // …and on the level it happened on, in the place's own record
-    expect(p.stats.places.street.overruns[run.node.id]).toBe(1);
-    expect(p.stats.places.street.overruns.reduce((s, n) => s + n, 0)).toBe(1);
+    expect(p.stats.places.street.overruns[run.tier][run.node.id]).toBe(1);
+    expect(TIERS.flatMap((t) => p.stats.places.street.overruns[t]).reduce((s, n) => s + n, 0)).toBe(1);
     expect(p.stats.places.street.nights).toBe(1);
     expect(p.stats.places.street.dawns).toBe(0);
     expect(p.stats.places.park.nights).toBe(0);
@@ -353,7 +353,7 @@ describe('what a night does to it', () => {
     expect(r.ticks).toBe(run.totals.ticks);
     expect(r.best).toBe(run.score);
     // a dawn ended on no level
-    expect(r.overruns.every((n) => n === 0)).toBe(true);
+    expect(TIERS.every((t) => r.overruns[t].every((n) => n === 0))).toBe(true);
     expect(p.stats.places.park.nights).toBe(0);
     // two nights add, and a worse one does not lower the best
     const again = recordNight(p, run).profile;
@@ -734,14 +734,14 @@ describe('a record per row', () => {
     expect(again.stats.balls.ember.boards).toBe(2 * p.stats.balls.ember.boards);
   });
 
-  it('a place\'s record salvages field by field, its overruns at the length the place has NOW', () => {
+  it('a place\'s record salvages field by field, its overruns per difficulty at the length the place has NOW', () => {
     const p = read(JSON.stringify({
       v: SAVE_VERSION,
       stats: {
         places: {
-          street: { nights: 3, dawns: NaN, best: 900, overruns: [1, 'x', 2] },
+          street: { nights: 3, dawns: NaN, best: 900, overruns: { easy: [1, 'x', 2], hard: 'x', mars: [4] } },
           mars: { nights: 9 },
-          park: 'none',
+          park: { overruns: [5, 5] },
         },
       },
     }));
@@ -749,10 +749,13 @@ describe('a record per row', () => {
     expect(street.nights).toBe(3);
     expect(street.dawns).toBe(0);
     expect(street.best).toBe(900);
-    expect(street.overruns).toHaveLength(levelsOf('street'));
-    expect(street.overruns.slice(0, 3)).toEqual([1, 0, 2]);
+    for (const t of TIERS) expect(street.overruns[t]).toHaveLength(levelsOf('street'));
+    expect(street.overruns.easy.slice(0, 3)).toEqual([1, 0, 2]);
+    expect(street.overruns.hard.every((n) => n === 0)).toBe(true);
+    expect((street.overruns as Record<string, unknown>).mars).toBeUndefined();
     expect(p.stats.places.park.nights).toBe(0);
-    expect(p.stats.places.park.overruns).toHaveLength(levelsOf('park'));
+    // a bare list names no difficulty, so it is not placed on one
+    for (const t of TIERS) expect(p.stats.places.park.overruns[t]).toEqual(Array.from({ length: levelsOf('park') }, () => 0));
     expect((p.stats.places as Record<string, unknown>).mars).toBeUndefined();
     wellFormed(p);
   });

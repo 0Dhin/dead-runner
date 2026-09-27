@@ -50,6 +50,9 @@ export interface PosterOpts {
   onTap?: (() => void) | undefined;
   /** what a screen reader calls the card's button */
   label?: string;
+  /** the card as the head of a place's own page: not one of a deck, and its
+   *  name the page's title */
+  hero?: boolean;
 }
 
 export interface Poster {
@@ -87,7 +90,7 @@ export function poster(o: PosterOpts): Poster {
   ranks.hidden = !o.ranks?.length;
   const card = el('article', {
     class: `k-poster${o.shut ? ' is-shut' : ''}${o.empty ? ' is-empty' : ''}`,
-    role: 'listitem',
+    ...(o.hero ? {} : { role: 'listitem' }),
   },
     typeof o.art === 'string' ? el('img', {
       class: 'k-poster__art',
@@ -104,7 +107,7 @@ export function poster(o: PosterOpts): Poster {
         el('div', { class: `k-poster__eyebrow t-section k-poster__eyebrow--${o.tone ?? 'plain'}`, text: o.eyebrow }),
         el('div', 'k-poster__corner', o.corner ?? null),
       ),
-      el('h3', 'k-poster__title t-title-1',
+      el(o.hero ? 'h1' : 'h3', `k-poster__title ${o.hero ? 't-large-title' : 't-title-1'}`,
         el('span', { text: o.title }),
         o.onTap ? svg(18, CHEVRON, { class: 'k-poster__chev' }) : null,
       ),

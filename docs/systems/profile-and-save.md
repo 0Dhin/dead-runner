@@ -2,8 +2,8 @@
 kind: system
 title: The profile and the save
 status: current
-updated: 2026-09-25
-verified: 141ab3f391
+updated: 2026-09-26
+verified: bf697508c9
 source:
   - src/meta/profile.ts#read
   - src/meta/profile.ts#MIGRATIONS
@@ -91,8 +91,9 @@ why a dev session can be sealed off from the disk there.
   rest make is [the stash's](stash-and-fallen.md).
 - **The records** (`meta/record.ts`): `RowRecord` per ball and shield (a
   ball's is what fell to it, a shield's the whole board — folded by
-  [the run](run.md)), `NightRecord` per person and role, `PlaceRecord`;
-  and the count of balls by row that a stash, a bag and a night share
+  [the run](run.md)), `NightRecord` per person and role, `PlaceRecord`
+  (its `overruns` by difficulty, then node id — an older save's bare list
+  names no difficulty, so it is not placed on one); and the count of balls by row that a stash, a bag and a night share
   (`noBalls`, `ballsIn` with the Standard never counted, and `besideBall`,
   what a bag holds beside the ball in play).
 - **The settings** (`meta/settings.ts`, `zb.settings`): a small record read
@@ -129,7 +130,8 @@ window throws), every write is the whole record and silent on failure.
   salvaged from a seed (`test/people.test.ts`); the save from before people
   keeps its kits, records and chosen survivor (`test/roster.test.ts`).
 - A night lands once and adds up; a dawn records what it opened; a place
-  keeps its own record; a best is the highest, never the sum
+  keeps its own record, where a night ended kept at its difficulty; a best
+  is the highest, never the sum
   (`test/profile.test.ts`, `test/record.test.ts`).
 - `?unlock` fails the day a feat outruns it (`test/unlock.test.ts`); the
   settings salvage a switch at a time (`test/settings.test.ts`).
