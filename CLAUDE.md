@@ -12,7 +12,8 @@ and the argument is a [decision](docs/decisions/).
 
 - `npm run dev` — dev server. `npm run check` — typecheck (three projects:
   `tsconfig.json`, `tsconfig.scripts.json`, `tsconfig.api.json`), tests,
-  build and `docs:check`; must pass before a change is done.
+  build and `docs:check`; must pass before a change ships (a push to
+  `main`), not after every edit — see [Working light](#working-light).
 - `npm run docs:check` fails when the vault no longer matches the code: a
   note whose code changed since it was verified, a dead link, a missing
   source, a note over its cap, a date in a comment or a present-tense note,
@@ -20,8 +21,7 @@ and the argument is a [decision](docs/decisions/).
   flow. `node scripts/docs.ts --verify
   <note>` signs a note once you have read it and made it true.
   `npm run docs:canvas` redraws the game at a glance
-  (`docs/canvases/game.canvas`) and the module map from the code. A Stop
-  hook runs the check whenever a turn ends with changes in the tree.
+  (`docs/canvases/game.canvas`) and the module map from the code.
 - **Instruments** — each has a note in [docs/instruments](docs/instruments/)
   saying what it claims and what it cannot feel:
   - `npm run shots` / `node scripts/smoke.mjs` — a real browser on the real
@@ -174,7 +174,18 @@ number means. Never its history: no dates, no "it used to", no tallies —
 git and the log have those. Link the note that has the rest; don't narrate
 the obvious.
 
-## Docs are part of a change
+## Working light
+
+A small change is small: make the edit, run `npm run typecheck`, stop, and
+say what changed in a few lines. Unless the user asks, a change runs no
+harness, measurement, screenshot loop or reviewer, and writes no notes,
+log or memory. The one exception is a change to how the sim plays, which
+still needs its `SIM_VERSION` bump. Before building anything visual, ask
+in one line what the user pictures, and show one still afterwards, not a
+loop. The docs catch up in one batch before shipping, when `npm run check`
+names what went stale.
+
+## Docs are part of a ship
 
 The vault's rules are [docs/Home.md](docs/Home.md): a system note says what
 IS, a log note what WAS, a number lives in one measurement, a decision is
