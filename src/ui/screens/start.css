@@ -14,13 +14,6 @@
 .start .k-logo { margin: 0 0 4px; }
 .start__tag { margin: 0 0 6px; color: var(--label-secondary); max-width: 330px; }
 .start .k-btn { margin-top: 2px; }
-.start__dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--tint);
-  display: block;
-}
 
 .start__back { position: absolute; inset: 0; }
 /* the breach line at the foot, with its bloom above it */

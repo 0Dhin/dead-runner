@@ -1,0 +1,15 @@
+/* How to play (`briefing.ts`): the kit's rows. Its own are the glyphs'
+ * sizes, a cost in the tray's colours (a pip teal, a life ink), and the keys
+ * said only where there are keys. */
+
+/* the glyphs one size, Dawn's token among them without the map's halo */
+.bf-rules .k-row__icon svg { width: 22px; height: 22px; }
+.bf-rules .k-node { width: 24px; height: 24px; --node-glow: 0 0 0 transparent; }
+.bf-rules .k-node svg { width: 13px; height: 13px; }
+.bf-pip { color: var(--state); }
+.bf-life { color: var(--ink); }
+
+.bf-keys { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .bf-keys { display: block; }
+}

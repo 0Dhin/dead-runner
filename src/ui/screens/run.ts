@@ -16,7 +16,8 @@ import { incomeLine } from './income.ts';
 import { carriedLine, packLine } from './loadout.ts';
 import { kindName, traitLine } from './people.ts';
 import type { Screen, Shell } from '../shell.ts';
-import { briefingSheet, startScreen } from './start.ts';
+import { startScreen } from './start.ts';
+import { briefingSheet } from './briefing.ts';
 import './run.css';
 import { clamp } from '../../math.ts';
 

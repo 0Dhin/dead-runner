@@ -16,7 +16,7 @@ import { camp } from './camp.ts';
 import { GROUP_ORDER, contractRow, featRow, groupOf, todaySection } from './contracts.ts';
 import { lockedCamp, lockedContracts, unlockSheet } from './fullgame.ts';
 import { ballPage, paddlePage, type From } from './item.ts';
-import { briefingSheet } from './start.ts';
+import { briefingSheet } from './briefing.ts';
 import { leaveSheet, nameRow } from './standings.ts';
 import { tonight } from './tonight.ts';
 import { betweenPage, openPage, stackOf, statTile, type Between, type Page } from './between-shell.ts';

@@ -293,6 +293,15 @@ const CAMP = {
 const CASES = [
   // the field fades up over a second and a half, layer by layer
   { name: 'title', q: 'seed=7&cal=0', run: async (p) => { await p.waitForTimeout(1600); }, check: LOGO_FITS },
+  // How to play off the title: what a board asks and what it costs
+  {
+    name: 'how-to-play', q: 'seed=7',
+    run: async (p) => {
+      await p.waitForTimeout(900);
+      await p.click('.sh-layer:last-child .k-btn:text-is("How to play")');
+      await p.waitForTimeout(700);
+    },
+  },
   // ── the between-night screens ──
   // Play opens Tonight, the tab bar's home; the rest are a tap off it. The
   // selector is scoped to the top layer, because the stack keeps covered

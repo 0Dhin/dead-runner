@@ -7,27 +7,10 @@
 
 import { dailySeed } from '../../meta/daily.ts';
 import { el } from '../el.ts';
-import { button, group, logotype, row, sheetBody } from '../kit/index.ts';
-import type { Screen, Shell } from '../shell.ts';
+import { button, logotype } from '../kit/index.ts';
+import type { Screen } from '../shell.ts';
 import { murk } from './murk.ts';
 import './start.css';
-
-/** the three gestures, on *How to play* */
-const GESTURES = [
-  { title: 'Drag', line: 'Anywhere on the screen. The shield follows your thumb.' },
-  { title: 'Tap', line: 'Serve the ball off the shield.' },
-  { title: 'Survive', line: 'Until the sky goes grey. Every board is another hour of the night.' },
-  { title: 'Bag', line: 'A ball lost past the shield is gone. Fall, and your bag walks on with the horde until you take it back.' },
-];
-
-function gestureRows(): HTMLElement {
-  return group(...GESTURES.map((g) => row({
-    kind: 'plain',
-    title: g.title,
-    subtitle: g.line,
-    icon: el('span', 'start__dot'),
-  })));
-}
 
 /** the red line the board draws, at the foot: the menu is already the arena */
 function breachLine(): HTMLElement {
@@ -82,18 +65,6 @@ export function startScreen(o: StartOpts): Screen {
       el('p', { class: 'start__tag t-body', text: line }),
       button({ text: o.resume ? 'Continue' : 'Play', style: 'filled', role: 'primary', onTap: play }),
       button({ text: 'How to play', style: 'plain', role: 'secondary', onTap: o.onHowToPlay }),
-    ),
-  };
-}
-
-/** the same three gestures, on a sheet, for a player who asks after night one */
-export function briefingSheet(shell: Shell): Screen {
-  return {
-    id: 'briefing',
-    chrome: { sheet: { title: 'How to play', control: 'none', onClose: () => shell.pop() }, scrim: 0.5 },
-    body: sheetBody(
-      gestureRows(),
-      button({ text: 'Got it', style: 'filled', role: 'primary', onTap: () => shell.pop() }),
     ),
   };
 }
