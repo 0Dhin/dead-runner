@@ -7,7 +7,7 @@
 
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { CONFIG, type Habit, type Manner, type Motion, type ShieldReact } from '../config.ts';
-import { clamp } from '../math.ts';
+import { clamp, smoothstep } from '../math.ts';
 import { B, type Skeleton } from './body.ts';
 import { type Pose, addX, addXPair, addY, addZ, set, setFingersX, setX } from './gait.ts';
 
@@ -361,6 +361,10 @@ export const FRONT = [0.48, -0.26, -0.84] as const;
 const SIDE = [0.84, -0.26, -0.48] as const;
 const HIGH = [0.9, 0.3, -0.3] as const;
 const UP = [0.9, 0.43, 0] as const;
+/** UNDER down beneath an arm raised before him; OVER a stretch's elbow on
+ *  its way from there to UP, written as the arm goes (`habitReach`) */
+const UNDER = [0.45, -1, 0] as const;
+const OVER = [0, 0, 0];
 
 function aim(r: Reach, bone: number, x: number, y: number, out: number, k: number, pole: readonly number[], palm = false): void {
   r.bone = bone; r.x = x; r.y = y; r.z = -0.5; r.out = out; r.pole = pole; r.palm = palm; r.w = k;
@@ -402,14 +406,29 @@ export function idleReach(r: Reach, kind: Motion['show'], u: number, k: number):
   }
 }
 
-/** On show, where a trait's habit takes the free hand; nothing for a
- *  shoulder rolled or a steel hand flexed, posed by angles clear of the body. */
-export function habitReach(r: Reach, habit: Habit, k: number): void {
+/** On show, where a trait's habit takes the free hand (`u` 0..1 through it);
+ *  nothing for a shoulder rolled or a steel hand flexed, posed by angles
+ *  clear of the body. */
+export function habitReach(r: Reach, habit: Habit, u: number, k: number): void {
   r.w = 0;
   if (k <= 0) return;
-  // the strap on the chest; a yawn's stretch straight up over the shoulder
-  if (habit === 'strap') aim(r, B.chest, 0.28, 0.2, 0.07, k, SIDE, true);
-  else if (habit === 'yawn') aim(r, B.chest, 0.6, 2.5, -0.09, k, UP);
+  if (habit === 'strap') {
+    // the strap on the chest
+    aim(r, B.chest, 0.28, 0.2, 0.07, k, SIDE, true);
+  } else if (habit === 'yawn') {
+    // a stretch up in front and over: the hand taken up before the shoulder,
+    // a little under its height, then round on an arc to straight over it
+    // and back, the elbow down under the arm while it is before him and
+    // turning out as it goes over. Taken up and let go there, below level,
+    // so it is only ever blended where a blend is a swing up the front;
+    // taken straight up from hanging, the arm went out the side and over,
+    // and let go overhead it came down round the back.
+    const s = smoothstep((u - 0.15) / 0.2) * (1 - smoothstep((u - 0.65) / 0.2));
+    const up = Math.sin((s * Math.PI) / 2);
+    const fore = Math.cos((s * Math.PI) / 2);
+    for (let a = 0; a < 3; a++) OVER[a] = UNDER[a] + (UP[a] - UNDER[a]) * s;
+    aim(r, B.chest, 0.65, 0.35 + 2.15 * up, -0.09 + 0.49 * fore, k, OVER);
+  }
 }
 
 /** A cleared board, where the cheer takes the free (left) hand; nothing for
@@ -776,6 +795,24 @@ export function palmAt(parent: Matrix4, pivot: Vector3, aim: Vector3, out: Quate
 
 const vD = new Vector3();
 const vP = new Vector3();
+const qNow = new Quaternion();
+const qTo = new Quaternion();
+const eTurn = new Euler();
+
+/** Ease a bone's turn toward the pose's by `k`, as a turn rather than angle
+ *  by angle. An arm the solve has put overhead holds half-turns on two of
+ *  its YXZ angles, and eased angle by angle from there it swings out and
+ *  round the back on its way down. */
+export function easeTurn(a: Pose, t: Pose, bone: number, k: number): void {
+  const i = bone * 3;
+  qNow.setFromEuler(eTurn.set(a[i], a[i + 1], a[i + 2], 'YXZ'));
+  qTo.setFromEuler(eTurn.set(t[i], t[i + 1], t[i + 2], 'YXZ'));
+  qNow.slerp(qTo, k);
+  eTurn.setFromQuaternion(qNow, 'YXZ');
+  a[i] = eTurn.x;
+  a[i + 1] = eTurn.y;
+  a[i + 2] = eTurn.z;
+}
 const vU = new Vector3();
 const vF = new Vector3();
 const vB = new Vector3();
@@ -788,7 +825,10 @@ const eul = new Euler();
 /** Put a hand on a point: closed-form two-bone IK in the chest's frame. `pole` is
  *  where the elbow goes, the caller's choice, since the elbow is most of what a hold
  *  says. The upper arm is a basis (−Y down the segment, −Z the bend) read back as
- *  YXZ eulers; the forearm is an X hinge. Blended in at weight `w`. */
+ *  YXZ eulers; the forearm is an X hinge. Blended in at weight `w`, angle by angle:
+ *  a reach is taken up and let go only where the arm is below level, since above
+ *  it YXZ says the arm with half-turns and a blend there swings it round (the
+ *  stretch in `habitReach`, and `easeTurn`). */
 export function solveArm(
   a: Pose, sk: Skeleton, arm: number, fore: number, hand: number,
   tx: number, ty: number, tz: number, px: number, py: number, pz: number, w: number,

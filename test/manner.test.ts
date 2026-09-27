@@ -12,9 +12,10 @@ import { featuresOf, lookOf, mannerOf } from '../src/meta/look.ts';
 import { mix, person, type Person } from '../src/meta/people.ts';
 import { B, BONE_NAMES, bearerSkeleton, type Skeleton } from '../src/render/body.ts';
 import {
-  FRONT, POLE_HOLD, POLE_OUT, cheerPose, cheerReach, habitPose, habitReach, idleReach, palmAt, reachOver, restPose, showHold, showIdlePose, showPose, solveArm, type Reach,
+  FRONT, POLE_HOLD, POLE_OUT, cheerPose, cheerReach, easeTurn, habitPose, habitReach, idleReach, palmAt, reachOver, restPose, showHold, showIdlePose, showPose, solveArm, type Reach,
 } from '../src/render/bearer.ts';
 import { makePose } from '../src/render/gait.ts';
+import { smoothstep } from '../src/math.ts';
 import { composeBones } from './bones.ts';
 
 const ROLES = Object.keys(CONFIG.roles) as RoleKind[];
@@ -151,7 +152,7 @@ describe('a free hand near the body', () => {
     const rR = reach();
     if (kind === 'cheer') { restPose(a, 0, M); cheerPose(a, M.cheer, u, k); cheerReach(rL, M.cheer, k, clock); }
     else if (kind === 'show') { showPose(a, 0, M); showIdlePose(a, M.show, u, k, clock); idleReach(rR, M.show, u, k); }
-    else { showPose(a, 0, M); habitPose(a, kind, u, k); habitReach(rR, kind, k); }
+    else { showPose(a, 0, M); habitPose(a, kind, u, k); habitReach(rR, kind, u, k); }
     let w = composeBones(sk, a);
     const hands = [new Vector3(), new Vector3()];
     let ball: Vector3 | null = null;
@@ -264,6 +265,72 @@ describe('a free hand near the body', () => {
     expect(seen).toBeGreaterThan(900);
   }, 60_000);
 
+  it('a stretch goes up the front and back down it, never out the side and round the back, on every build', () => {
+    // The rig's own loop, frame by frame (`PaddleRig`): the pose eased toward
+    // the habit's, the arms as turns (`easeTurn`), then the hand's reach
+    // solved and written back. The arm must rise before him: level, it
+    // points forward, not out the side; no part of it goes behind him; and
+    // no frame turns it by a jump.
+    const dt = 1 / 60;
+    const T = CONFIG.render.hero.show.idle.time;
+    let seen = 0;
+    for (const body of ['masc', 'fem'] as Body[]) {
+      const builds = new Map<BuildKind, Person>();
+      for (let i = 0; i < 3000 && builds.size < BUILD_KINDS.length; i++) {
+        const p = person(mix(0x5a7, i), { kind: 'human', body, role: 'sentry' });
+        builds.set(featuresOf(p).build, builds.get(featuresOf(p).build) ?? p);
+      }
+      for (const [build, p] of builds) {
+        const look = lookOf(p);
+        const sk = bearerSkeleton(look);
+        const M = look.motion;
+        const a = makePose();
+        const r = reach();
+        const ease = 1 - Math.exp(-M.ease * dt);
+        const at = `${body} ${build}`;
+        let level = 0;
+        let prev: Vector3 | null = null;
+        for (let f = 0; f <= Math.round(T / dt) + 30; f++) {
+          const u = (f * dt) / T;
+          const k = u > 0 && u < 1 ? smoothstep(u / 0.2) * (1 - smoothstep((u - 0.8) / 0.2)) : 0;
+          const t = makePose();
+          showPose(t, f * dt, M);
+          habitPose(t, 'yawn', u, k);
+          habitReach(r, 'yawn', u, k);
+          for (let i = 0; i < t.length; i++) {
+            const b = (i / 3) | 0;
+            if (b !== B.armL && b !== B.armR) a[i] += (t[i] - a[i]) * ease;
+          }
+          easeTurn(a, t, B.armL, ease);
+          easeTurn(a, t, B.armR, ease);
+          let w = composeBones(sk, a);
+          const hand = new Vector3();
+          const pole = [...POLE_HOLD];
+          const weight = reachOver(sk, w, r, B.armR, hand, 0, pole);
+          hand.applyMatrix4(new Matrix4().copy(w[B.chest]).invert());
+          solveArm(a, sk, B.armR, B.foreArmR, B.handR, hand.x, hand.y, hand.z, pole[0], pole[1], pole[2], weight);
+          w = composeBones(sk, a);
+          const chest = new Matrix4().copy(w[B.chest]).invert();
+          const along = (bone: number): Vector3 => new Vector3(0, -1, 0).transformDirection(chest.clone().multiply(w[bone]));
+          const arm = along(B.armR);
+          for (const bone of [B.armR, B.foreArmR]) {
+            expect(along(bone).z, `${at}: ${BONE_NAMES[bone]} behind him at ${u.toFixed(2)}`).toBeLessThan(0.05);
+          }
+          if (Math.abs(arm.y) < 0.35) {
+            expect(-arm.z, `${at}: the arm level at ${u.toFixed(2)} points more out the side than before him`).toBeGreaterThan(Math.abs(arm.x));
+            level++;
+          }
+          if (prev) expect(prev.angleTo(arm), `${at}: a jump at ${u.toFixed(2)}`).toBeLessThan(0.2);
+          prev = arm;
+        }
+        // it passed level on the way up and on the way down
+        expect(level, at).toBeGreaterThan(2);
+        seen++;
+      }
+    }
+    expect(seen).toBeGreaterThanOrEqual(4);
+  });
+
   it('weighs nothing at rest', () => {
     const r: Reach = { bone: -1, x: 0, y: 0, z: 0, out: 0, pole: [0, -1, 0], palm: false, w: 0 };
     for (const role of ROLES) {
@@ -276,7 +343,7 @@ describe('a free hand near the body', () => {
       }
     }
     for (const h of HABITS) {
-      habitReach(r, h, 0);
+      habitReach(r, h, 0.5, 0);
       expect(r.w, h).toBe(0);
     }
   });

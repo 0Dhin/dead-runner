@@ -3,7 +3,7 @@ kind: system
 title: The bearer — the paddle rig
 status: current
 updated: 2026-09-26
-verified: 8052e74c20
+verified: 53a09f69fd
 source:
   - src/render/paddle.ts
   - src/render/bearer.ts
@@ -67,6 +67,14 @@ takes a light of its own at night.
   (`reachOver`): all of it where nothing else does — on show the free
   hand's target is the planted shield's handle, behind him — and its pole
   is turned as far, never snapped.
+- **An arm goes over the top as a turn, never angle by angle**: the solve
+  writes the upper arm as YXZ angles, and above level those carry
+  half-turns, so a blend or an ease across them swings the arm out the side
+  and round the back. A reach is taken up and let go only while the arm is
+  below level — the STRETCH (the yawn) goes up before the shoulder, then
+  over on an arc with the elbow turning from under the arm to out, and back
+  down the same way — and the pose eases each upper arm toward the
+  animation's as a turn (`easeTurn`), wherever the solve left it.
 - **Each person moves their own way** (`Look.manner`, summed by
   `mannerOf`): their build's WEIGHT settles slower, dips deeper and stands
   wider; their traits make them stiller or more restless (the head's drift
@@ -245,8 +253,10 @@ takes a light of its own at night.
   one hand or two — sinks no deeper into the trunk or the head than it does
   hanging, but at the armpit, on every build of every body its role is drawn
   in; the ball on show clears the trunk; a hand laid on the ball, the chest
-  or a strap gets there; a reach weighs nothing at rest
-  (`test/manner.test.ts`).
+  or a strap gets there; a reach weighs nothing at rest; and a stretch,
+  eased and solved frame by frame as the rig does, rises before him, more
+  forward than out the side where it is level, and comes down the same
+  way, no part of the arm ever behind him (`test/manner.test.ts`).
 
 ## See also
 

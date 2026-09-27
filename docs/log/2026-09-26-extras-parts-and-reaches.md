@@ -67,3 +67,14 @@ hand on top and one under the ball leave an arm straight through it
 whatever the spot. The test poses both arms as the rig does, the ball and
 bare hands too, and found the bare-handed hold on a heavy chest and a habit
 that never let go of the ball with bare hands; the yawn became a reach.
+
+Later the same day the user saw the yawn's arm "spin backwards" up and
+back down in the loadout. Its reach aimed straight over the shoulder from
+the hanging arm, and the solve's answer there is YXZ angles with
+half-turns on two axes: blended in from rest angle by angle it went out the
+side twisting some 84° about its own length, and let go overhead it was
+eased back the same way. A still of the end pose had passed. Filmed
+headless and read off the live rig's bones, the stretch now goes up before
+the shoulder, arcs over and comes down its own path, and the arms are eased
+as turns (`easeTurn`); a quaternion blend inside the solve was tried and
+put back, since it moved the Keeper's pat 1–2 cm into a stocky chest.

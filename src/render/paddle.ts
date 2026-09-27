@@ -17,7 +17,7 @@ import {
 } from './body.ts';
 import { bodyLight } from './bodylight.ts';
 import {
-  CANISTER, bashPose, bouncePose, bracePose, carriagePose, catchPose, cheerPose, cheerReach, divePose, downPose, glancePose, habitPose, habitReach, hopPose,
+  CANISTER, bashPose, bouncePose, bracePose, carriagePose, catchPose, cheerPose, cheerReach, divePose, downPose, easeTurn, glancePose, habitPose, habitReach, hopPose,
   idleReach, joltPose, leanPose, palmAt, POLE_HOLD, POLE_OUT, reachOver, regripPose, shieldReact, shieldShine, showHold, FRONT as POLE_FRONT, type PartReact, restPose, showIdlePose, showPose, sideStep, skidPose, slumpPose, snapPose, solveArm, toesPose,
   weavePose, type Reach,
 } from './bearer.ts';
@@ -803,7 +803,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     cheerPose(t, M.cheer, Math.min(1, cheerT / (CH.in + CH.on + CH.out)), cheer);
     cheerReach(reachL, M.cheer, cheer, time);
     if (roleIdle) { showIdlePose(t, M.show, idleU, idleK, time); idleReach(reachR, M.show, idleU, idleK); }
-    else if (MN.habit) { habitPose(t, MN.habit, idleU, idleK); habitReach(reachR, MN.habit, idleK); }
+    else if (MN.habit) { habitPose(t, MN.habit, idleU, idleK); habitReach(reachR, MN.habit, idleU, idleK); }
     else reachR.w = 0;
     regripPose(t, regrip);
     divePose(t, diveSide, kOut, kDown);
@@ -885,7 +885,14 @@ export function createPaddleRig(stage: Stage): PaddleRig {
       tickT += dt;
       if (tickT >= 1 / ST.tick) { tickT %= 1 / ST.tick; ease = 1; } else ease = 0;
     }
-    for (let k = 0; k < t.length; k++) angles[k] += (t[k] - angles[k]) * ease;
+    // the upper arms eased as turns (`easeTurn`), since the solve writes into
+    // `angles`; everything else angle by angle
+    for (let k = 0; k < t.length; k++) {
+      const b = (k / 3) | 0;
+      if (b !== B.armL && b !== B.armR) angles[k] += (t[k] - angles[k]) * ease;
+    }
+    easeTurn(angles, t, B.armL, ease);
+    easeTurn(angles, t, B.armR, ease);
     if (snap) { cloth.fill(0); clothVx = vx; }
     swingCloth(dt, kick, bob);
 

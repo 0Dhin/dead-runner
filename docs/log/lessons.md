@@ -103,6 +103,10 @@ number a [measurement](../measurements/), a choice a [decision](../decisions/).
   read as a sliver on one arm; blown up, it lay behind the chest, so the
   line-up's three-quarter lens sees that arm from outside and the sliver
   was the whole band. Find what hides a box before moving it.
+- **A path is not its ends** (09-26): a yawn whose end pose passed every
+  check swung round the back on the way there, since angles blended across
+  a half-turn are not a turn. Test motion frame by frame as the rig runs
+  it, and read the live rig's bones rather than a view that foreshortens.
 - **A window behind another plays at a crawl** (09-26): a browser throttles
   the frames of one it cannot see, so a board on the autopilot barely moves
   and its result card lands only as screenshots force frames. Step it with
