@@ -61,8 +61,8 @@ export interface Planner {
 
 const DUCKS = new Set(['lifeLost', 'over', 'blast']);
 /** a throat's force by body: the runner high, the brute low */
-const THROAT_FORCE: Record<ZombieType, number> = { walker: 0.55, runner: 1, brute: 0 };
-const CONTACTS = new Set(['paddle', 'wall', 'gapCrack', 'gapBreak', 'hit']);
+const THROAT_FORCE: Record<ZombieType, number> = { walker: 0.55, runner: 1, brute: 0, warden: 0.3 };
+const CONTACTS = new Set(['paddle', 'wall', 'gapCrack', 'gapBreak', 'hit', 'guard']);
 
 /** the layers one instance of a row plays: one of its bank, or its own */
 export function layersOf(def: SoundDef, rng: () => number): readonly SoundLayer[] {

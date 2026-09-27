@@ -3,7 +3,7 @@ kind: system
 title: The sim
 status: current
 updated: 2026-09-26
-verified: 3732f771ba
+verified: c1e657e5ca
 source:
   - src/sim/sim.ts
   - src/sim/types.ts
@@ -142,7 +142,10 @@ is one-way and the paddle never yields.
 
 `zombieContact` opens an armed pierce window, spends a blast if one is
 held, else lands the row's hit through `damage()` with its verbs
-([balls](balls.md)). `damage()` takes hp, staggers, shoves through the
+([balls](balls.md)) — unless the body's GUARD takes it: a contact normal
+pointing down the lane by the row's cone is a blow on a warden's shield,
+and `chip` spends the guard, rocks the body and hurts nothing
+([horde](horde.md)). `damage()` takes hp, staggers, shoves through the
 decaying `kx/ky` bounded by `horde.knockMax`, and near an open edge turns
 the shove into a `fall`. `kill()` lays a `Corpse` in the ring (`gen` bumps
 so the renderer sees a new body), pays the row's score and rolls a drop —
@@ -173,7 +176,7 @@ snapshot of slots (`splitSrc`), never a child it just made.
   waves, every live body and its stream, drops, threat, the rally, the
   modifiers, the dive, the bash, the bag and the ball in play, the fire's
   and the chill's numbers (which outlive a switch), the alarm, the fallen's
-  fate.
+  fate, every body's guard.
 - **A board in progress is a `BoardLog`**; `rebuild` sets the clock BEFORE
   opening (the horde is scheduled off it), plays the log and refuses a
   hash that disagrees, and refuses unplayed a log past `MAX_BOARD_TICKS` —

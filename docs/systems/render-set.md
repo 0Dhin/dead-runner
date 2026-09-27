@@ -3,7 +3,7 @@ kind: system
 title: The set — scenes and the dressing
 status: current
 updated: 2026-09-26
-verified: 21c8715954
+verified: 52457394ac
 source:
   - src/render/set/dress.ts
   - src/render/set/props.ts
@@ -38,8 +38,8 @@ story ([decision](../decisions/2026-09-13-a-scene-changes-the-set-never-the-game
   (colours, widths, `drop` — a flank's depth and whether it is a `void` —
   `polish`, the grains, the road's `macro`); `lamp`; `stains`; `life`;
   `litter`; `mist`; a `backlight`; an optional `sky`; `stars`; `beyond`;
-  and `dress`, the rules. Three rows: Halloway Street, the Park, the Last
-  Lodge.
+  and `dress`, the rules. Four rows: Halloway Street, the Park, the Last
+  Lodge, the Car Park.
 - **The dresser** (`dress.ts`, `props.ts`) walks the rules into a
   `Dressing` of typed arrays — every box's position, size, quaternion,
   colour, flap, which mesh it is drawn in, its shape (taper, bevel,
@@ -49,7 +49,9 @@ story ([decision](../decisions/2026-09-13-a-scene-changes-the-set-never-the-game
   its trip), `treeline`, `scatter`, `cluster`, `facade` (the fronts behind
   the pavement, mostly roof from this camera, windows only on the face
   toward the paddle; each ROOF sunk inside a coping frame, so from above it
-  is a lit frame round a dark field and two roofs never run together) and
+  is a lit frame round a dark field and two roofs never run together;
+  `base` stands them below the road — the city under the Car Park's
+  parapet) and
   `crossing` (the junction's fronts across the lane). A `PropDef` may
   `flee` (nosed toward the player), `topple`, lean, `wear` (worn dashes),
   `react` or name its `finish`; a `PropBox` may `roll`, `spin`, `flap`,
@@ -62,6 +64,10 @@ story ([decision](../decisions/2026-09-13-a-scene-changes-the-set-never-the-game
   across it and amber lamps blinking at the lips. Mid-lane props are LOW,
   because the sight test reads the ball's brightest pixel on every side of
   every hazard ([decision](../decisions/2026-09-16-hazards-stood-from-the-sims-rows.md)).
+  The one tall thing in a lane is a lamp MAST (`PropDef.light`: a real
+  light wherever a hazard row stands it, and no stain under it), a pole a
+  hair wide on a low collar that the sight test measured clean
+  ([decision](../decisions/2026-09-26-the-car-park-is-the-top-deck.md)).
 - **The set is shaped as the bodies are** ([decision](../decisions/2026-09-26-the-set-is-shaped-as-the-bodies-are.md)):
   every box is the shaped box ([bodies](render-bodies.md)), bevelled by its
   FINISH (`set.finish`, a prop's or a box's own, else a leaf's clump or
@@ -122,6 +128,16 @@ story ([decision](../decisions/2026-09-13-a-scene-changes-the-set-never-the-game
   [the fall](../decisions/2026-09-18-the-floor-has-a-budget.md)).
   The torchères are real fires from a sprite pool of the set's own, so a
   torch burns on under a screen. A phone sees none of the void.
+- **The Car Park is the top deck** (`carpark`): this camera sits above a
+  slab, so there is no ceiling. The aisle is the lane and cars nosed in to
+  it are the line (`parked`: the car's boxes turned ACROSS the lane with
+  the bay's paint and wheel stop, one piece, so the line rule's inner face
+  is a nose); the walkway's masts are real lights and two more stand in the
+  lane as the place's rule; the deck ends at a parapet with the city
+  standing twelve below it (`facade.base`) and across the far end; the
+  horde comes up between the ramp's walls past the stair drum
+  ([decision](../decisions/2026-09-26-the-car-park-is-the-top-deck.md)).
+  A parked car is four lenses, which is what `pools.lit` is sized for.
 
 ## The rules it keeps
 
@@ -141,7 +157,10 @@ story ([decision](../decisions/2026-09-13-a-scene-changes-the-set-never-the-game
   the flat margin; the torchères are fires.
 - `test/beyond.test.ts`: the solids, the Cube, the tiling its own
   reflection across the lane.
-- The sight test (`npm run shots`, `hazard-sight`). A reaction is a tenth
+- `test/carpark.test.ts`: nothing but the board's hazards in the aisle; the
+  cars flush and continuous; both masts real lights; the deck inside its
+  pools.
+- The sight test (`npm run shots`, `hazard-sight`, `deck-sight`). A reaction is a tenth
   of a second: prove it with a cropped frame sequence, never a still.
 
 ## See also

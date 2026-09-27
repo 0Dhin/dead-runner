@@ -122,7 +122,8 @@ export const POOLS = {
   round: 96,
   /** a tree's limbs (`PropBox.bark`): welded, so a mesh and a draw of their own */
   bark: 1200,
-  lit: 220,
+  /** a parked car is four lenses, and the deck is lined with them */
+  lit: 360,
   decals: 220,
   practicals: 32,
   litter: 26,
@@ -635,6 +636,7 @@ export const RENDER = {
     walker: 0x6fa05f,
     runner: 0xc2b34a,
     brute: 0x9a5a48,
+    warden: 0x8fa3b8,
     corpse: 0x3a3d45,
     /** what flies off the wall when the ball hits it */
     chip: 0x8e8c88,

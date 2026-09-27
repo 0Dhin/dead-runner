@@ -132,6 +132,9 @@ export interface PropDef {
   /** a worn marking, rolled per placement: `skip` the chance it is gone,
    *  `len` and `fade` the ranges it is shortened and dimmed within */
   wear?: { skip: number; len: [number, number]; fade: [number, number] };
+  /** its glow is a real light wherever it stands — a lamp the board's own
+   *  hazard rows put in the lane (`SceneDef.lane.blocks`) */
+  light?: boolean;
 }
 
 const box = (size: V3, at: V3, color: PropColor, yaw?: number): PropBox => (yaw === undefined ? { size, at, color } : { size, at, color, yaw });
@@ -480,8 +483,122 @@ function templeDoor(): PropBox[] {
   return out;
 }
 
+// ── the car park: the top deck ────────────────────────────────────────────
+// A bay piece is authored across the lane: +x toward the aisle, its bay lines
+// and wheel stop running the piece's whole reach, so the line rule's inner
+// face is the car's nose and the bay's paint runs back from it.
+const DECK = 0x66676a;
+const DECK_DARK = 0x4e4f53;
+const BAY_PAINT = 0xa9a394;
+const LED = 0xdfe8ff;
+const EXIT_GREEN = 0x3fbf6a;
+/** a car's box turned across the lane, nose to +x */
+const across = (b: PropBox): PropBox => ({ ...b, at: [b.at[2], b.at[1], -b.at[0]], yaw: Math.PI / 2 });
+/** a bay `w` wide along the lane: its two painted edges and the wheel stop at its far end */
+const bay = (w: number): PropBox[] => [
+  { ...box([4.4, 0.004, 0.1], [0, 0.002, -w / 2 + 0.05], BAY_PAINT), finish: 'flat' },
+  { ...box([4.4, 0.004, 0.1], [0, 0.002, w / 2 - 0.05], BAY_PAINT), finish: 'flat' },
+  box([0.28, 0.13, 1.5], [-1.6, 0.065, 0], DECK_DARK),
+];
+const PARKED_REACT: PropReact = {
+  ...CAR_REACT,
+  blink: { ...CAR_REACT.blink!, corners: CAR_REACT.blink!.corners.map(([x, z]) => [z, -x] as [number, number]), head: [3.4, 0] },
+};
+/** a mast in the lane takes the ball: the pole rings and the head stutters */
+const MAST_REACT: PropReact = { on: 'hit', shake: { tip: 0.02, hop: 0, hz: 2.2, decay: 1.6 }, light: 'stutter', throws: { row: 'sparks', n: 4, h: 5.6 }, say: 'spark', rest: 4 };
+
 export const PROPS: Record<PropKind, PropDef> = {
   kerb: { finish: 'stone', noFoot: true, boxes: [box([0.5, 0.16, 0.98], [0, 0.08, 0], 0x44454b)] },
+
+  // ── the car park's line and deck ────────────────────────────────────────
+  // a car nosed in to the aisle (or backed in: the line rule flips it)
+  parked: { finish: 'soft', along: true, span: 2.4, paints: CAR_PAINTS, react: PARKED_REACT, boxes: [...bay(2.4), ...CAR_BODY.map(across)] },
+  // an empty bay with the trolley cage in it
+  trolleybay: {
+    finish: 'metal',
+    span: 2.4,
+    react: { on: 'hit', shake: { tip: 0.03, hop: 0.01, hz: 6, decay: 4 }, rest: 0.4 },
+    boxes: [
+      ...bay(2.4),
+      box([1.8, 0.06, 1.6], [-0.9, 1.12, 0], CHROME),
+      box([0.06, 1.12, 0.06], [-1.75, 0.56, -0.75], CHROME),
+      box([0.06, 1.12, 0.06], [-1.75, 0.56, 0.75], CHROME),
+      box([0.06, 1.12, 0.06], [-0.05, 0.56, -0.75], CHROME),
+      box([0.06, 1.12, 0.06], [-0.05, 0.56, 0.75], CHROME),
+      box([0.6, 0.5, 0.9], [-1.35, 0.6, 0], 0x8a8c90),
+      box([0.6, 0.5, 0.9], [-0.75, 0.62, 0.05], 0x7e8084),
+      box([0.6, 0.5, 0.9], [-0.35, 0.58, -0.04], 0x84868a),
+    ],
+  },
+  // an empty bay with a planter and its dead shrub
+  planter: {
+    finish: 'stone',
+    span: 2.4,
+    react: { on: 'hit', throws: { row: 'grit', n: 3, h: 0.6 }, rest: 0.4 },
+    boxes: [
+      ...bay(2.4),
+      box([1.4, 0.55, 1.1], [-1.0, 0.275, 0], DECK_DARK),
+      { ...box([1.1, 0.5, 0.8], [-1.0, 0.8, 0], 0x3a3a2c), finish: 'soft' },
+    ],
+  },
+  // a lamp mast: a concrete collar (the sim's circle where it stands in the
+  // lane), a tapered pole, and a flat LED head lighting straight down
+  mast: {
+    finish: 'metal',
+    light: true,
+    react: MAST_REACT,
+    boxes: [
+      { ...round(1.0, 0.5, 0.25, DECK_DARK), finish: 'stone' },
+      round(0.16, 5.4, 3.2, IRON, 0, 0, 0.25),
+      box([0.9, 0.12, 0.5], [0, 5.95, 0], IRON_LIT),
+      box([0.72, 0.05, 0.38], [0, 5.87, 0], { lit: LED }),
+    ],
+    glow: { at: [0, 5.85, 0], pool: [0, 0, 0], poolRadius: 3.4, haloRadius: 1.5, color: 0xcfdcff, mode: 'steady' },
+  },
+  // the deck's edge: a concrete parapet with its coping
+  parapet: { finish: 'stone', boxes: [box([0.3, 1.1, 1.98], [0, 0.55, 0], DECK), box([0.36, 0.08, 1.98], [0, 1.14, 0], DECK_DARK)] },
+  // the ramp's wall, along the lane, flanking the mouth the horde comes up through
+  rampwall: { finish: 'stone', boxes: [box([0.5, 1.6, 10], [0, 0.8, 0], DECK), box([0.56, 0.08, 10], [0, 1.64, 0], DECK_DARK)] },
+  exitsign: { noFoot: true, boxes: [box([0.1, 0.06, 0.94], [0, 2.5, 0], IRON), box([0.06, 0.32, 0.9], [0, 2.3, 0], { lit: EXIT_GREEN })] },
+  // the stair core: a drum with its door, past the ramp
+  stairdrum: {
+    finish: 'stone',
+    boxes: [
+      round(6.4, 4.6, 2.3, DECK),
+      box([1.2, 2.2, 0.2], [0, 1.1, 3.15], 0x2b2e34),
+      box([0.5, 0.3, 0.06], [0, 2.6, 3.25], { lit: EXIT_GREEN }),
+    ],
+  },
+  // the pay station, its screen still lit
+  paystation: {
+    boxes: [box([0.6, 1.5, 0.4], [0, 0.75, 0], 0x3a4048), box([0.36, 0.28, 0.03], [0, 1.1, 0.21], { lit: 0x86a8d8 })],
+    glow: { at: [0, 1.1, 0.3], pool: [0, 0, 0.6], poolRadius: 0.9, haloRadius: 0.4, color: 0x7ea2d4, mode: 'steady' },
+  },
+  // the barrier's housing, its arm left up
+  boomhouse: {
+    finish: 'metal',
+    boxes: [
+      box([0.4, 1.0, 0.3], [0, 0.5, 0], 0x3a3f46),
+      box([0.1, 3.0, 0.1], [0.22, 2.5, 0], 0xd9d3c3),
+      box([0.11, 0.4, 0.11], [0.22, 1.6, 0], ORANGE),
+      box([0.11, 0.4, 0.11], [0.22, 2.6, 0], ORANGE),
+      box([0.11, 0.4, 0.11], [0.22, 3.6, 0], ORANGE),
+    ],
+  },
+  // a shopping trolley, loose
+  trolley: {
+    finish: 'metal',
+    topple: 0.25,
+    react: { on: 'wall', reach: 1.2, shake: { tip: 0.06, hop: 0.02, hz: 5, decay: 3 }, rest: 0.6 },
+    boxes: [
+      box([0.6, 0.5, 0.9], [0, 0.6, 0], CHROME),
+      box([0.62, 0.05, 0.05], [0, 0.95, 0.5], CHROME),
+      box([0.08, 0.1, 0.08], [-0.24, 0.05, -0.38], RUBBER),
+      box([0.08, 0.1, 0.08], [0.24, 0.05, -0.38], RUBBER),
+      box([0.08, 0.1, 0.08], [-0.24, 0.05, 0.38], RUBBER),
+      box([0.08, 0.1, 0.08], [0.24, 0.05, 0.38], RUBBER),
+    ],
+  },
 
   // ── the barricade line: what the ball hits ───────────────────────────────
   // centred on x = 0; the line rule puts the inner face on the lane's edge

@@ -254,7 +254,7 @@ function crowd(n: number): Card[] {
     }
     return out;
   }
-  const mixed: ZombieType[] = ['walker', 'walker', 'walker', 'runner', 'runner', 'brute'];
+  const mixed: ZombieType[] = ['walker', 'walker', 'walker', 'runner', 'runner', 'brute', 'warden'];
   for (let i = 0; i < n; i++) {
     const type = state.only.type ?? mixed[i % mixed.length];
     // hashed, not stepped: the roll is a sum of irrationals, and a slot and a

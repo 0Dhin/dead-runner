@@ -351,11 +351,11 @@ const BOARD_LAYOUTS: BoardLayout[] = [
 export const BOARD = {
   /** a body's cost: danger per point, not hits — the runner is what reaches
    *  the line. The calibration boards bound its price (`test/board.test.ts`). */
-  cost: { walker: 1, runner: 2.2, brute: 5 } satisfies Record<ZombieType, number>,
+  cost: { walker: 1, runner: 2.2, brute: 5, warden: 5.5 } satisfies Record<ZombieType, number>,
   /** the budget share spent on the kind a node (and a special) favours
    *  before the shape spends the rest. Never walkers: a walker lean meets
    *  the body cap and the trim takes the rest. */
-  lean: { node: { brute: 0.5, runner: 0.55, walker: 0 }, special: 0.3 } satisfies { node: Record<ZombieType, number>; special: number },
+  lean: { node: { brute: 0.5, runner: 0.55, walker: 0, warden: 0.5 }, special: 0.3 } satisfies { node: Record<ZombieType, number>; special: number },
   /** budget = base + per × threat */
   budget: { base: 4, per: 6 },
   /** the most a non-streaming street board schedules (`SceneDef.horde` may raise it) */
@@ -368,8 +368,10 @@ export const BOARD = {
   /** one drawn per generated board, never on a calibration board (`test/hazard.test.ts`) */
   layouts: BOARD_LAYOUTS,
   hazard: {
-    /** the most circles and bars one board may carry — the sim's arrays */
-    maxBlocks: 4,
+    /** the most circles and bars one board may carry — the sim's arrays. A
+     *  place's own blocks (`SceneDef.lane.blocks`) count: the wreck's three
+     *  beside the Car Park's two masts */
+    maxBlocks: 5,
     maxBars: 2,
     /** half-thickness of a bar along the lane */
     barHalf: 0.35,

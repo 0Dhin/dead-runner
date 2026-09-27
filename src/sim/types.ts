@@ -141,6 +141,9 @@ export interface Zombie {
   /** pierce guard: which ball last hurt this body and when */
   lastHitBy: number;
   lastHitTick: number;
+  /** the shield's points left (`ZombieDef.guard`); 0 on a body with none, or
+   *  one whose shield is broken */
+  guard: number;
   /** damage owed from leaning on a paddle that hurts (`PaddleDef.contact`),
    *  spent a whole point at a time */
   contact: number;
@@ -196,6 +199,9 @@ export type EventKind =
   // (`value` the kind's index in `BALL_KINDS`)
   | 'spent' | 'swap'
   | 'gapCrack' | 'gapBreak' | 'fall'
+  // the ball rang off a body's shield (`ZombieDef.guard`): `value` the guard
+  // left, 0 the shield gone
+  | 'guard'
   // the ball on one of the board's solids (`value` the index into its blocks,
   // then its bars), and the wreck's alarm going off (`value` its ticks)
   | 'hazard' | 'alarm'

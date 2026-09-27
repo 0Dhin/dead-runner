@@ -133,6 +133,15 @@ export function createFx(stage: Stage, sprites: Sprites): Fx {
           ring(e.x, e.y, 0.25, 0.8, 0xffffff, 0.25, 0.6);
           break;
         }
+        case 'guard': {
+          // the ball rang off a shield: a spray of the shield's chips and a
+          // hard white ring, no gore — nothing was hurt. The last chip
+          // (`value` 0) is the shield gone, and throws more of it
+          const gone = e.value === 0;
+          burst(e.x, e.y, 0.6, gone ? 12 : 6, e.nx, e.ny, gone ? 2.2 : 1.2, gone ? 4.5 : 3.6, R.colors.warden, gone ? 1.2 : 0.8);
+          ring(e.x, e.y, 0.3, gone ? 1.3 : 0.9, 0xffffff, gone ? 0.4 : 0.3, 0.7);
+          break;
+        }
         case 'kill': {
           // two bursts: the type colour says which body, the gore fan and mist that it burst.
           // The Frost's kill shatters instead; the fire's (`value` 1) is a flare.

@@ -475,7 +475,7 @@ function closeJoints(sk: Skeleton): void {
 // the stump. The sim never learns this table exists.
 
 export interface PartDef {
-  key: 'armL' | 'armR' | 'head';
+  key: 'armL' | 'armR' | 'head' | 'shield';
   /** FK root of the chain; a detached part flies in its frame */
   root: number;
   bones: number[];
@@ -504,6 +504,10 @@ export const PARTS: PartDef[] = [
   part('armL', 'armL', true),
   part('armR', 'armR', true),
   part('head', 'head', false),
+  // the warden's shield (`ZombieDef.guard`): the one bone on `back`, which
+  // leaves a living body when the guard breaks and lies flat where it lands.
+  // Unsized on every other kind, so there is nothing to throw
+  part('shield', 'back', true),
 ];
 
 /** the widest part: the pool reserves this many slots per part */

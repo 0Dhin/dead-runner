@@ -42,7 +42,14 @@ carrying the sun and the moon, torchères burning down both rails, a
 colonnade running into the dark, and a sky all round — a band of stars,
 nebulae, a ringed planet, the odd meteor — and ONE board that never ends, the waves climbing until
 you are put down, the day's score the score, the role, ball and shield
-the day's kit, the same for everyone. The Street, the Park, the Camp
+the day's kit, the same for everyone. **THE CAR PARK** is the fourth row
+(beat the Park): the top deck of a multi-storey — rows of cars nosed in to
+the aisle are the walls, two lamp masts stand in the lane so a straight shot
+up either side comes back off one, the city four storeys down past the
+parapet, the horde coming up the ramp at the far end — and it brings the
+fourth body, the **Warden**, the cordon that fell, behind a riot shield: a
+ball off its face rings and chips it, and from the side or behind it lands.
+The Street, the Park, the Car Park, the Camp
 and the contracts are the full game, one purchase, not built yet
 (`app/store.ts` is the seam; on the web the whole game stays open). Some levels are SPECIAL and look like nothing else — a blood moon, a blackout with the lamps out, the murk down the lane. The day is a table too. The docs are a vault: start at
 [`docs/Home.md`](docs/Home.md) — what each system IS, why it is that way,

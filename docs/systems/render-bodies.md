@@ -3,7 +3,7 @@ kind: system
 title: Bodies — the puppets
 status: current
 updated: 2026-09-26
-verified: 69bc954010
+verified: 125fc45966
 source:
   - src/render/body.ts
   - src/render/puppet.ts
@@ -101,7 +101,9 @@ that limbs, looks or sprawls exist; nothing here writes back.
   underbite on a thin neck, a paunch, skinny arms to big mitts, clown feet;
   the runner a gremlin, a wedge of a head with huge eyes on a wiry body;
   the brute a small head sunk under a heavy brow and one arm half again the
-  other. Each kind is one skin family (green, pale lavender, bruise-purple)
+  other; the warden square behind a riot shield, a helmet for `hair` and
+  the slab on the rigid `back` bone, hung from the chest's front so the
+  hunch leans it into the lane (the bone the fallen's slung shield rides). Each kind is one skin family (green, pale lavender, bruise-purple)
   its hands a step lighter; `ZombieDef.outfits` are Halloway Street's
   evacuees under it. A LOOK — an outfit in one of its colourways
   (`looksOf`) — is rolled per body off its slot and entry tick, weighted,
@@ -128,7 +130,10 @@ that limbs, looks or sprawls exist; nothing here writes back.
   a share of walkers with that side's arm hanging DEAD and swinging loose,
   knees in or bowed over turned-out feet, the walker's head wobbling on the
   stride, the runner's twitching, the brute's shoulders rolling and its big
-  arm dragged low and near straight (`heavy`, `heavyReach`).
+  arm dragged low and near straight (`heavy`, `heavyReach`). A BRACE
+  (`Posture.brace`, `bracePose`) is laid over every arm overlay last — the
+  reach, the lunge, a swing and a flinch — so a shield-bearer's hands stay
+  on the grips behind the shield whatever the rest of the body does.
 - **Gait** (`render/gait.ts`): a BASE generator clears the pose array and
   an OVERLAY adds — the alternative is unbounded accumulation in bones no
   base generator mentions. Each body's phase and quirks — its limp, tilt,
@@ -142,7 +147,9 @@ that limbs, looks or sprawls exist; nothing here writes back.
   ([decision](../decisions/2026-09-14-the-press-clamps-a-chain.md)).
 - **Dismemberment** (`PARTS`, `render/parts.ts`): a part is a CLOSED
   SUBTREE of the table — an arm from the SHOULDER (the cap is a sibling and
-  stays as the stump), or the head. A hit costs a whole arm and the living
+  stays as the stump), the head, or the SHIELD: the one bone on `back`,
+  thrown when a warden's guard breaks (`guard` 0) and laid flat by the
+  thin-axis rule, unsized on every other kind. A hit costs a whole arm and the living
   body wears it, the mask derived from `def.hp − hp` so a missed event
   self-heals; the head only ever on a kill, because a lit face is the tell
   a body is running. Flying parts are a ring pool in the SAME meshes, thrown
@@ -171,7 +178,8 @@ that limbs, looks or sprawls exist; nothing here writes back.
 ## The rules it keeps
 
 - `test/parts.test.ts`: every part a closed subtree; an arm leaves at the
-  shoulder; the head is a kill's alone; a thrown arm lands by a rule in
+  shoulder; the head is a kill's alone; the shield is a plate on the Warden
+  and nothing on anyone else; a thrown arm lands by a rule in
   every pose, an L by its thin axis and a straight one (the brute's big
   arm) by its length; the break rolls pure.
 - `test/character.test.ts`: every kind's face is two eyes over a lit mouth

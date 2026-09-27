@@ -87,6 +87,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
     walker: new Color(R.colors.walker),
     runner: new Color(R.colors.runner),
     brute: new Color(R.colors.brute),
+    warden: new Color(R.colors.warden),
   };
   const dropColor: Record<DropKind, Color> = {
     multi: new Color(R.colors.multi),

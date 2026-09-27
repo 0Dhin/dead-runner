@@ -287,7 +287,7 @@ export function hashSim(sim: Sim): number {
     mix(z.hp); mix(z.staggerUntil); mix(z.chillUntil); mix(z.nextDecide); mix(z.commitAt);
     mix(z.burnUntil); mix(z.burnGen); mix(z.burnNext); f(z.burnAcc);
     mix(z.paused ? 1 : 0); mix(z.pressing ? 1 : 0); mix(z.holdUntil); mix(z.orbitSign);
-    mix(z.nearUntil); mix(z.wave); mix(z.rng.state()); mix(z.fallen ? 1 : 0);
+    mix(z.nearUntil); mix(z.wave); mix(z.rng.state()); mix(z.fallen ? 1 : 0); mix(z.guard);
   }
   for (const d of sim.drops) {
     mix(d.alive ? 1 : 0);

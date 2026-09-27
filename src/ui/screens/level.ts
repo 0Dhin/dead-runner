@@ -46,7 +46,7 @@ function pips(threat: number): HTMLElement {
 /** how many of each kind walk in, off the generated board, as the kinds
  *  that come and their words ("6 walkers · 6 runners · 3 brutes") */
 function hordeOf(node: NightNode, seed: number): { counts: Record<ZombieType, number>; kinds: ZombieType[]; words: string } {
-  const counts = { walker: 0, runner: 0, brute: 0 };
+  const counts: Record<ZombieType, number> = { walker: 0, runner: 0, brute: 0, warden: 0 };
   for (const w of boardFor(seed, node).waves) counts[w.type] += w.count;
   const kinds = ZOMBIE_TYPES.filter((t) => counts[t] > 0);
   return { counts, kinds, words: kinds.map((t) => count(counts[t], t)).join(' · ') };

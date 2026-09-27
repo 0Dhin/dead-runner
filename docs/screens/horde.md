@@ -16,7 +16,7 @@ rally never has time to teach. Everything is read off the row
 (`CONFIG.zombies`), so a new body is a row and its page is free.
 
 **W14** (`hordePage`).
-- The head: *2 of 3 met* (a body is met once one is put down), how many
+- The head: *2 of 4 met* (a body is met once one is put down), how many
   are put down, and a hairline of the met in the tint.
 - *What walks in*: a row per kind — the body photographed (`bodyArt`),
   its name, role, hits and points; a hidden body not met is *Unknown body*.

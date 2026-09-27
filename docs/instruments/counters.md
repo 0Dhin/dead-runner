@@ -3,7 +3,7 @@ kind: instrument
 title: counters — the right ball for the board, and the marks
 status: current
 updated: 2026-09-26
-verified: 9226a07bef
+verified: 10728cf3d2
 command: npm run counters
 source:
   - scripts/counters.ts

@@ -11,7 +11,7 @@ import type { SkyVariantKind } from './sky.ts';
 import type { ZombieType } from './zombies.ts';
 
 /** A node on the map: always a board, the type changing its pay and threat. */
-export type NodeType = 'start' | 'horde' | 'brutes' | 'cache' | 'shelter' | 'nest' | 'dawn' | 'siege' | 'trader';
+export type NodeType = 'start' | 'horde' | 'brutes' | 'cordon' | 'cache' | 'shelter' | 'nest' | 'dawn' | 'siege' | 'trader';
 
 export type Pay = 'none' | 'perk' | 'find' | 'shield' | 'trade';
 
@@ -183,19 +183,20 @@ const NODE_ROWS: Record<NodeType, NodeDef> = {
   start: { label: 'Start', threat: -0.6, pays: 'none', against: [] },
   horde: { label: 'Horde', threat: 0, pays: 'perk', against: ['cache', 'shelter'] },
   brutes: { label: 'Brutes', threat: 1.1, pays: 'perk', against: ['cache', 'shelter'], favours: 'brute' },
-  cache: { label: 'Cache', threat: -0.2, pays: 'find', against: ['horde', 'brutes', 'nest'] },
-  shelter: { label: 'Shelter', threat: -1.1, pays: 'shield', against: ['horde', 'brutes', 'nest'] },
+  // the wardens' board: the shield-wall the Car Park introduces
+  cordon: { label: 'Cordon', threat: 1.4, pays: 'perk', against: ['cache', 'shelter'], favours: 'warden' },
+  cache: { label: 'Cache', threat: -0.2, pays: 'find', against: ['horde', 'brutes', 'cordon', 'nest'] },
+  shelter: { label: 'Shelter', threat: -1.1, pays: 'shield', against: ['horde', 'brutes', 'cordon', 'nest'] },
   nest: { label: 'Nest', threat: 2, pays: 'find', against: ['horde', 'shelter'], favours: 'runner' },
   dawn: { label: 'Dawn', threat: 1.2, pays: 'none', against: [] },
   // an endless place's one node; its threat is the wave's
   siege: { label: 'Siege', threat: 0, pays: 'none', against: [] },
   // a lighter board with a stall at its end (docs/measurements/levels-bands.md)
-  trader: { label: 'Trader', threat: -0.8, pays: 'trade', against: ['horde', 'brutes', 'nest'] },
+  trader: { label: 'Trader', threat: -0.8, pays: 'trade', against: ['horde', 'brutes', 'cordon', 'nest'] },
 };
 
 /** Places still to come, shown locked in chain order; a built one leaves this list. */
 const COMING: ComingPlace[] = [
-  { name: 'The Car Park', rule: 'Two pillars stand in the lane, so a safe return is no longer a straight one.', after: 'The Park' },
   { name: 'The Underpass', rule: 'The murk closes earlier, so you see less of the road ahead.', after: 'The Car Park' },
   { name: 'The Rooftop', rule: 'A parapet all round: nothing is lost wide. The horde comes from two edges.', after: 'The Underpass' },
 ];
@@ -309,9 +310,27 @@ export const CAMPAIGNS: Record<SceneKind, CampaignDef> = {
   },
   // the Lodge: one board that never ends, the day's for everyone
   illuminati: { kind: 'siege' },
+  // the deck: seven boards from midnight. The wardens' cordon is the first
+  // hard road and holds the fifth board on its own; the frost and the
+  // blackout are the other roads' specials
+  carpark: {
+    kind: 'route',
+    from: 0,
+    span: 7,
+    layers: [
+      { type: 'start' },
+      { type: 'cache', hard: 'cordon' },
+      { type: 'horde' },
+      { type: 'shelter', hard: 'nest', special: 'frost' },
+      { type: 'cordon' },
+      { type: 'trader', hard: 'brutes', special: 'blackout' },
+      { type: 'dawn' },
+    ] satisfies LayerDef[],
+  },
 };
 
 /** A place opens by beating the one before on Easy; with no row, open from the start. */
 export const UNLOCKS: Partial<Record<SceneKind, { after: SceneKind }>> = {
   park: { after: 'street' },
+  carpark: { after: 'park' },
 };

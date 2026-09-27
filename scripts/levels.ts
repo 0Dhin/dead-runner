@@ -129,6 +129,7 @@ interface Played {
   walkers: number;
   runners: number;
   brutes: number;
+  wardens: number;
   bodies: number;
   cost: number;
   streamed: boolean;
@@ -167,7 +168,7 @@ function measure(place: SceneKind, tier: Tier, rung = dread): Played[] {
   const out: Played[] = [];
   for (const node of night.nodes) {
     const board = boardFor(night.seed, node);
-    const by: Record<ZombieType, number> = { walker: 0, runner: 0, brute: 0 };
+    const by: Record<ZombieType, number> = { walker: 0, runner: 0, brute: 0, warden: 0 };
     for (const w of board.waves) by[w.type] += w.count;
     const result = play ? run(place, tier, node, rung) : { phase: '—', seconds: 0, lives: 0, through: 0 };
     out.push({
@@ -175,6 +176,7 @@ function measure(place: SceneKind, tier: Tier, rung = dread): Played[] {
       walkers: by.walker,
       runners: by.runner,
       brutes: by.brute,
+      wardens: by.warden,
       bodies: bodyCount(board),
       cost: boardCost(board),
       streamed: streams(board),
@@ -313,7 +315,7 @@ function table(place: SceneKind, tier: Tier, rows: Played[], rung = dread): void
   const dreadSaid = tier === 'hard' && rung > 0 ? ` · Dread ${rung} (${CONFIG.dread.rungs.slice(0, rung).map((r) => r.name).join(', ')})` : '';
   console.log(`\n\x1b[1m${CONFIG.scenes[place].name} · ${D.name}${dreadSaid}\x1b[0m   ${D.line}${held ? `   \x1b[2m(on ${held})\x1b[0m` : ''}`);
   console.log(`  threat +${D.threat} · budget ×${D.budget} · ${D.cap} at once · pace ×${D.pace}${D.stream ? ' · streams' : ''}`);
-  console.log(`  ${pad('lvl', 5)}${pad('hour', 6)}${pad('type', 9)}${pad('road', 6)}${pad('special', 10)}${num('thr', 5)}${num('walk', 6)}${num('run', 5)}${num('brute', 6)}${num('all', 5)}${num('cost', 7)}  ${pad('outcome', 9)}${num('secs', 5)}${num('life', 5)}${num('thru', 5)}  hazard`);
+  console.log(`  ${pad('lvl', 5)}${pad('hour', 6)}${pad('type', 9)}${pad('road', 6)}${pad('special', 10)}${num('thr', 5)}${num('walk', 6)}${num('run', 5)}${num('brute', 6)}${num('ward', 5)}${num('all', 5)}${num('cost', 7)}  ${pad('outcome', 9)}${num('secs', 5)}${num('life', 5)}${num('thru', 5)}  hazard`);
   for (const r of rows) {
     const n = r.node;
     const outcome = r.phase === 'cleared' ? '\x1b[32mcleared\x1b[0m  ' : r.phase === 'over' ? '\x1b[31mlost\x1b[0m     ' : r.phase === 'timeout' ? '\x1b[33mtimeout\x1b[0m  ' : pad(r.phase, 9);
@@ -321,7 +323,7 @@ function table(place: SceneKind, tier: Tier, rows: Played[], rung = dread): void
       `  ${pad(label(n), 5)}${pad(hhmm(n.hour), 6)}${pad(CONFIG.night.types[n.type].label, 9)}`
       + `${pad(n.hard ? 'HARD' : n.lane === 0 && n.roads.length ? 'safe' : '—', 6)}`
       + `${pad(n.special ? CONFIG.specials[n.special].name : '', 10)}`
-      + `${num(n.threat.toFixed(1), 5)}${num(r.walkers, 6)}${num(r.runners, 5)}${num(r.brutes, 6)}`
+      + `${num(n.threat.toFixed(1), 5)}${num(r.walkers, 6)}${num(r.runners, 5)}${num(r.brutes, 6)}${num(r.wardens, 5)}`
       + `${num(r.bodies, 5)}${r.streamed ? '*' : ' '}${num(r.cost.toFixed(1), 6)}  ${outcome}${num(r.seconds.toFixed(0), 5)}${num(r.lives, 5)}${num(r.through, 5)}  ${r.hazard}`,
     );
   }

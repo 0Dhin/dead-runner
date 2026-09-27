@@ -49,12 +49,15 @@ describe('the layouts table', () => {
   });
 
   it('no slice of the lane is ever sealed', () => {
-    // walk every layout in fine y-slices: the widest body must always have
-    // a contiguous corridor somewhere across the width
-    for (const l of CONFIG.board.layouts) {
+    // walk every layout in fine y-slices, alone and beside every place's own
+    // blocks (`SceneDef.lane.blocks`, which every board there carries): the
+    // widest body must always have a contiguous corridor somewhere across
+    // the width
+    const owns = [[], ...Object.values(CONFIG.scenes).map((s) => s.lane?.blocks ?? []).filter((b) => b.length > 0)];
+    for (const own of owns) for (const l of CONFIG.board.layouts) {
       for (let y = HZ.yMin; y <= HZ.yMax; y += 0.1) {
         const spans: [number, number][] = [];
-        for (const b of l.blocks ?? []) {
+        for (const b of [...own, ...(l.blocks ?? [])]) {
           const dy = Math.abs(y - b.y);
           if (dy >= b.r + WIDEST) continue;
           const half = Math.sqrt((b.r + WIDEST) ** 2 - dy * dy);
@@ -81,13 +84,23 @@ describe('the layouts table', () => {
     // The real guard is the GPU (`hazard-sight` in the shots harness); this
     // is the headless tripwire that stops a tall row reaching it. 1.1 is the
     // tallest the sight cases measured clean; the car is exempt, its circles
-    // standing proud of its nose.
-    for (const l of CONFIG.board.layouts) {
-      for (const b of l.blocks ?? []) {
-        if (!b.prop || b.prop === 'car') continue;
-        const top = Math.max(...PROPS[b.prop].boxes.map((bx) => bx.at[1] + bx.size[1] / 2));
-        expect(top, `${l.name}: '${b.prop}' is low enough to see past`).toBeLessThanOrEqual(1.1);
+    // standing proud of its nose. A lamp stood in the lane (`PropDef.light`,
+    // the Car Park's masts) is exempt too, on the same measurement: the ball
+    // read 0.89 or better on every side of a pole a hair wide, and its pool
+    // shows where it is besides — but everything of it near the ground must
+    // still be low, or the collar is a dumpster
+    const laneBlocks = Object.values(CONFIG.scenes).flatMap((s) => (s.lane?.blocks ?? []).map((b) => ({ name: s.name, b })));
+    const all = [...CONFIG.board.layouts.flatMap((l) => (l.blocks ?? []).map((b) => ({ name: l.name, b }))), ...laneBlocks];
+    for (const { name, b } of all) {
+      if (!b.prop || b.prop === 'car') continue;
+      const def = PROPS[b.prop];
+      const tops = def.boxes.map((bx) => bx.at[1] + bx.size[1] / 2);
+      if (def.light) {
+        const wide = def.boxes.filter((bx) => Math.max(bx.size[0], bx.size[2]) > 0.3 && bx.at[1] < 3);
+        expect(Math.max(...wide.map((bx) => bx.at[1] + bx.size[1] / 2)), `${name}: '${b.prop}' is a pole on a low collar`).toBeLessThanOrEqual(1.1);
+        continue;
       }
+      expect(Math.max(...tops), `${name}: '${b.prop}' is low enough to see past`).toBeLessThanOrEqual(1.1);
     }
   });
 

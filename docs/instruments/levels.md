@@ -3,7 +3,7 @@ kind: instrument
 title: levels — every level of every place, played by the reference
 status: current
 updated: 2026-09-26
-verified: ad4c6f408b
+verified: cfd7f23904
 command: npm run levels
 source:
   - scripts/levels.ts

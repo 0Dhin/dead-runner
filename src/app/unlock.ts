@@ -139,7 +139,7 @@ export function unlockedProfile(): Profile {
       ...p.stats,
       // past the kills feat and the longest contract chain's last step
       nights: 60, boards: 260, kills: 6000,
-      killsBy: { walker: 3600, runner: 1500, brute: 900 },
+      killsBy: { walker: 3600, runner: 1500, brute: 900, warden: 120 },
       breaches: 46, best: 18400, perfect: 31,
       drops: { multi: 48, pierce: 37, blast: 32 },
       hits: 12000, ballsLost: 63, ticks: 520_000, spent: 140, recovered: 6, lost: 5,

@@ -3,7 +3,8 @@
  * The kind is the body (plan, skin, eyes) and the person is the cloth, muted
  * so the kind reads first. See docs/systems/horde.md.
  */
-export type ZombieType = 'walker' | 'runner' | 'brute';
+/** in the order the table is read: the mass first, the dearest last (`board.cost`) */
+export type ZombieType = 'walker' | 'runner' | 'brute' | 'warden';
 
 /** A body's shape by bone name (`render/body.ts`), metres at scale 1. */
 export interface BoneMorph {
@@ -113,6 +114,13 @@ export interface ZombieDef {
   /** units/s the hit shoves it at (decays at `HORDE.knockDecay`) */
   knock: number;
   score: number;
+  /** GUARD: a shield held up the lane. A ball whose contact normal points
+   *  down the lane by at least `cone` (the cosine of the shield's half-width)
+   *  lands on it: `points` of the guard are spent by the hit's damage and
+   *  nothing else is hurt, until it is gone. A blow from the flank or behind,
+   *  a blast, a fire, an arc and a bar that hurts all pass it. The guard is
+   *  the sim's (`Sim.chip`); the shield the renderer hangs is the look's. */
+  guard?: { points: number; cone: number };
   // ── presentation ──
   /** height in arena units (the rig is 1.75 at scale 1), and a width multiplier */
   height: number;
@@ -231,6 +239,42 @@ const BRUTE_PLAN: Record<string, BoneMorph> = {
   footR: { size: [0.17, 0.11, 0.34], pivot: [0, -0.32, 0.02], offset: [0, -0.045, -0.08], bevel: 0.04 },
 };
 
+// a shield-bearer of the other side: square and stocky, a helmeted head set low on a
+// thick neck, a barrel chest, and the riot shield a slab hung down the front from
+// the chest to the thighs with the eyes over its rim. The slab rides the rigid
+// `back` bone, anchored to the chest's front, so the hunch leans it into the lane.
+const WARDEN_PLAN: Record<string, BoneMorph> = {
+  pelvis: { size: [0.38, 0.18, 0.25] },
+  belly: { size: [0.4, 0.2, 0.28], bevel: 0.05 },
+  chest: { size: [0.46, 0.3, 0.3], offset: [0, 0.15, 0], taper: [-0.16, -0.08], bevel: 0.05 },
+  neck: { size: [0.16, 0.07, 0.15], pivot: [0, 0.29, 0.01], offset: [0, 0.03, 0] },
+  head: { size: [0.28, 0.26, 0.29], pivot: [0, 0.06, -0.02], offset: [0, 0.125, 0], bevel: 0.05 },
+  eyeL: { size: [0.08, 0.06, 0.02] },
+  eyeR: { size: [0.08, 0.06, 0.02] },
+  brow: { size: [0.26, 0.05, 0.06] },
+  maw: { size: [0.14, 0.05, 0.02] },
+  jaw: { size: [0.2, 0.07, 0.17], offset: [0, -0.03, -0.02] },
+  shoulderL: { size: [0.2, 0.15, 0.2], pivot: [-0.26, 0.24, 0], bevel: 0.06 },
+  shoulderR: { size: [0.2, 0.15, 0.2], pivot: [0.26, 0.24, 0], bevel: 0.06 },
+  armL: { size: [0.14, 0.32, 0.15], pivot: [-0.26, 0.23, 0], offset: [0, -0.16, 0] },
+  armR: { size: [0.14, 0.32, 0.15], pivot: [0.26, 0.23, 0], offset: [0, -0.16, 0] },
+  foreArmL: { size: [0.12, 0.26, 0.13], pivot: [0, -0.32, 0], offset: [0, -0.13, 0] },
+  foreArmR: { size: [0.12, 0.26, 0.13], pivot: [0, -0.32, 0], offset: [0, -0.13, 0] },
+  handL: { size: [0.12, 0.11, 0.08], pivot: [0, -0.26, 0], offset: [0, -0.055, 0] },
+  handR: { size: [0.12, 0.11, 0.08], pivot: [0, -0.26, 0], offset: [0, -0.055, 0] },
+  fingersL: { size: [0.11, 0.08, 0.06], pivot: [0, -0.11, 0.003], offset: [0, -0.04, 0] },
+  fingersR: { size: [0.11, 0.08, 0.06], pivot: [0, -0.11, 0.003], offset: [0, -0.04, 0] },
+  thighL: { size: [0.18, 0.4, 0.2], pivot: [-0.105, 0.023, 0], offset: [0, -0.2, 0], taper: [-0.12, -0.1] },
+  thighR: { size: [0.18, 0.4, 0.2], pivot: [0.105, 0.023, 0], offset: [0, -0.2, 0], taper: [-0.12, -0.1] },
+  shinL: { size: [0.15, 0.38, 0.17], pivot: [0, -0.4, 0], offset: [0, -0.19, 0], taper: [-0.1, -0.08] },
+  shinR: { size: [0.15, 0.38, 0.17], pivot: [0, -0.4, 0], offset: [0, -0.19, 0], taper: [-0.1, -0.08] },
+  footL: { size: [0.15, 0.1, 0.32], pivot: [0, -0.38, 0.02], offset: [0, -0.04, -0.075], bevel: 0.035 },
+  footR: { size: [0.15, 0.1, 0.32], pivot: [0, -0.38, 0.02], offset: [0, -0.04, -0.075], bevel: 0.035 },
+  // the shield: hung from the chest's top front edge, its rim under the chin and
+  // its foot at the thigh, held a forearm's reach out so the hands fit behind it
+  back: { size: [0.96, 1.12, 0.05], anchor: [0, 0.5, -0.5], pivot: [0, 0, 0], offset: [0, -0.4, -0.27], bevel: 0.03 },
+};
+
 // ── the outfits: muted, and no red (red is the breach line's and the eyes')
 
 /** hair colours, lifted off black: near-black crowns read from above as top hats */
@@ -247,6 +291,9 @@ const CROWN = (head: readonly number[], h = 0.06, grow = 0.01): BoneMorph => {
 };
 const WALKER_HEAD = WALKER_PLAN.head.size!;
 const RUNNER_HEAD = RUNNER_PLAN.head.size!;
+const WARDEN_HEAD = WARDEN_PLAN.head.size!;
+/** the shield's polycarbonate, smoked: the `coat` slot on a warden is the slab */
+const SHIELD = 0x56606e;
 
 const WALKER_OUTFITS: Outfit[] = [
   {
@@ -316,17 +363,7 @@ const BRUTE_OUTFITS: Outfit[] = [
     name: 'door', weight: 2, top: [0x2c5256, 0x4a3b2c], bottom: 0x23262d, shin: 'bottom', sleeve: 'skin', arm: 'skin', shoes: 0x151517,
   },
   {
-    // the cordon that fell: the Sentry's own riot line, turned
-    name: 'riot', weight: 3, top: [0x252c3a], bottom: 0x232833, shin: 'bottom', sleeve: 'top', shoes: 0x1a1c20,
-    hair: 0x1b1f27, accent: 0x2f3746,
-    morph: {
-      hair: { size: [0.3, 0.15, 0.3], anchor: [0, 0.31, 0.09], bevel: 0.06 },
-      strap: { size: [0.46, 0.24, 0.07], offset: [0, -0.13, -0.01], bevel: 0.03 },
-    },
-    cloth: { strap: { swing: 0, hang: false } },
-  },
-  {
-    name: 'site', weight: 2, top: [0x5a5e62, 0x4a4238], bottom: 0x3a4660, shin: 'bottom', sleeve: 'skin', shoes: 0x3a2e22,
+    name: 'site', weight: 3, top: [0x5a5e62, 0x4a4238], bottom: 0x3a4660, shin: 'bottom', sleeve: 'skin', shoes: 0x3a2e22,
     hair: 0xa88f3a, accent: 0xa6953a,
     morph: {
       // a hard hat, and the vest's band round the chest
@@ -340,6 +377,30 @@ const BRUTE_OUTFITS: Outfit[] = [
     accent: 0xb7ad98,
     morph: { strap: { size: [0.42, 0.52, 0.03], offset: [0, -0.26, 0] } },
     cloth: { strap: { swing: 0.5, hang: true } },
+  },
+];
+
+const WARDEN_OUTFITS: Outfit[] = [
+  // the signature: the cordon that fell — the Sentry's own riot line, turned,
+  // helmet on and the vest's plates under the shield
+  {
+    name: 'riot', weight: 3, top: [0x252c3a, 0x2a2e33], bottom: 0x232833, shin: 'bottom', sleeve: 'top', shoes: 0x1a1c20,
+    hair: 0x1b1f27, accent: 0x2f3746, coat: SHIELD,
+    morph: {
+      hair: { size: [0.32, 0.15, 0.33], anchor: [0, 0.32, 0.03], bevel: 0.06 },
+      strap: { size: [0.42, 0.22, 0.06], offset: [0, -0.12, -0.01], bevel: 0.03 },
+    },
+    cloth: { strap: { swing: 0, hang: false } },
+  },
+  // the deck's attendant, who took a shield off the cordon: a hi-vis band
+  {
+    name: 'attendant', weight: 2, top: [0x3a4048, 0x4a4238], bottom: 0x2b2f38, shin: 'bottom', sleeve: 'top', shoes: 0x25262a,
+    hair: 'natural', accent: 0xa6a03a, coat: SHIELD,
+    morph: {
+      hair: CROWN(WARDEN_HEAD),
+      strap: { size: [0.48, 0.08, 0.34], anchor: [0, 0.25, 0], pivot: [0, 0, 0], offset: [0, 0, 0] },
+    },
+    cloth: { strap: { swing: 0, hang: false } },
   },
 ];
 
@@ -400,6 +461,29 @@ export const ZOMBIES: Record<ZombieType, ZombieDef> = {
     mass: 3.4, orbit: 0, orbitFlip: 0, holdNear: 3.4, holdFar: 5.2, pressChance: 0.8, holdSeconds: 3,
     height: 2.05, girth: 1.4, skin: 0x75668b, hands: 0x8e80a4, eyes: 0xff5a2a,
     plan: BRUTE_PLAN, outfits: BRUTE_OUTFITS, wear: { sleeve: 0.2, shin: 0.3, wrap: 0.3 },
+  },
+  // comes straight on behind a shield: what it is sent from the front rings
+  // off; a bank shot lands. A question mark on the horde's page until met
+  warden: {
+    name: 'Warden',
+    role: 'The cordon that fell',
+    line: 'Comes on behind a riot shield. A ball off the front of it rings and chips it; from the side or behind, it lands.',
+    tell: 'Stocky, in the black of the riot line, a shield up to its chin and pale eyes over the rim. It walks straight at you and takes what you send at it.',
+    counter: 'Do not plink it. Bank the ball off a mast or the far end so it comes down behind. Three straight hits crack the shield, and then it is two more.',
+    counters: [
+      { kind: 'ball', id: 'ember', why: 'Breaks the shield in one hit.' },
+      { kind: 'drop', id: 'blast', why: 'A shield is no use against a blast.' },
+      { kind: 'ball', id: 'rift', why: 'In through the side wall, and onto its flank.' },
+      { kind: 'paddle', id: 'net', why: 'Hold the ball, and serve it wide to come down behind.' },
+    ],
+    hidden: true,
+    r: 0.48, hp: 2, speed: 0.44, drift: 0.18, idleFrac: 0.12, decideMin: 2.5, decideMax: 5,
+    spread: 1.0, track: 0.25, paceVary: 0.1, stagger: 0.4, knock: 1.4, score: 150,
+    mass: 1.8, orbit: 0, orbitFlip: 0, holdNear: 4.2, holdFar: 7.0, pressChance: 0.5, holdSeconds: 6,
+    // 0.57 is the cosine of 55°: a shield a little wider than the body
+    guard: { points: 3, cone: 0.57 },
+    height: 1.7, girth: 1.15, skin: 0xa89858, hands: 0xbcae6e, eyes: 0xa8f0ff,
+    plan: WARDEN_PLAN, outfits: WARDEN_OUTFITS, wear: { sleeve: 0.15, shin: 0.2, wrap: 0.25 },
   },
 };
 

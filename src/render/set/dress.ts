@@ -687,21 +687,23 @@ function roof(out: Dressing, cx: number, cy: number, sx: number, sy: number, hgt
  *  and nowhere else. */
 function facade(scene: SceneDef, out: Dressing, rule: Extract<DressRule, { rule: 'facade' }>, r: Prng): void {
   const [from, to] = span(rule);
+  // where the fronts stand: the road, or a street below a deck (`rule.base`)
+  const base = rule.base ?? 0;
   for (const right of [false, true]) {
     const front = right ? W + rule.setback : -rule.setback;
     const cx = right ? front + rule.depth / 2 : front - rule.depth / 2;
     let y = from;
-    let prevH = 0;
+    let prevH = base;
     while (y < to - 0.5) {
       let w = r.range(rule.width[0], rule.width[1]);
       if (to - (y + w) < rule.width[0]) w = to - y;
-      const hgt = r.range(rule.height[0], rule.height[1]);
+      const hgt = base + r.range(rule.height[0], rule.height[1]);
       const paint = r.pick(rule.paints);
-      pushBox(out, cx, hgt / 2, y + w / 2, [rule.depth, hgt, w], UPRIGHT, paint, false, false, 'stone');
+      pushBox(out, cx, (base + hgt) / 2, y + w / 2, [rule.depth, hgt - base, w], UPRIGHT, paint, false, false, 'stone');
       roof(out, cx, y + w / 2, rule.depth, w, hgt, paint, r.pick(rule.roofPaints));
       const x0 = right ? front + 0.7 : front - 0.7;
       const step = right ? 1.15 : -1.15;
-      for (let row = 1.6; row + 0.45 < hgt; row += 1.35) {
+      for (let row = base + 1.6; row + 0.45 < hgt; row += 1.35) {
         if (row - 0.4 < prevH - 0.1) continue;
         for (let col = 0; col < 6; col++) {
           const wx = x0 + col * step;
@@ -844,10 +846,13 @@ export function dress(scene: SceneDef, seed: number, out: Dressing, hazard?: Boa
       const def = PROPS[hb.prop];
       const yaw = def.flee ? (r.next() - 0.5) * 0.5 : (r.next() < 0.5 ? 0 : Math.PI) + (r.next() - 0.5) * 0.7;
       mark.hz = bi;
-      put(scene, out, r, hb.prop, hb.x, hb.y, yaw, def.flee ? 0x38362f : -1);
+      // a lamp stood in the lane is a real light (`PropDef.light`)
+      put(scene, out, r, hb.prop, hb.x, hb.y, yaw, def.flee ? 0x38362f : -1, !!def.light);
       mark.hz = -1;
-      // skids behind a wreck, a stain under a heap. Collected, not pushed:
-      // the shadow pass below resets `dn` and would overwrite them
+      // skids behind a wreck, a stain under a heap, nothing under a lamp.
+      // Collected, not pushed: the shadow pass below resets `dn` and would
+      // overwrite them
+      if (def.light) continue;
       if (def.flee) {
         for (const side of [-0.42, 0.42]) {
           hazardDecals.push([hb.x + side + (r.next() - 0.5) * 0.1, hb.y + 2.6, 1.4, 0.13, Math.PI / 2 + yaw, 0.4]);

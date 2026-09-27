@@ -22,7 +22,7 @@ import { bodyLight } from './bodylight.ts';
 import { type Glow, type Lamp, type SceneLight, glowAt, lampAt } from './set/light.ts';
 import type { SkyState } from './sky.ts';
 import {
-  CLOTH_STATE, POSTURES, STRIDE_WALK, SWING_MAX, addLean, armDrift, armLag, breakSigOf, coilPose, corpsePose, flattenCorpse,
+  CLOTH_STATE, POSTURES, STRIDE_WALK, SWING_MAX, addLean, armDrift, armLag, bracePose, breakSigOf, coilPose, corpsePose, flattenCorpse,
   flinchEnv, flinchPose, gaitPose, gaitSigOf, idlePose, lookPose, lungePose, makePose, mannerPose, posturePose, swingPiece,
   type GaitIn, type GaitSig, type Pose,
 } from './gait.ts';
@@ -51,7 +51,7 @@ const SINK_DEPTH = 0.55;
 const KILL_FLASH = 0.22;
 /** the corpse's slide at a knock of 1; the row's knock scales it */
 const SLIDE = 0.35;
-const TYPES: ZombieType[] = ['walker', 'runner', 'brute'];
+const TYPES: ZombieType[] = ['walker', 'runner', 'brute', 'warden'];
 /** how far a head may turn to watch the paddle (rad) */
 const LOOK_MAX = 0.85;
 /** how far the arms come up: milling, walking in, pressing, committed */
@@ -91,6 +91,9 @@ const SLUNG_MORPH: Record<string, BoneMorph> = {
   strap: { anchor: [0, 0.35, 0.5], pivot: [0, 0, 0.01], offset: [0, 0.65, 0.045], size: [0.8, 0.07, 0.12], bevel: 0.01 },
 };
 const SLUNG = (1 << B.back) | (1 << B.strap);
+/** the warden's shield, the part that leaves when its guard breaks */
+const SHIELD_PART = PARTS.findIndex((p) => p.key === 'shield');
+const SHIELD = PARTS[SHIELD_PART];
 
 /** every slot's colour and whether it is bare skin (the character light warms it);
  *  annotated, so a new slot must be answered by every look */
@@ -633,7 +636,8 @@ export class Puppets {
       if (e.kind === 'blast') { blastSeen = true; continue; }
       // a body over the edge is a corpse too, carrying its wear
       if (e.kind === 'fall') { this.stashDead(e.id); continue; }
-      const hit = e.kind === 'hit' || e.kind === 'kill';
+      // a blow on the shield rocks the body as a hit does
+      const hit = e.kind === 'hit' || e.kind === 'kill' || e.kind === 'guard';
       if (!hit && e.kind !== 'near') continue;
       // a kill after a blast in the batch is the blast's, drawn or not; the wear
       // crosses on the event (`killMask`)
@@ -672,6 +676,15 @@ export class Puppets {
           this.flyDir[e.id * 2] = e.nx;
           this.flyDir[e.id * 2 + 1] = e.ny;
         }
+      }
+      // the last chip (`value` 0) is the shield gone: it leaves the body with
+      // the blow, a slab that lands flat, and the guard the sim keeps is
+      // what says so — a chip the renderer missed self-heals the same way
+      if (e.kind === 'guard' && e.value === 0 && !(this.lost[e.id] & SHIELD.mask)) {
+        this.lost[e.id] |= SHIELD.mask;
+        this.flyLive[e.id] |= 1 << SHIELD_PART;
+        this.flyDir[e.id * 2] = e.nx;
+        this.flyDir[e.id * 2 + 1] = e.ny;
       }
     }
   }
@@ -823,6 +836,8 @@ export class Puppets {
       l.flinch.t += dt;
       const fk = flinchEnv(l.flinch.t / l.flinch.span) * l.flinch.mag;
       flinchPose(t, l.flinch.fwd, l.flinch.right, fk);
+      // a shield-bearer's hands stay on the shield through all of the above
+      bracePose(t, po.brace, l.phase, moving);
 
       const a = l.angles;
       for (let k = 0; k < a.length; k++) a[k] += (t[k] - a[k]) * kEase;

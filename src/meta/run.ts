@@ -39,7 +39,7 @@ export interface Totals {
 }
 
 const emptyTotals = (): Totals => ({
-  kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0,
+  kills: 0, killsBy: { walker: 0, runner: 0, brute: 0, warden: 0 }, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0,
   drops: { multi: 0, pierce: 0, blast: 0 }, perfect: 0, boards: 0, ticks: 0,
   byBall: recordsFor(BALL_KINDS, emptyRowRecord),
   byPaddle: recordsFor(PADDLE_KINDS, emptyRowRecord),

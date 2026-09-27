@@ -116,9 +116,9 @@ export const BALLS: Record<BallKind, BallDef> = {
   ember: {
     name: 'Ember',
     hook: 'Drops a brute in one.',
-    line: 'Hits a brute for four, so it goes down in one. It leaves little behind, and a plain horde wears it down.',
+    line: 'Hits a brute for four, so it goes down in one, and breaks a warden’s shield the same way. It leaves little behind, and a plain horde wears it down.',
     good: ['brutes'],
-    damage: 1, vs: { brute: 4 }, speed: 10, cap: 15, knock: 0.7, gain: 1.1, drops: 0.25,
+    damage: 1, vs: { brute: 4, warden: 4 }, speed: 10, cap: 15, knock: 0.7, gain: 1.1, drops: 0.25,
     core: 0xffb24a, glow: 0xffa020, halo: 2.6, glowOpacity: 0.5,
     facets: 3, seam: 0.35, trail: 18, spin: 1.8, light: 1.1,
     cost: 500,

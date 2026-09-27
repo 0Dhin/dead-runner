@@ -1,4 +1,4 @@
-import { BALL_KINDS, CONFIG, type BallKind, type EncounterDef, type PaddleKind, type RoleKind } from '../src/config.ts';
+import { BALL_KINDS, CONFIG, type BallKind, type EncounterDef, type PaddleKind, type RoleKind, type ZombieType } from '../src/config.ts';
 import { LODGE, siegeOpts } from '../src/meta/lodge.ts';
 import { Run, noMods, plainBearer } from '../src/meta/run.ts';
 import { noBalls } from '../src/meta/record.ts';
@@ -109,7 +109,7 @@ export function clearedSim(o: { score?: number; shield?: number; kills?: number;
     phase: 'cleared', lives: 3, score, shield: o.shield ?? 3, stars: 3, tick: 600, waveOn: 0,
     ballKind: ball, paddleKind: 'cordon', role: o.role ?? 'sentry', bagged: false, carried: noBalls(),
     stats: {
-      kills, killsBy: { walker: kills, runner: 0, brute: 0 }, hits, breaches: 0, ballsLost: 0, livesLost: 0,
+      kills, killsBy: { walker: kills, runner: 0, brute: 0, warden: 0 }, hits, breaches: 0, ballsLost: 0, livesLost: 0,
       drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0, dives: 0, bashes: 0, falls: 0, overEdge: 0, fallen: 0, byBall,
     },
   } as unknown as Sim;
@@ -133,7 +133,7 @@ export function placeBall(sim: Sim, x: number, y: number, vx: number, vy: number
 }
 
 /** Park a body on the board that will not move or decide — a fixed target. */
-export function parkZombie(z: Zombie, type: 'walker' | 'runner' | 'brute', x: number, y: number, hp?: number): Zombie {
+export function parkZombie(z: Zombie, type: ZombieType, x: number, y: number, hp?: number): Zombie {
   z.pending = false;
   z.alive = true;
   z.breached = false;
@@ -141,6 +141,7 @@ export function parkZombie(z: Zombie, type: 'walker' | 'runner' | 'brute', x: nu
   z.def = { ...CONFIG.zombies[type], speed: 0, drift: 0, idleFrac: 1, track: 0 };
   z.r = z.def.r;
   z.hp = hp ?? z.def.hp;
+  z.guard = z.def.guard ? z.def.guard.points : 0;
   z.x = z.px = x;
   z.y = z.py = y;
   z.lane = z.tx = x;

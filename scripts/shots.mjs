@@ -359,6 +359,10 @@ const CASES = [
     // Scrolled to the night, so the dock's Play has gone and the pinned one
     // stands over the tab bar
     { name: 'place-park', q: 'seed=7&unlock&place=park', taps: ['.sh-layer:last-child .k-poster.is-centre .k-poster__hit'] },
+    // the Car Park: its page, its night, and a level with the Cordon on the hard road
+    { name: 'place-carpark', q: 'seed=7&unlock&place=carpark', taps: ['.sh-layer:last-child .k-poster.is-centre .k-poster__hit'] },
+    { name: 'place-carpark-night', q: 'seed=7&unlock&place=carpark', taps: ['.sh-layer:last-child .k-poster.is-centre .k-poster__hit'], scroll: 760 },
+    { name: 'place-carpark-level', q: 'seed=7&unlock&place=carpark', taps: ['.sh-layer:last-child .k-poster.is-centre .k-poster__hit', ':nth-match(.sh-layer:last-child .rt-hit, 3)'] },
     { name: 'place-park-night', q: 'seed=7&unlock&place=park', taps: ['.sh-layer:last-child .k-poster.is-centre .k-poster__hit'], scroll: 760 },
     { name: 'place-park-level', q: 'seed=7&unlock&place=park', taps: ['.sh-layer:last-child .k-poster.is-centre .k-poster__hit', ':nth-match(.sh-layer:last-child .rt-hit, 6)'] },
     // about this place, off Tonight's card: the same page
@@ -979,6 +983,22 @@ const CASES = [
   // pace stretches every arrival, so 90 s in is when bodies are both up and
   // down for GROUNDED to check
   { name: 'park-horde', q: 'seed=7&node=5&play=1&place=park&hour=1.5', run: (p) => p.evaluate((n) => __zb.step(n), s(90)), check: GROUNDED },
+  // ── the Car Park: the top deck. The masts in the lane under the sight
+  //    test (a pole a hair wide, measured clean); the calibration opener
+  //    on the deck under the ball test in its cold lamps; a wide window for
+  //    the bays, the parapet and the city below; a board the deck's own
+  //    generator made at dawn ──
+  {
+    name: 'deck-night', q: 'seed=7&cal=0&play=1&place=carpark',
+    run: async (p) => { await p.evaluate((h) => __zb.clock(h), 1.5); await p.evaluate((n) => __zb.step(n), s(15)); await p.evaluate(IN_FLIGHT, 600); },
+    check: BALL_TEST,
+  },
+  { name: 'deck-sight', q: 'seed=7&node=2&play=1&place=carpark&hour=1.5', run: (p) => p.evaluate((n) => __zb.step(n), s(22)), check: SIGHT },
+  { name: 'deck-wide', q: 'seed=7&cal=0&play=1&place=carpark', size: { width: 1440, height: 900, dpr: 1 }, run: async (p) => { await p.evaluate((h) => __zb.clock(h), 1.5); await p.evaluate((n) => __zb.step(n), s(16)); } },
+  { name: 'deck-entering', q: 'seed=7&cal=2&play=1&place=carpark', run: async (p) => { await p.evaluate((h) => __zb.clock(h), 0.5); await p.evaluate((n) => __zb.step(n, false), s(9)); } },
+  // on the unlocked kit: a new game's bearer goes out bare-handed, and at
+  // no pips the deck's Dawn is an overrun inside a minute
+  { name: 'deck-dawn', q: 'seed=7&unlock&node=6&play=1&place=carpark&hour=6.4', run: (p) => p.evaluate((n) => __zb.step(n), s(40)), check: GROUNDED },
   // ── the temple: the free place and the siege. A calibration
   //    board on its set under the ball test (the checkerboard is the risk);
   //    the siege itself a minute in with the reference driving, the crowd

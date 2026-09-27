@@ -2,8 +2,8 @@
 kind: system
 title: The balls
 status: current
-updated: 2026-09-25
-verified: 8cba087408
+updated: 2026-09-26
+verified: c6ce0964b2
 source:
   - src/config/balls.ts#BALLS
   - src/sim/sim.ts#Sim.useBall
@@ -58,7 +58,10 @@ board and the wrong one for others, which is what makes a bag a plan
 | `charge` | units flown since the last body, a point per `per` up to `max` over the hit; a wall and a catch keep it, a body spends it |
 | `rift` | a side wall is a door, out through one and in through the other at the same height and heading; a boarded gap is still a wall |
 
-A ninth verb is a decision, not a row. The trail sets nothing alight.
+A ninth verb is a decision, not a row. The trail sets nothing alight. A
+hit on a warden's shield spends its guard and lands nothing, whatever the
+row ([horde](horde.md)); the Ember's `vs` names the warden, so one blow
+breaks it.
 
 ## States, not rows
 

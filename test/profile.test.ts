@@ -654,7 +654,7 @@ describe('the stats page counters', () => {
   it('an old save salvages the new counters to zeros, field by field', () => {
     const p = read(JSON.stringify({ v: 1, stats: { kills: 40, nights: 3 } }));
     expect(p.stats.kills).toBe(40);
-    expect(p.stats.killsBy).toEqual({ walker: 0, runner: 0, brute: 0 });
+    expect(p.stats.killsBy).toEqual({ walker: 0, runner: 0, brute: 0, warden: 0 });
     expect(p.stats.drops).toEqual({ multi: 0, pierce: 0, blast: 0 });
     expect(p.stats.perfect).toBe(0);
     expect(p.stats.ticks).toBe(0);
@@ -665,7 +665,7 @@ describe('the stats page counters', () => {
       v: 1,
       stats: { killsBy: { walker: NaN, brute: 7, ghoul: 3 }, drops: { pierce: 2, banana: 9 } },
     }));
-    expect(p.stats.killsBy).toEqual({ walker: 0, runner: 0, brute: 7 });
+    expect(p.stats.killsBy).toEqual({ walker: 0, runner: 0, brute: 7, warden: 0 });
     expect(p.stats.drops).toEqual({ multi: 0, pierce: 2, blast: 0 });
   });
 

@@ -18,15 +18,16 @@ const W = CONFIG.arena.w;
 const H = CONFIG.arena.h;
 
 describe('the place', () => {
-  it('is the free game, the home, and first on the shelf — and last in the table', () => {
+  it('is the free game, the home, and first on the shelf — and third in the table', () => {
     expect(freePlace('illuminati')).toBe(true);
     expect(homePlace()).toBe('illuminati');
     expect(entitled({ ...emptyProfile(), full: false }, 'illuminati')).toBe(true);
     expect(entitled({ ...emptyProfile(), full: false }, 'street')).toBe(false);
     expect(placeOrder()[0]).toBe('illuminati');
-    // the table's order is the campaigns' seeds: the Street stays first
+    // the table's order is the campaigns' seeds: the Street stays first and
+    // the Lodge keeps the slot it was built in; a new place goes last
     expect(PLACES[0]).toBe('street');
-    expect(PLACES[PLACES.length - 1]).toBe('illuminati');
+    expect(PLACES.indexOf('illuminati')).toBe(2);
   });
 
   it('is a siege, at one pinned hour, with a sky of its own that never moves', () => {

@@ -363,7 +363,7 @@ export type SoundKey =
   | 'shieldCatch' | 'catchPlank' | 'catchRail' | 'catchNet' | 'holdNet' | 'catchDoor' | 'catchGate' | 'catchFrame'
   | 'catchPanel' | 'catchOak' | 'catchMattress' | 'catchHands' | 'holdHands'
   | 'wallHit' | 'plankHit' | 'plankBreak'
-  | 'bodyHit' | 'fall' | 'fallVoid' | 'breach' | 'lifeLost' | 'moan' | 'roar'
+  | 'bodyHit' | 'guardHit' | 'fall' | 'fallVoid' | 'breach' | 'lifeLost' | 'moan' | 'roar'
   | 'blast' | 'ignite' | 'burn' | 'burnOut' | 'arc' | 'surge' | 'rift' | 'pulse' | 'dive' | 'bash' | 'swap' | 'cut'
   | 'drop' | 'catchMulti' | 'catchPierce' | 'catchBlast' | 'pierceEnd'
   | 'serve' | 'launch' | 'ballLost' | 'ballDown' | 'cleared' | 'over'
@@ -715,6 +715,19 @@ export const SOUNDS: Record<SoundKey, SoundDef> = {
     ],
     gain: 0.75, voices: 4, priority: 5, coalesce: 0.03, send: 0.2, spatial: true,
     velocity: { gain: 0.4, pitch: 1.5 }, jitter: { pitch: 2, decay: 0.25, gain: 0.2 },
+  },
+  /** the ball off a warden's shield: polycarbonate — a hollow knock with a
+   *  bright ring in it, and none of a body's thud */
+  guardHit: {
+    bus: 'sfx',
+    layers: [
+      { kind: 'modal', material: 'shield', excite: 0.004, gain: 0.7, decay: 0.09 },
+      { kind: 'tone', wave: 'triangle', freq: 1240, to: 980, glide: 0.04, attack: 0.002, gain: 0.35, decay: 0.12 },
+      { kind: 'noise', color: 'white', filter: 'bandpass', freq: 2600, q: 1.4, gain: 0.35, decay: 0.03 },
+      { kind: 'pings', wave: 'sine', n: 2, lo: 2400, hi: 3800, spread: 0.04, each: 0.03, order: 'random', gain: 0.12 },
+    ],
+    gain: 0.7, voices: 3, priority: 5, coalesce: 0.03, send: 0.3, spatial: true,
+    velocity: { gain: 0.4, pitch: 1.5 }, jitter: { pitch: 2, decay: 0.2, gain: 0.2 },
   },
   /** over the terrace's edge: the edging scuffed, then the landing a floor down */
   fall: {
@@ -1135,6 +1148,11 @@ export const PROP_VOICES: Partial<Record<PropKind, { voice: SoundKey; hard?: Sou
   railing: { voice: 'hitIron' },
   balustrade: { voice: 'hitStone' },
   edging: { voice: 'hitStone' },
+  // the deck: a parked car's panel, the trolley cage, a planter, a mast's pole
+  parked: { voice: 'hitCar', hard: 'hitCarGlass', at: 0.72 },
+  trolleybay: { voice: 'hitIron' },
+  planter: { voice: 'hitStone' },
+  mast: { voice: 'hitIron' },
   templerail: { voice: 'hitMarble' },
 };
 
@@ -1153,6 +1171,7 @@ export const EVENTS: Record<EventKind, SoundKey | null> = {
   // a ball spent is already heard as the ball lost
   spent: null, swap: 'swap',
   gapCrack: 'plankHit', gapBreak: 'plankBreak', fall: 'fall',
+  guard: 'guardHit',
   ignite: 'ignite', burn: 'burn', burnOut: 'burnOut',
   arc: 'arc', surge: 'surge', rift: 'rift',
   cleared: 'cleared', over: 'over',
@@ -1168,8 +1187,8 @@ export const DROP_CATCH: Record<DropKind, SoundKey> = { multi: 'catchMulti', pie
 /** who speaks, and the odds: a walker walking in is never heard (thirty
  *  groans is a chorus), and a brute arriving always is */
 export const THROATS: Record<'enter' | 'commit', Record<ZombieType, { sound: 'moan' | 'roar'; chance: number } | null>> = {
-  enter: { walker: null, runner: null, brute: { sound: 'roar', chance: 1 } },
-  commit: { walker: { sound: 'moan', chance: 0.35 }, runner: { sound: 'moan', chance: 0.35 }, brute: { sound: 'roar', chance: 0.35 } },
+  enter: { walker: null, runner: null, brute: { sound: 'roar', chance: 1 }, warden: { sound: 'moan', chance: 0.6 } },
+  commit: { walker: { sound: 'moan', chance: 0.35 }, runner: { sound: 'moan', chance: 0.35 }, brute: { sound: 'roar', chance: 0.35 }, warden: { sound: 'moan', chance: 0.35 } },
 };
 
 /** a body's death by type: a thud, never a groan; the ball's note is the reward */
@@ -1197,6 +1216,16 @@ export const KILLS: Record<ZombieType, { layers: SoundLayer[]; force: number }> 
       { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 400, gain: 0.8, decay: 0.3 },
       { kind: 'noise', color: 'pink', filter: 'bandpass', freq: 2500, to: 700, glide: 0.08, q: 1.2, gain: 0.45, decay: 0.08 },
       { kind: 'pings', wave: 'triangle', n: 4, lo: 200, hi: 500, spread: 0.3, each: 0.06, order: 'random', gain: 0.2, delay: 0.08 },
+    ],
+  },
+  // the warden: a heavy body down, and the shield clattering after it
+  warden: {
+    force: 0.85,
+    layers: [
+      { kind: 'tone', wave: 'sine', freq: 95, to: 40, glide: 0.12, attack: 0.005, gain: 0.85, decay: 0.24 },
+      { kind: 'noise', color: 'brown', filter: 'lowpass', freq: 700, to: 200, glide: 0.12, gain: 0.7, decay: 0.24 },
+      { kind: 'modal', material: 'sheet', excite: 0.004, gain: 0.5, decay: 0.1, delay: 0.09 },
+      { kind: 'pings', wave: 'triangle', n: 3, lo: 900, hi: 1800, spread: 0.12, each: 0.05, order: 'random', gain: 0.15, delay: 0.12 },
     ],
   },
 };
@@ -1491,6 +1520,17 @@ export const AMBIENCE: Record<SceneKind, AmbienceDef> = {
       { kind: 'score', gain: 0.3, by: 'always', gust: 0 },
     ],
   },
+  // an open deck: the wind has nothing to break it, and the birds are pigeons
+  carpark: {
+    layers: [
+      { kind: 'wind', gain: 0.14, by: 'always', gust: 0.9 },
+      { kind: 'whistle', gain: 0.07, by: 'always', gust: 0 },
+      { kind: 'murmur', gain: 0.45, by: 'queued', gust: 0 },
+      { kind: 'birds', gain: 0.18, by: 'dawn', gust: 0 },
+      { kind: 'shuffle', gain: 0.5, by: 'threat', gust: 0 },
+      { kind: 'score', gain: 0.3, by: 'always', gust: 0 },
+    ],
+  },
 };
 
 /** the street is a canyon (dense close reflections, short bright tail); the
@@ -1500,6 +1540,9 @@ export const ROOMS: Record<SceneKind, RoomDef> = {
   park: { early: { taps: 5, span: 0.08, gain: 0.35 }, tail: { seconds: 2.2, bright: 0.2, gain: 0.45 }, width: 1.0, wet: 0.22 },
   // a vast stone hall open to nothing: few taps, a long dark tail
   illuminati: { early: { taps: 7, span: 0.07, gain: 0.45 }, tail: { seconds: 3.4, bright: 0.18, gain: 0.55 }, width: 1.0, wet: 0.3 },
+  // a concrete deck under the sky: a few hard slaps off the cars and the
+  // parapet, a short bright tail, and the city's wide air past it
+  carpark: { early: { taps: 6, span: 0.05, gain: 0.5 }, tail: { seconds: 1.7, bright: 0.32, gain: 0.45 }, width: 1.0, wet: 0.24 },
 };
 
 // ── the shell ─────────────────────────────────────────────────────────────
@@ -1599,7 +1642,7 @@ export const MIX = {
  *  notes landing together never clash — minor under the lamps, major after */
 export const MUSIC = {
   /** MIDI notes: the Street in D, the Park in F, the Lodge in A */
-  roots: { street: 62, park: 65, illuminati: 57 } satisfies Record<SceneKind, number>,
+  roots: { street: 62, park: 65, illuminati: 57, carpark: 60 } satisfies Record<SceneKind, number>,
   night: [0, 3, 5, 7, 10] as readonly number[],
   dawn: [0, 2, 4, 7, 9] as readonly number[],
   zones: 6,

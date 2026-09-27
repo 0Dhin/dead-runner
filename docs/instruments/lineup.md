@@ -3,7 +3,7 @@ kind: instrument
 title: the line-up — every way a survivor and a body of the horde varies, to look at
 status: current
 updated: 2026-09-26
-verified: 0379a1f7b0
+verified: 4b39abb689
 command: npm run dev, then /people.html
 source:
   - src/studio/lineup.ts

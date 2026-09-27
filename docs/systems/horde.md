@@ -3,7 +3,7 @@ kind: system
 title: The horde
 status: current
 updated: 2026-09-26
-verified: f3532e0e82
+verified: d19aaf45d5
 source:
   - src/config/zombies.ts#ZOMBIES
   - src/config/zombies.ts#HORDE
@@ -26,10 +26,11 @@ line, COMMIT and drive across it.
 
 ## The shape
 
-- **Three kinds, one table** (`CONFIG.zombies`, `ZombieDef`, keyed by
+- **Four kinds, one table** (`CONFIG.zombies`, `ZombieDef`, keyed by
   `ZOMBIE_TYPES`): the walker (the mass), the runner (fast, arcs in,
   flinches), the brute (heavy, holds near the front, the crowd parts round
-  it). A row is the sim's numbers plus the bestiary's words and the look —
+  it), the warden (comes on behind a shield; a blow on its face rings off).
+  A row is the sim's numbers plus the bestiary's words and the look —
   plan, skin, outfits and wear — the [renderer](render-bodies.md) reads; the
   sim never reads the look. A new body is a new row.
 - **One body** (`Zombie` in `types.ts`): `pending`, `alive`, `breached`,
@@ -68,6 +69,15 @@ line, COMMIT and drive across it.
 - **Minds moved by the board**: the Void's `pull` (to the ball's surface
   and no further), the wreck's `alarmPull` (uncommitted bodies drawn to
   the car), a hazard bar's open end. None spends a stream.
+- **The guard** (`ZombieDef.guard`, `Zombie.guard`): a warden's shield. A
+  ball whose contact normal points down the lane by at least the row's
+  `cone` lands on it, and `Sim.chip` spends the hit's damage from the
+  guard, staggers and shoves the body as a hit would, pays a hit's points
+  and says `guard` with what is left — 0 is the shield gone. The cold and
+  the fire still touch; a blast, an arc, a fire and a bar that hurts go
+  through `damage` and never ask. From the flank or behind, a full hit.
+  Hashed, since it is replay state
+  ([decision](../decisions/2026-09-26-the-warden-is-a-kind-of-direction.md)).
 - **`startle`**: a ball passing near gives a small cower; the ball never
   learns.
 
@@ -99,11 +109,15 @@ relights the pips every `rest.every` ([lodge and siege](lodge-and-siege.md)).
 - The lane is never sealed for the widest body, and a hazard board always
   ends — `test/hazard.test.ts`.
 - A difficulty is zombies only — [difficulty and dread](difficulty-and-dread.md).
+- A blow on the face of a guarded body spends the guard and hurts nothing;
+  from the flank or behind it lands; a hit for the whole guard breaks it in
+  one; a blast passes; the guard hashes — `test/guard.test.ts`.
 
 ## See also
 
 - Decisions: [solid to the horde](../decisions/2026-09-13-the-paddle-is-solid-to-the-horde.md) ·
   [hp is the difficulty, pace is the length](../decisions/2026-09-18-a-difficulty-is-zombies.md) ·
+  [the fourth kind is defined by the ball's direction](../decisions/2026-09-26-the-warden-is-a-kind-of-direction.md) ·
   [the box rule is written once](../decisions/2026-09-13-the-paddle-is-solid-to-the-horde.md)
 - Measurements: [levels bands](../measurements/levels-bands.md)
 - Log: [2026-09-13](../log/2026-09-13-the-paddle-goes-solid.md) ·

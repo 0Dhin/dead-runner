@@ -2,8 +2,8 @@
 kind: system
 title: The studio and the art
 status: current
-updated: 2026-09-25
-verified: 9bc3c79155
+updated: 2026-09-26
+verified: c57a144ea7
 source:
   - src/studio/studio.ts
   - src/studio/subjects.ts

@@ -52,6 +52,7 @@ const PLACE_SHOTS: Record<SceneKind, PlaceShot> = {
   park: { tier: 'hard', node: 2, seed: 7, from: 8, to: 70 },
   // the siege climbs, so the crowd is worth waiting for
   illuminati: { tier: 'easy', node: 0, seed: 7, from: 8, to: 110 },
+  carpark: { tier: 'hard', node: 2, seed: 7, from: 8, to: 70 },
 };
 
 export const STUDIO = {

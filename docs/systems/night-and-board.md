@@ -2,8 +2,8 @@
 kind: system
 title: The night and the board
 status: current
-updated: 2026-09-25
-verified: 014b98b082
+updated: 2026-09-26
+verified: ed43af546b
 source:
   - src/meta/night.ts
   - src/meta/board.ts
@@ -38,16 +38,16 @@ how a night is walked is [the run](run.md).
   rejoins at the layer after it: every route is the whole night and reaches
   Dawn by construction, and the preview has exactly one road not taken.
 
-| Depth | Street (22:00–08:00) | Park (23:00–05:00) |
-|---|---|---|
-| 0 | Start | Start |
-| 1 | Shelter · **Brutes** (Blackout) | Cache · **Horde** |
-| 2 | Horde | Brutes |
-| 3 | Cache · **Nest** (Blood moon) | Shelter · **Nest** (Blood moon) |
-| 4 | Trader | Horde |
-| 5 | Dawn | Trader |
-| 6 | | Cache · **Horde** (The murk) |
-| 7 | | Dawn (the tide, pinned) |
+| Depth | Street (22:00–08:00) | Park (23:00–05:00) | Car Park (00:00–07:00) |
+|---|---|---|---|
+| 0 | Start | Start | Start |
+| 1 | Shelter · **Brutes** (Blackout) | Cache · **Horde** | Cache · **Cordon** |
+| 2 | Horde | Brutes | Horde |
+| 3 | Cache · **Nest** (Blood moon) | Shelter · **Nest** (Blood moon) | Shelter · **Nest** (Hard frost) |
+| 4 | Trader | Horde | Cordon |
+| 5 | Dawn | Trader | Trader · **Brutes** (Blackout) |
+| 6 | | Cache · **Horde** (The murk) | Dawn |
+| 7 | | Dawn (the tide, pinned) | |
 
 The depth and the silhouette are the place's own, and no two places share
 either ([a fork is a diamond](../decisions/2026-09-15-a-fork-is-a-diamond.md)).
@@ -66,7 +66,8 @@ either ([a fork is a diamond](../decisions/2026-09-15-a-fork-is-a-diamond.md)).
   clearing it PAYS (`none` · `perk` · `find` · `shield` · `trade`, settled
   by [the run](run.md); `paysFor(node, bare)` makes a shelter a find for a
   bare bearer, whose pips would land on nothing), what it may be offered `against` at a fork, and
-  what kind it `favours`. Every node is a board. A cache pays a find, a
+  what kind it `favours` — the Brutes the brute, the Nest the runner, the
+  Cordon the warden. Every node is a board. A cache pays a find, a
   trader a stall at its end ([stash](stash-and-fallen.md)).
 - **The seed** is the campaign's (`campaignSeed`, an avalanche over the
   place's and the tier's index); a board's is stable for (run, node).
@@ -100,8 +101,12 @@ either ([a fork is a diamond](../decisions/2026-09-15-a-fork-is-a-diamond.md)).
   treats them is [the sim's](sim.md); how they are drawn, [the set's](render-set.md).
 - **A place's one rule is a hazard row** (`laneOf`, `SceneDef.lane`),
   merged onto every board played there — the Park's open gap and trip, the
-  Lodge's trips on both edges. A place with a lane never draws a gap layout
-  (one open wall is a rule, two a sieve).
+  Lodge's trips on both edges, the Car Park's two masts (`lane.blocks`,
+  circles on every board, never slid). A place with a lane never draws a
+  gap layout (one open wall is a rule, two a sieve), and a layout is drawn
+  only BESIDE the place's blocks (`besideLane`): clear of them wherever its
+  jitter may slide it, and inside the sim's slots with them
+  (`hazard.maxBlocks`).
 - **A special is a row on a level** (`SPECIALS`): a picture without limit
   (a sky cast, lamps, fog — [light](render-light.md)), one number of the
   horde and at most a favoured kind. Only ever on a hard road or Dawn.
@@ -126,7 +131,8 @@ either ([a fork is a diamond](../decisions/2026-09-15-a-fork-is-a-diamond.md)).
   cost and a Nest runners; the autopilot clears a generated board at every
   threat a night uses (`test/board.test.ts`).
 - The tide exceeds the pool at every tier (`test/park.test.ts`); the
-  hazards' guardrails are `test/hazard.test.ts`.
+  hazards' guardrails are `test/hazard.test.ts`; every Car Park board
+  carries both masts with nothing drawn onto them (`test/carpark.test.ts`).
 - Every tier lands in its band on `npm run levels`
   ([levels bands](../measurements/levels-bands.md)).
 

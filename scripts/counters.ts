@@ -55,7 +55,7 @@
 import { availableParallelism } from 'node:os';
 import { writeFileSync } from 'node:fs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, TIERS, marksOf, type BallKind, type PaddleKind, type SceneKind, type Tier } from '../src/config.ts';
+import { BALL_KINDS, CONFIG, PADDLE_KINDS, PLACES, TIERS, marksOf, type BallKind, type PaddleKind, type SceneKind, type Tier, type ZombieType } from '../src/config.ts';
 import { boardFor, streams } from '../src/meta/board.ts';
 import { isSiege, nightFor } from '../src/meta/night.ts';
 import { Run } from '../src/meta/run.ts';
@@ -131,9 +131,9 @@ function play(job: Job): BoardRow[] {
   const out: BoardRow[] = [];
   for (const node of night.nodes) {
     const board = boardFor(seed, node);
-    const n = { walker: 0, runner: 0, brute: 0 };
+    const n: Record<ZombieType, number> = { walker: 0, runner: 0, brute: 0, warden: 0 };
     for (const w of board.waves) n[w.type] += w.count;
-    const total = n.walker + n.runner + n.brute;
+    const total = n.walker + n.runner + n.brute + n.warden;
     const row: BoardRow = {
       place: job.place, tier: job.tier, seed: job.seed, type: node.type, hard: node.hard === true,
       special: node.special ?? null, total, runner: n.runner / total, brute: n.brute / total,

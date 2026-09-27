@@ -15,7 +15,7 @@ import {
 } from '../src/render/gait.ts';
 
 const D = CONFIG.render.dismember;
-const TYPES: ZombieType[] = ['walker', 'runner', 'brute'];
+const TYPES: ZombieType[] = ['walker', 'runner', 'brute', 'warden'];
 
 /** every body a kind can be: its plan under each of its outfits — the
  *  skeletons the puppets draw (`Puppets`' looks), not the bare table */
@@ -148,7 +148,7 @@ describe('the detachable parts', () => {
         build(a, po);
         const world = composeBones(sk, a);
         for (const p of PARTS) {
-          if (p.key === 'head') continue;
+          if (p.key === 'head' || p.key === 'shield') continue;
           const d = extents(p, sk, world);
           const max = Math.max(...d);
           const min = Math.min(...d);
@@ -168,6 +168,30 @@ describe('the detachable parts', () => {
       }
     }
     expect(seen.length).toBe(TYPES.length * Object.keys(POSES).length * 2);
+  });
+
+  // The shield is one bone off the chest: on the kind that carries one it is
+  // a plate, which the thin-axis rule lays flat; on every other kind the bone
+  // is unsized, so there is nothing to throw.
+  it('the shield is a plate on the Warden and nothing on anyone else', () => {
+    const shield = PARTS.find((p) => p.key === 'shield')!;
+    expect(shield.bones).toEqual([B.back]);
+    expect(shield.live).toBe(true);
+    for (const t of TYPES) {
+      const sk = bodiesOf(t)[0];
+      const a = makePose();
+      POSES.walk(a, POSTURES[t]);
+      const d = extents(shield, sk, composeBones(sk, a));
+      const max = Math.max(...d);
+      const min = Math.min(...d);
+      const mid = d[0] + d[1] + d[2] - max - min;
+      if (CONFIG.zombies[t].guard) {
+        expect(min * 1.5, `${t}: the shield has a clearly thin axis`).toBeLessThan(mid);
+        expect(max, `${t}: …and no clear length, so it lands on its face`).toBeLessThan(mid * 1.5);
+      } else {
+        expect(max, `${t} carries no shield`).toBe(0);
+      }
+    }
   });
 
   // …and the head must NOT be caught by either rule, or a thrown head would

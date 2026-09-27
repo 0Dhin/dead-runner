@@ -9,7 +9,7 @@
 // a clock that keeps the board from stalling) and COMMITS within reach of the
 // line. See docs/systems/sim.md.
 
-import { BALL_KINDS, CONFIG, type BallKind, type DropKind, type EncounterDef, type PaddleKind, type RoleKind, type RunMods, type WaveDef, type ZombieType } from '../config.ts';
+import { BALL_KINDS, CONFIG, ZOMBIE_TYPES, type BallKind, type DropKind, type EncounterDef, type PaddleKind, type RoleKind, type RunMods, type WaveDef, type ZombieType } from '../config.ts';
 import { clamp } from '../math.ts';
 import { Prng } from './prng.ts';
 import { dcos, dhypot, dsin, powi, snapTarget } from './exact.ts';
@@ -26,8 +26,8 @@ const NUDGE = 1e-4;
  *  bodies of one wave never walk in next to each other. */
 const GOLDEN = 0.618033988749895;
 /** the body types by index, for the queue's byte per entry */
-const TYPES: ZombieType[] = ['walker', 'runner', 'brute'];
-const TYPE_INDEX: Record<ZombieType, number> = { walker: 0, runner: 1, brute: 2 };
+const TYPES: ZombieType[] = ['walker', 'runner', 'brute', 'warden'];
+const TYPE_INDEX: Record<ZombieType, number> = { walker: 0, runner: 1, brute: 2, warden: 3 };
 /** how far past the wall a fallen body lies — beyond the lip, on what is below */
 const FALL_OUT = 1.8;
 
@@ -253,7 +253,7 @@ export class Sim {
   private corpseHead = 0;
   readonly mods: Modifiers = { pierceArmed: 0, pierceUntil: 0, blast: 0 };
   readonly stats: Stats = {
-    kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0,
+    kills: 0, killsBy: { walker: 0, runner: 0, brute: 0, warden: 0 }, hits: 0, breaches: 0, ballsLost: 0, livesLost: 0,
     drops: { multi: 0, pierce: 0, blast: 0 }, startedAt: 0, dives: 0, bashes: 0, falls: 0, overEdge: 0, fallen: 0,
     byBall: {} as Record<BallKind, BallTally>,
   };
@@ -340,7 +340,7 @@ export class Sim {
         paused: false, holdY: 0, holdUntil: -1, pressing: false, orbitSign: 1, nearUntil: 0,
         nextDecide: 0, enterTick: 0, commitAt: -1, kx: 0, ky: 0,
         staggerUntil: 0, chillUntil: 0, burnUntil: 0, burnAcc: 0, burnGen: 0, burnNext: 0,
-        lastHitBy: -1, lastHitTick: -1, contact: 0, wave: 0, rng: new Prng(i + 1),
+        lastHitBy: -1, lastHitTick: -1, guard: 0, contact: 0, wave: 0, rng: new Prng(i + 1),
       });
     }
     for (let i = 0; i < CONFIG.pools.drops; i++) this.drops.push({ id: i, alive: false, kind: 'multi', x: 0, y: 0, py: 0 });
@@ -487,7 +487,7 @@ export class Sim {
     if (m && m.pierce > 0) this.grantPierce(Math.round(m.pierce * CONFIG.sim.hz));
     this.mods.blast = m ? Math.min(m.blast, CONFIG.drops.blastMax) : 0;
     this.stats.kills = this.stats.hits = this.stats.breaches = this.stats.ballsLost = this.stats.livesLost = 0;
-    this.stats.killsBy.walker = this.stats.killsBy.runner = this.stats.killsBy.brute = 0;
+    for (const t of ZOMBIE_TYPES) this.stats.killsBy[t] = 0;
     this.stats.drops.multi = this.stats.drops.pierce = this.stats.drops.blast = 0;
     this.stats.dives = 0;
     this.stats.bashes = 0;
@@ -646,6 +646,7 @@ export class Sim {
     // the fallen is tougher (`stash.fallen.hp`)
     z.fallen = this.qFallen[e] === 1;
     z.hp = z.fallen ? Math.round(def.hp * CONFIG.stash.fallen.hp) : def.hp;
+    z.guard = def.guard ? def.guard.points : 0;
     const lane = this.qLo[e] + (this.qHi[e] - this.qLo[e]) * this.qU[e] + r.range(-S.laneJitter, S.laneJitter);
     z.lane = clamp(lane, def.r, this.W - def.r);
     z.x = z.px = z.lane;
@@ -847,9 +848,7 @@ export class Sim {
     bl.chillTicks = br.chill ? Math.round(br.chill.seconds * (m ? m.chill : 1) * CONFIG.sim.hz) : 0;
     bl.chillBurst = br.chill?.burst ?? 0;
     const vs = br.vs && m ? m.vs : 1;
-    bl.vs.walker = (br.vs?.walker ?? br.damage) * vs;
-    bl.vs.runner = (br.vs?.runner ?? br.damage) * vs;
-    bl.vs.brute = (br.vs?.brute ?? br.damage) * vs;
+    for (const t of ZOMBIE_TYPES) bl.vs[t] = (br.vs?.[t] ?? br.damage) * vs;
     bl.plough = br.plough === true;
     const bn = br.burn;
     bl.ignites = !!bn;
@@ -872,9 +871,7 @@ export class Sim {
     bl.arcHops = br.arc ? Math.min(br.arc.hops + (m ? m.arc : 0), this.arcChain.length - 1) : 0;
     bl.arcReach = br.arc ? br.arc.reach : 0;
     bl.arcDamage = br.arc ? br.arc.damage : 0;
-    bl.arcVs.walker = br.arc?.vs?.walker ?? bl.arcDamage;
-    bl.arcVs.runner = br.arc?.vs?.runner ?? bl.arcDamage;
-    bl.arcVs.brute = br.arc?.vs?.brute ?? bl.arcDamage;
+    for (const t of ZOMBIE_TYPES) bl.arcVs[t] = br.arc?.vs?.[t] ?? bl.arcDamage;
     bl.arcJolt = br.arc ? br.arc.jolt : 1;
     bl.pullReach = br.pull ? br.pull.reach : 0;
     bl.pullRate = br.pull ? br.pull.rate * (m ? m.pull : 1) : 0;
@@ -1922,6 +1919,16 @@ export class Sim {
         this.emit('surge', hx, hy, -nx, -ny, b.id, bonus);
       }
     }
+    // the guard (`ZombieDef.guard`): the normal points from the body to the
+    // ball, so a ball that came up the lane onto the shield's face has it
+    // pointing down the lane. The blow rings off and spends the guard; the
+    // cold and the fire above have already touched. Only the ball's blow
+    // asks: a blast, an arc, a fire and a bar that hurts go through `damage`
+    if (z.guard > 0 && -ny >= z.def.guard!.cone) {
+      z.guard = Math.max(0, z.guard - amount);
+      this.chip(z, -nx, -ny, this.ball.knock);
+      return;
+    }
     this.damage(z, amount, -nx, -ny, this.ball.knock);
     // the arc: only a body the ball put down releases the chain (a chain on
     // every touch measured as strength)
@@ -2184,6 +2191,19 @@ export class Sim {
       if (z.x < reach && dx < -0.3 && this.bodyOpen(0, z.y)) this.fall(z, -1);
       else if (z.x > this.W - reach && dx > 0.3 && this.bodyOpen(1, z.y)) this.fall(z, 1);
     }
+  }
+
+  /** A blow the guard took: the body rocks and staggers as a hit would and
+   *  nothing is hurt; a hit's points, since it was one. `value` is what is
+   *  left of the guard — 0 is the shield gone. */
+  private chip(z: Zombie, dx: number, dy: number, knock: number): void {
+    const chilled = this.tick < z.chillUntil;
+    z.staggerUntil = this.tick + Math.round(z.def.stagger * CONFIG.sim.hz * (chilled ? 1.5 : 1));
+    const max = CONFIG.horde.knockMax;
+    z.kx = clamp(z.kx + dx * z.def.knock * knock, -max, max);
+    z.ky = clamp(z.ky + dy * z.def.knock * knock, -max, max);
+    this.award(CONFIG.score.hit);
+    this.emit('guard', z.x, z.y, dx, dy, z.id, z.guard);
   }
 
   /** `by`: 0 the ball, 1 the fire, 2 an arc. On a pull row every kill but

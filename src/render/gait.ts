@@ -308,6 +308,10 @@ export interface Posture {
    *  0 slumps by the body */
   heavy: number;
   heavyReach: number;
+  /** how firmly the arms hold a shield in front of the chest (`bracePose`):
+   *  0 the arms are the carriage's, 1 both hands gripping it from behind,
+   *  whatever the reach, the lunge or a blow does to the rest of the body */
+  brace: number;
 }
 
 export const POSTURES: Record<ZombieType, Posture> = {
@@ -316,23 +320,59 @@ export const POSTURES: Record<ZombieType, Posture> = {
   walker: {
     hunchIdle: 0.5, hunchMove: 0.34, headUp: 0.85, armHang: 0.45, armReach: 1.35,
     armOut: 0.33, elbow: 0.94, forearmPlay: 0.04, claw: 0.5, kneeBase: 0.5, thighBias: 0.3, lean: 0.1,
-    loll: 2, slump: 0.14, deadArm: 0.4, knock: 0.12, splay: 0.35, bobble: 0.1, twitch: 0, roll: 0.03, heavy: 0, heavyReach: 1,
+    loll: 2, slump: 0.14, deadArm: 0.4, knock: 0.12, splay: 0.35, bobble: 0.1, twitch: 0, roll: 0.03, heavy: 0, heavyReach: 1, brace: 0,
   },
   // the runner: pitched forward, arms trailing until it means it, bow-legged, the
   // head twitching
   runner: {
     hunchIdle: 0.34, hunchMove: 0.44, headUp: 0.8, armHang: -0.35, armReach: 1.0,
     armOut: 0.3, elbow: 1.3, forearmPlay: 0.18, claw: 0.8, kneeBase: 0.45, thighBias: 0.1, lean: 0.42,
-    loll: 0.9, slump: 0.05, deadArm: 0.08, knock: -0.05, splay: 0.15, bobble: 0.03, twitch: 0.32, roll: 0.05, heavy: 0, heavyReach: 1,
+    loll: 0.9, slump: 0.05, deadArm: 0.08, knock: -0.05, splay: 0.15, bobble: 0.03, twitch: 0.32, roll: 0.05, heavy: 0, heavyReach: 1, brace: 0,
   },
   // the brute: upright and wide, bow-legged, rolling its shoulders, slumped toward
   // the left arm that outweighs the other and hangs near straight
   brute: {
     hunchIdle: 0.3, hunchMove: 0.2, headUp: 0.8, armHang: 0.12, armReach: 1.05,
     armOut: 0.36, elbow: 0.7, forearmPlay: 0.06, claw: 0.35, kneeBase: 0.36, thighBias: 0.22, lean: 0.06,
-    loll: 0.5, slump: 0.16, deadArm: 0, knock: -0.1, splay: 0.3, bobble: 0.02, twitch: 0, roll: 0.1, heavy: -1, heavyReach: 0.35,
+    loll: 0.5, slump: 0.16, deadArm: 0, knock: -0.1, splay: 0.3, bobble: 0.02, twitch: 0, roll: 0.1, heavy: -1, heavyReach: 0.35, brace: 0,
+  },
+  // the warden: square behind its shield, leaning into the lane, both hands on
+  // the shield's grips behind it, a short stiff stride, the head steady
+  warden: {
+    hunchIdle: 0.26, hunchMove: 0.2, headUp: 0.9, armHang: 0.2, armReach: 0.55,
+    armOut: 0.2, elbow: 1.5, forearmPlay: 0.02, claw: 0.3, kneeBase: 0.4, thighBias: 0.2, lean: 0.16,
+    loll: 0.2, slump: 0.04, deadArm: 0, knock: 0, splay: 0.2, bobble: 0.015, twitch: 0, roll: 0.06, heavy: 0, heavyReach: 1, brace: 1,
   },
 };
+
+/** The grip on a shield held in front (`Posture.brace`), laid over every arm
+ *  overlay: the upper arms hang a little forward with the elbows tucked, the
+ *  forearms level and forward so the hands sit behind the slab at the chest,
+ *  the hands bent up onto it. A blend, so the reach, the lunge, a swing and a
+ *  flinch still move the arms `1 − brace` of their way; the trunk they hang
+ *  from is left to the rest. The grips shift a little on the stride. */
+export function bracePose(t: Pose, w: number, phase: number, moving: number): void {
+  if (w <= 0) return;
+  const s = Math.sin(phase) * 0.04 * moving;
+  blendBone(t, B.armL, 0.22 + s, 0, 0.12, w);
+  blendBone(t, B.armR, 0.22 - s, 0, -0.12, w);
+  blendBone(t, B.foreArmL, 1.15, 0, 0, w);
+  blendBone(t, B.foreArmR, 1.15, 0, 0, w);
+  blendBone(t, B.handL, -0.55, 0, 0, w);
+  blendBone(t, B.handR, -0.55, 0, 0, w);
+  blendBone(t, B.fingersL, 0.3, 0, 0, w);
+  blendBone(t, B.fingersR, 0.3, 0, 0, w);
+  blendBone(t, B.thumbL, 0.2, 0, 0, w);
+  blendBone(t, B.thumbR, 0.2, 0, 0, w);
+}
+
+/** a bone's three angles moved `w` of the way to a pose of their own */
+function blendBone(t: Pose, bone: number, x: number, y: number, z: number, w: number): void {
+  const i = bone * 3;
+  t[i] += (x - t[i]) * w;
+  t[i + 1] += (y - t[i + 1]) * w;
+  t[i + 2] += (z - t[i + 2]) * w;
+}
 
 /** Apply the carriage; an overlay. `reach` 0 milling to 1 coming for you moves the
  *  fold and the arms together, each arm by its own `sig`. Arm angles are world

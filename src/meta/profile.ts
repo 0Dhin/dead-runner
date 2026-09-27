@@ -187,7 +187,7 @@ export function emptyProfile(seed = 1): Profile {
     daily: { day: 0, base: {}, claimed: [], streak: 0, last: 0 },
     siege: { day: 0, best: 0, wave: 0, runs: 0 },
     stats: {
-      nights: 0, boards: 0, kills: 0, killsBy: { walker: 0, runner: 0, brute: 0 }, breaches: 0, best: 0,
+      nights: 0, boards: 0, kills: 0, killsBy: { walker: 0, runner: 0, brute: 0, warden: 0 }, breaches: 0, best: 0,
       perfect: 0, drops: { multi: 0, pierce: 0, blast: 0 }, hits: 0, ballsLost: 0, ticks: 0,
       recent: [], overruns: bandArray(), spent: 0, recovered: 0, lost: 0,
       balls: recordsFor(BALL_KINDS, emptyRowRecord),

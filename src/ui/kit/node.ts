@@ -6,7 +6,7 @@
 
 import { el, svg } from '../el.ts';
 
-export type NodeType = 'start' | 'horde' | 'brutes' | 'cache' | 'shelter' | 'nest' | 'dawn' | 'siege' | 'trader';
+export type NodeType = 'start' | 'horde' | 'brutes' | 'cordon' | 'cache' | 'shelter' | 'nest' | 'dawn' | 'siege' | 'trader';
 /** where the route is: behind you, under you, or still ahead */
 export type NodeState = 'taken' | 'here' | 'ahead';
 /** what a node is to the player: a fight, somewhere that gives, the danger,
@@ -17,6 +17,8 @@ const NODES: Record<NodeType, { tone: string; kind: NodeKind; glyph: string }> =
   start: { tone: 'label-primary', kind: 'fight', glyph: '<circle cx="12" cy="12" r="3.6" fill="currentColor"/>' },
   horde: { tone: 'label-primary', kind: 'fight', glyph: '<circle cx="7.5" cy="13" r="2.6" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="currentColor"/><circle cx="16.5" cy="13" r="2.6" fill="currentColor"/>' },
   brutes: { tone: 'label-primary', kind: 'fight', glyph: '<circle cx="12" cy="11" r="5.2" fill="currentColor"/><circle cx="5.6" cy="15" r="2.4" fill="currentColor"/><circle cx="18.4" cy="15" r="2.4" fill="currentColor"/>' },
+  // the cordon: a shield, the wardens' slab, held up the lane
+  cordon: { tone: 'label-primary', kind: 'fight', glyph: '<path d="M12 4 5.5 6.6v5.2c0 4.1 2.7 7 6.5 8.2 3.8-1.2 6.5-4.1 6.5-8.2V6.6Z" fill="currentColor"/>' },
   cache: { tone: 'tint', kind: 'gift', glyph: '<rect x="4.5" y="8" width="15" height="11" rx="1.8" fill="currentColor"/><rect x="3" y="5" width="18" height="4" rx="1.4" fill="currentColor" opacity="0.65"/>' },
   shelter: { tone: 'state', kind: 'gift', glyph: '<rect x="10.4" y="5" width="3.2" height="14" rx="1.6" fill="currentColor"/><rect x="5" y="10.4" width="14" height="3.2" rx="1.6" fill="currentColor"/>' },
   nest: { tone: 'danger', kind: 'danger', glyph: '<circle cx="12" cy="12" r="6.4" stroke="currentColor" stroke-width="2.4" fill="none"/>' },

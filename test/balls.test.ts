@@ -39,7 +39,7 @@ describe('the ball table', () => {
     expect(sim.ballKind).toBe('standard');
     expect(sim.ball.speed).toBe(CONFIG.balls.standard.speed);
     expect(sim.ball.cap).toBe(CONFIG.balls.standard.cap);
-    expect(sim.ball.vs).toEqual({ walker: 1, runner: 1, brute: 1 });
+    expect(sim.ball.vs).toEqual({ walker: 1, runner: 1, brute: 1, warden: 1 });
   });
 
   it('every row keeps the bounds a board relies on', () => {

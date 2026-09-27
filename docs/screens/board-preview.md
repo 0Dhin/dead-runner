@@ -3,7 +3,7 @@ kind: screen
 title: The board preview — W6
 status: current
 updated: 2026-09-26
-verified: 4ca358a3cd
+verified: 64d37d0ea5
 figma: W6
 source:
   - src/ui/screens/night.ts#nodePreview

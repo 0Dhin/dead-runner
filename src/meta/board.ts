@@ -3,19 +3,19 @@
 // spends it; a new kind of board is a new shape row.
 // See docs/systems/night-and-board.md.
 
-import { CONFIG, dreadOf, type BallGood, type BallKind, type BoardLayout, type BoardShape, type EncounterDef, type PushShape, type SceneKind, type SpecialKind, type WaveDef, type ZombieType } from '../config.ts';
+import { CONFIG, dreadOf, type BallGood, type BallKind, type BoardLayout, type BoardShape, type EncounterDef, type LaneBlockDef, type PushShape, type SceneKind, type SpecialKind, type WaveDef, type ZombieType } from '../config.ts';
 import { Prng } from '../sim/prng.ts';
 import type { NightNode } from './night.ts';
 import { clamp } from '../math.ts';
 
 /** most expensive first, which is how a push is spent, so a rounding error
  *  never turns a heavy board into a walker board */
-const ORDER: ZombieType[] = ['brute', 'runner', 'walker'];
+const ORDER: ZombieType[] = ['warden', 'brute', 'runner', 'walker'];
 
 type Counts = Record<ZombieType, number>;
 
-const none = (): Counts => ({ walker: 0, runner: 0, brute: 0 });
-const total = (c: Counts): number => c.walker + c.runner + c.brute;
+const none = (): Counts => ({ walker: 0, runner: 0, brute: 0, warden: 0 });
+const total = (c: Counts): number => c.walker + c.runner + c.brute + c.warden;
 
 /** a push's budget as bodies; returns the remainder, carried to the next */
 function spend(points: number, mix: PushShape['mix'], out: Counts): number {
@@ -86,11 +86,34 @@ export function pinSpecial(kind: SpecialKind | null): void {
 }
 
 /** the place's one rule as a hazard (`SceneDef.lane`), on every board there */
-export function laneOf(scene: SceneKind): Pick<EncounterDef, 'gap' | 'trip' | 'hazardLine'> {
+export function laneOf(scene: SceneKind): Pick<EncounterDef, 'gap' | 'trip' | 'blocks' | 'hazardLine'> {
   const lane = CONFIG.scenes[scene].lane;
   return lane
-    ? { ...(lane.gap ? { gap: { ...lane.gap } } : {}), ...(lane.trip ? { trip: { ...lane.trip } } : {}), hazardLine: lane.line }
+    ? {
+      ...(lane.gap ? { gap: { ...lane.gap } } : {}),
+      ...(lane.trip ? { trip: { ...lane.trip } } : {}),
+      ...(lane.blocks ? { blocks: lane.blocks.map((b) => ({ ...b })) } : {}),
+      hazardLine: lane.line,
+    }
     : {};
+}
+
+/** does a layout stand clear of the place's own blocks, wherever its jitter
+ *  may slide it, and fit the sim's slots beside them */
+function besideLane(l: BoardLayout, own: readonly LaneBlockDef[]): boolean {
+  if (own.length === 0) return true;
+  const HZ = CONFIG.board.hazard;
+  if (own.length + (l.blocks?.length ?? 0) > HZ.maxBlocks) return false;
+  // the slide is one offset in x and y both, so up to √2 of it
+  const slide = (l.jitter ?? 0) * 1.42 + 0.2;
+  for (const m of own) {
+    for (const hb of l.blocks ?? []) if (Math.hypot(hb.x - m.x, hb.y - m.y) < hb.r + m.r + slide) return false;
+    for (const bar of l.bars ?? []) {
+      const inX = m.x + m.r > bar.x0 - slide && m.x - m.r < bar.x1 + slide;
+      if (inX && Math.abs(bar.y - m.y) < HZ.barHalf + m.r + slide) return false;
+    }
+  }
+  return true;
 }
 
 /** what a special writes onto an encounter; exported so a pinned board
@@ -107,11 +130,11 @@ export function specialOf(kind: SpecialKind): Pick<EncounterDef, 'special' | 'sk
 
 /** one layout row, weighted within the threat band; drawn after the shape,
  *  so a new layout moves no board's horde */
-function layoutFor(node: NightNode, r: Prng): BoardLayout {
+function layoutFor(node: NightNode, r: Prng, own: readonly LaneBlockDef[] = []): BoardLayout {
   // a place with its own rule never draws a gap layout: one open wall is a
-  // rule, two is a sieve
+  // rule, two is a sieve; and nothing is drawn onto the place's own blocks
   const taken = !!CONFIG.scenes[node.scene].lane;
-  const pool = CONFIG.board.layouts.filter((l) => l.minThreat <= node.threat && node.threat <= l.maxThreat && !(taken && l.gap));
+  const pool = CONFIG.board.layouts.filter((l) => l.minThreat <= node.threat && node.threat <= l.maxThreat && !(taken && l.gap) && besideLane(l, own));
   if (pool.length === 0) return CONFIG.board.layouts[0];
   let total = 0;
   for (const l of pool) total += l.weight;
@@ -138,7 +161,8 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
   const seed = boardSeed(runSeed, node);
   const r = new Prng(seed);
   const shape = shapeFor(node, r);
-  const layout = layoutFor(node, r);
+  const lane = laneOf(node.scene);
+  const layout = layoutFor(node, r, lane.blocks ?? []);
   // a gap layout's own threat is rebated off the body budget: a gap board
   // walks in lighter, not harder-plus-a-hole
   const spent = Math.max(0.5, node.threat - (layout.threat ?? 0));
@@ -154,11 +178,13 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
   const j = layout.jitter ?? 0;
   const jx = j ? (r.next() - 0.5) * 2 * j : 0;
   const jy = j ? (r.next() - 0.5) * 2 * j : 0;
-  const blocks = layout.blocks?.map((hb) => ({
+  // the place's own blocks first, unslid, then the layout's
+  const drawn = layout.blocks?.map((hb) => ({
     ...hb,
     x: clamp(hb.x + jx, HZ.wallClear + hb.r, CONFIG.arena.w - HZ.wallClear - hb.r),
     y: clamp(hb.y + jy, HZ.yMin, HZ.yMax),
-  }));
+  })) ?? [];
+  const blocks = lane.blocks || drawn.length ? [...(lane.blocks ?? []), ...drawn] : undefined;
   const bars = layout.bars?.map((bar) => ({ ...bar, y: clamp(bar.y + jy, HZ.yMin, HZ.yMax) }));
 
   // the live pool caps the crowd, never the board: a streaming board is
@@ -168,7 +194,6 @@ export function boardFor(runSeed: number, node: NightNode): EncounterDef {
     : Math.min(CONFIG.pools.zombies, Math.round((horde?.cap ?? B.maxBodies) * (D.cap / CONFIG.difficulty.easy.cap)));
   const counts = spendShape(shape, budget, cap, leansOf(node));
 
-  const lane = laneOf(node.scene);
   const lines = [lane.hazardLine, layout.line].filter((l): l is string => !!l);
   return {
     name: CONFIG.night.types[node.type].label,
@@ -266,6 +291,7 @@ export function siegeBoard(runSeed: number, node: NightNode): EncounterDef {
     feed: (k) => siegeWave(seed, node, k),
     ...(lane.gap ? { gap: lane.gap } : {}),
     ...(lane.trip ? { trip: lane.trip } : {}),
+    ...(lane.blocks ? { blocks: lane.blocks } : {}),
     ...(lane.hazardLine ? { hazardLine: lane.hazardLine } : {}),
   };
 }

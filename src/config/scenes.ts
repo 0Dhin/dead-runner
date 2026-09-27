@@ -1,12 +1,12 @@
-import type { TripDef, WallGapDef } from './board.ts';
+import type { LaneBlockDef, TripDef, WallGapDef } from './board.ts';
 import type { SkyDef } from './sky.ts';
 import { ARENA_H, CORRIDOR } from './units.ts';
 import type { Range } from './units.ts';
 
-/** The places a board is set in. The temple stays last: `campaignSeed`
+/** The places a board is set in. A new place goes LAST: `campaignSeed`
  *  hashes a place's index, so a row added earlier re-seeds every tuned
  *  level. Display order is `placeOrder`'s, never this list's. */
-export type SceneKind = 'street' | 'park' | 'illuminati';
+export type SceneKind = 'street' | 'park' | 'illuminati' | 'carpark';
 
 /** Every prop the set can stand up. The box lists are `render/set/props.ts`. */
 export type PropKind =
@@ -22,7 +22,9 @@ export type PropKind =
   | 'tree' | 'poplar' | 'treebare' | 'treefar' | 'bush' | 'hedge' | 'bandstand' | 'fountain' | 'flowerbed' | 'tent' | 'cot' | 'noticeboard'
   | 'gate' | 'obelisk' | 'tuft' | 'leaves'
   // the temple: a floor in the void, and what stands on it
-  | 'ledge' | 'templeborder' | 'templepaving' | 'templerail' | 'pillarsun' | 'pillarmoon' | 'column' | 'brazier' | 'templedoor';
+  | 'ledge' | 'templeborder' | 'templepaving' | 'templerail' | 'pillarsun' | 'pillarmoon' | 'column' | 'brazier' | 'templedoor'
+  // the car park: the deck's bays, its masts and edge, the ramp and what was left on the apron
+  | 'parked' | 'trolleybay' | 'planter' | 'mast' | 'parapet' | 'rampwall' | 'exitsign' | 'stairdrum' | 'paystation' | 'boomhouse' | 'trolley';
 
 /** A tilt on a `place` or `repeat`: pitch about x and roll about z, radians,
  *  and/or a random pitch up to `lean` — along the lane, never across it, so
@@ -56,8 +58,10 @@ export type DressRule =
    *  frame (x across, z along, before its yaw), each with a chance */
   | (Range & { rule: 'cluster'; anchor: PropKind; around: { kind: PropKind; at: [number, number]; yaw?: number; chance?: number }[]; count: number; band: [number, number]; side?: 'left' | 'right' })
   /** low fronts behind the pavement. From this camera a building is mostly
-   *  its roof: `roofPaints`, a parapet, and `roof` clutter per square unit */
-  | (Range & { rule: 'facade'; setback: number; depth: number; width: [number, number]; height: [number, number]; paints: number[]; litChance: number; roofPaints: number[]; roof: PropKind[]; roofDensity: number })
+   *  its roof: `roofPaints`, a parapet, and `roof` clutter per square unit.
+   *  `base` is where their feet stand, below the road for a city seen from
+   *  a deck above it */
+  | (Range & { rule: 'facade'; setback: number; depth: number; base?: number; width: [number, number]; height: [number, number]; paints: number[]; litChance: number; roofPaints: number[]; roof: PropKind[]; roofDensity: number })
   /** the junction: fronts across the lane at `at`, facing the player, so the
    *  street is never seen ending. No roof clutter: it is a silhouette. */
   | { rule: 'crossing'; at: number; reach: number; depth: number; width: [number, number]; height: [number, number]; paints: number[]; litChance: number; roofPaints: number[] };
@@ -101,9 +105,10 @@ export interface SceneDef {
   rule: string;
   story: string;
   /** the rule itself, as a hazard row merged onto every board here
-   *  (`laneOf` in `meta/board.ts`): an open `gap`, and a `trip` stretch a
-   *  body goes over but the ball rebounds off. `line` is the preview's. */
-  lane?: { gap?: WallGapDef; trip?: TripDef; line: string };
+   *  (`laneOf` in `meta/board.ts`): an open `gap`, a `trip` stretch a body
+   *  goes over but the ball rebounds off, and `blocks` that stand in the lane
+   *  on every board (a layout's are drawn beside them). `line` is the preview's. */
+  lane?: { gap?: WallGapDef; trip?: TripDef; blocks?: LaneBlockDef[]; line: string };
   /** how much horde: `budget` × the threat's, `cap` at once (under the live
    *  pool), and `pace` stretching every arrival (`test/park.test.ts`) */
   horde?: { budget: number; cap: number; pace: number };
@@ -423,6 +428,87 @@ export const SCENES: Record<SceneKind, SceneDef> = {
       { rule: 'repeat', kind: 'column', x: 9.75, from: ARENA_H + 4.0, to: ARENA_H + CORRIDOR - 3.0, every: 2.9 },
       // the door the horde comes through; only a wide screen sees this far
       { rule: 'place', kind: 'templedoor', x: 4.5, y: ARENA_H + CORRIDOR - 2 },
+    ],
+  },
+  // The Car Park: the top deck of a multi-storey, the aisle the lane and the
+  // bays either side of it. Cars nosed in to the aisle are what the ball
+  // hits; the deck runs to a parapet with the city below it; the horde comes
+  // up the ramp at the far end. Two lamp masts stand in the aisle — the
+  // place's rule (`lane.blocks`). No ceiling: this camera sits above one.
+  carpark: {
+    name: 'The Car Park',
+    rule: 'Two lamp masts stand in the lane. A straight shot up either side comes back off one.',
+    story: 'The top deck. Everyone who drove up here left on foot, and the cordon that held the ramp did not hold. They come up out of the dark below, and the ones in front still carry the shields.',
+    lane: {
+      // the collars are the circles; the poles are real lights over the lane
+      blocks: [
+        { x: 2.2, y: 10.5, r: 0.5, prop: 'mast' },
+        { x: 6.8, y: 15.5, r: 0.5, prop: 'mast' },
+      ],
+      line: 'Two lamp masts stand in the lane: a straight shot up either side comes back off one.',
+    },
+    // measured on `npm run levels`: at a pace of 1.7 the frosted Nest cost
+    // the reference two lives on Easy (docs/measurements/levels-bands.md)
+    horde: { budget: 1.1, cap: 60, pace: 2.0 },
+    ground: {
+      // a concrete deck, paler than asphalt, cut by its expansion joints; the
+      // bays and the walkway are the same slab
+      road: 0x5b5d61,
+      pavement: 0x585a5e,
+      gutter: 1.1,
+      // the bays and the walkway out to the parapet
+      pavementWidth: 6.4,
+      pavementHeight: 0,
+      roadGrain: { period: 4, coarse: 0.07, fine: 0.14, specks: 0.02, tint: 0.03, streak: 0.04, lines: 1, lineDepth: 0.22 },
+      macro: { wash: 0.1, washTint: 0.1, pour: 0.03, tracks: 0.22, gutter: 0.06, cracks: 3, crackDepth: 0.12 },
+      pavementGrain: { period: 4, coarse: 0.07, fine: 0.12, specks: 0.02, tint: 0.03, lines: 1, lineDepth: 0.22 },
+    },
+    // LED: cold white, against the sodium of the street below
+    lamp: { color: 0xd8e4ff, gain: 0.9 },
+    // oil, and the tyre arcs of a deck driven every day
+    stains: { count: 18, size: [0.6, 1.6], opacity: 0.5, tracks: 0.3 },
+    life: { rats: 2, bats: true, steam: [], crows: 5 },
+    // receipts and bags, quick on an open deck
+    litter: { count: 16, color: 0xb8b4a6, speed: [0.45, 1.1] },
+    mist: { count: 5, color: 0x3a4250, size: [4, 7], from: ARENA_H - 6, to: ARENA_H + 8 },
+    // the level below's light up the ramp: cold, so the horde walks out of a
+    // glow that is not a fire
+    backlight: { y: ARENA_H + CORRIDOR + 6, height: 4, color: 0x5a6a8a, halo: 9, pool: { y: ARENA_H + 8, radius: 6 } },
+    dress: [
+      { rule: 'repeat', kind: 'dash', x: 4.5, every: 3 },
+      // the line: cars nosed in to the aisle, a trolley bay and a planter where a bay stands empty
+      { rule: 'line', kinds: ['parked', 'parked', 'parked', 'parked', 'trolleybay', 'parked', 'parked', 'planter'], gap: [0, 0.06] },
+      // the walkway's masts behind the bays, real and cold, one stuttering;
+      // the two in the lane are the board's own (`lane.blocks`)
+      { rule: 'repeat', kind: 'mast', x: -5.4, from: 3, every: 7.5, mirror: true, lights: [0, 1, 2, 3, 4], flicker: [3] },
+      // the parapet at the deck's edge; past it, nothing but the city
+      { rule: 'repeat', kind: 'parapet', x: -6.4, every: 2, from: -4, to: ARENA_H + CORRIDOR - 6 },
+      { rule: 'repeat', kind: 'parapet', x: 15.4, every: 2, from: -4, to: ARENA_H + CORRIDOR - 6 },
+      // the way in, on the apron: the pay station, the barrier up, a trolley or two left
+      { rule: 'place', kind: 'paystation', x: -0.7, y: -1.5, yaw: 0.3, light: true },
+      { rule: 'place', kind: 'boomhouse', x: 9.75, y: -1.3, yaw: -0.2 },
+      { rule: 'place', kind: 'trolley', x: 1.4, y: -2.3, yaw: 1.1 },
+      { rule: 'place', kind: 'trolley', x: 7.7, y: -2.7, yaw: -0.7 },
+      // the ramp the horde comes up: its walls flank the mouth, the stair drum beside it
+      { rule: 'place', kind: 'rampwall', x: -0.9, y: ARENA_H + CORRIDOR - 5 },
+      { rule: 'place', kind: 'rampwall', x: 9.9, y: ARENA_H + CORRIDOR - 5, yaw: Math.PI },
+      { rule: 'place', kind: 'exitsign', x: 9.55, y: ARENA_H + CORRIDOR - 8.5, yaw: Math.PI },
+      { rule: 'place', kind: 'stairdrum', x: -4.9, y: ARENA_H + CORRIDOR - 2.5 },
+      // loose, on the walkway and in the bays' far ends
+      { rule: 'scatter', kinds: ['trolley', 'cone'], count: 3, band: [3.6, 4.4], from: 1, to: ARENA_H },
+      { rule: 'scatter', kinds: ['bin', 'cone'], count: 3, band: [3.8, 4.4], from: 0, to: ARENA_H + 6 },
+      // the city, four storeys down: towers past the parapet whose roofs reach
+      // about the deck, lit here and there
+      {
+        rule: 'facade', setback: 9, depth: 9, base: -12, width: [4, 8], height: [7, 17],
+        paints: [0x2b2a30, 0x26292f, 0x2e2b28, 0x22262b, 0x302a2c], litChance: 0.14,
+        roofPaints: [0x2a2a2e, 0x33302c, 0x2c2e30, 0x302c2a], roof: ['rooftop', 'vent', 'tank', 'hatch'], roofDensity: 0.08,
+      },
+      // …and across the far end, beyond the ramp, the roofline the deck looks out over
+      {
+        rule: 'crossing', at: ARENA_H + CORRIDOR + 5, reach: 22, depth: 9, width: [4, 9], height: [4, 12],
+        paints: [0x2b2a30, 0x26292f, 0x2e2b28, 0x22262b, 0x302a2c], litChance: 0.1, roofPaints: [0x2a2a2e, 0x33302c, 0x2c2e30],
+      },
     ],
   },
 };

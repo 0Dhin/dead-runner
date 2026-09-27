@@ -149,7 +149,7 @@ describe('the board generator', () => {
     // Brutes node at a mid-night threat spends near half its points on
     // brutes, a Nest near half on runners, and a plain Horde leans on
     // neither
-    const share = (type: 'brutes' | 'nest' | 'horde', kind: 'brute' | 'runner'): number => {
+    const share = (type: 'brutes' | 'nest' | 'cordon' | 'horde', kind: 'brute' | 'runner' | 'warden'): number => {
       let of = 0;
       let all = 0;
       SEEDS.forEach((seed, i) => {
@@ -164,6 +164,9 @@ describe('the board generator', () => {
     };
     expect(share('brutes', 'brute')).toBeGreaterThan(0.4);
     expect(share('nest', 'runner')).toBeGreaterThan(0.45);
+    // a Cordon is wardens, and no shape spends on them otherwise
+    expect(share('cordon', 'warden')).toBeGreaterThan(0.4);
+    expect(share('horde', 'warden')).toBe(0);
     // …and a Horde is the horde as it comes: well short of either
     expect(share('horde', 'brute')).toBeLessThan(share('brutes', 'brute') / 2);
     expect(share('horde', 'runner')).toBeLessThan(share('nest', 'runner') * 0.8);

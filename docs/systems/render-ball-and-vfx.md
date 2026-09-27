@@ -3,7 +3,7 @@ kind: system
 title: The ball rig, the drops and the vfx
 status: current
 updated: 2026-09-26
-verified: 89a76b771b
+verified: ab544a9d74
 source:
   - src/render/ball.ts
   - src/render/lift.ts
@@ -91,7 +91,8 @@ Every screen draws the same shape (`dropArt`).
 - **Who fires what**: the rig its wake; the view a body alight (a warm pool
   in the road is most of what makes fire read as light), chilled, burned or
   falling into the void; `fx.ts` the events — a kill's spray and ichor fan
-  (the Frost's shatters), a blast staged in three fast beats and two slow
+  (the Frost's shatters), a shield rung (`guard`: the shield's chips and a
+  hard white ring, no gore, more as it goes), a blast staged in three fast beats and two slow
   ones, the Arc's bolt, a ball lost as a ring WHERE it left (amber for the
   steps, red for a life), what a shield throws on a catch (`PaddleDef.fx`;
   a wooden one's `vfx.splinters` are sprites, since a lit chip facing this

@@ -27,6 +27,7 @@ const RECORDED: Record<number, number> = {
   7: 0x792dbd12,
   8: 0x7c35d4ce,
   9: 0xafbad8cb,
+  10: 0x753fcb9b,
 };
 
 /** a bag played through: switched at the serve, a rally played by `follow`

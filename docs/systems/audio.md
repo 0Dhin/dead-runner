@@ -3,7 +3,7 @@ kind: system
 title: The sound
 status: current
 updated: 2026-09-26
-verified: ca48079008
+verified: 47574f3849
 source:
   - src/audio/audio.ts
   - src/audio/plan.ts
@@ -84,6 +84,8 @@ or one the planner resolves itself:
 - a WALL or HAZARD asks the set what stands there (`Surfaces`, off the
   dressing — [the set](render-set.md)) and plays its `PROP_VOICES` row;
   concrete is what nothing is;
+- a GUARD — the ball off a warden's shield ([horde](horde.md)) — plays
+  `guardHit`, polycarbonate: a contact like a hit, the ball row's note over it;
 - an ARC hop lands a scale step up and a little late, so a chain is a run;
 - `enter` and `commit` resolve through `THROATS` by body: a walker walking
   in is never heard, a body at the line moans a third of the time, a brute
