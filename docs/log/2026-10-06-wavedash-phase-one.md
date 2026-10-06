@@ -54,9 +54,15 @@ standings stronger than the host's own boards; the purchase already a seam.
   the four places are the game. The Underpass and the Rooftop stay in
   [the roadmap](2026-09-roadmap.md) as history.
 
-The sim was untouched. Nothing was run on Wavedash itself: the CLI's
-sign-in and `wavedash init` are the user's, and the first playtest build is
-what answers the questions a page cannot.
+The sim was untouched. The CLI's browser sign-in does not work from the
+session's shell and `wavedash init` is interactive, so the project made in
+the portal ("Zombie Breakout", slug `zombie-breakout`) was named in
+`wavedash.toml` by hand and build 1 pushed from the terminal. On the
+playtest page the host's loader lifted on the title and Play ran the
+Street on the wide tier. The frame's host was
+`mx78h8zrkq7sv36y0x42g152698fr9h9-7864a641-752d53fe.builds.wavedashcdn.com`,
+neither the game's id nor the build's; whether its hash is the build's is
+what a second build tells. Its `allow` list grants `orientation-lock`.
 
 ## Still to answer on a phone, before the next phase
 
