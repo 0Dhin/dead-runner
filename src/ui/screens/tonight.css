@@ -24,8 +24,3 @@
 .tn-dread__text { display: flex; flex-direction: column; min-width: 0; }
 .tn-dread__name { color: var(--danger); }
 .tn-dock__acts { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
-
-/* the places still to come, on the one card that stands for all of them */
-.tn-coming { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; }
-.tn-coming__name { color: var(--label-secondary); }
-.tn-coming__rule { margin-top: 2px; color: var(--label-tertiary); }

@@ -2,8 +2,8 @@
 kind: screen
 title: A place — W19, and its level sheet
 status: current
-updated: 2026-09-26
-verified: 46f35c6492
+updated: 2026-10-06
+verified: a7169c83c2
 figma: W19
 source:
   - src/ui/screens/place.ts#placePage

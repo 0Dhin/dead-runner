@@ -28,7 +28,7 @@ const REVEAL_MS = 650;
 const TIER_NAMES = TIERS.map((t) => CONFIG.difficulty[t].name);
 
 interface Slot {
-  place: SceneKind | null;
+  place: SceneKind;
   name: string;
   card: Poster;
 }
@@ -128,35 +128,13 @@ export function tonight(c: Between): Screen {
       : { ...face, corner: lockChip('Full game'), fact: IN_FULL_GAME, shut: true, onTap: () => c.shell.push(() => unlockSheet(c)), label: `${def.name} is in the full game` };
   };
   const placeSlot = (k: SceneKind): Slot => ({ place: k, name: CONFIG.scenes[k].name, card: poster(posterOf(k)) });
-  /** …and one card for the places still to be built, not one each */
-  const comingSlot = (): Slot => {
-    const coming = CONFIG.night.coming;
-    const first = coming[0];
-    return {
-      place: null,
-      name: 'Still to come',
-      card: poster({
-        art: null,
-        eyebrow: 'Coming soon',
-        title: 'Still to come',
-        middle: el('ol', 'tn-coming', ...coming.map((p) => el('li', 'tn-coming__row',
-          el('div', { class: 'tn-coming__name t-title-3', text: p.name }),
-          el('div', { class: 'tn-coming__rule t-footnote', text: p.rule }),
-        ))),
-        fact: c.profile.full && first ? `Beat ${first.after} to open ${first.name}.` : `${IN_FULL_GAME}.`,
-        empty: true,
-      }),
-    };
-  };
 
-  const slots: Slot[] = waiting
-    ? [placeSlot(place)]
-    : [...placeOrder().map(placeSlot), ...(CONFIG.night.coming.length ? [comingSlot()] : [])];
+  const slots: Slot[] = waiting ? [placeSlot(place)] : placeOrder().map(placeSlot);
   const start = Math.max(0, slots.findIndex((s) => s.place === place));
   // the Lodge's day, asked for whenever it is not known and the card can be
   // chosen; the card rewrites its foot when the server answers
-  const lodge = slots.find((s) => s.place && isSiege(s.place) && placeOpen(c.profile, s.place) && !(waiting && s.place === place));
-  if (c.standings.on && lodge?.place) {
+  const lodge = slots.find((s) => isSiege(s.place) && placeOpen(c.profile, s.place) && !(waiting && s.place === place));
+  if (c.standings.on && lodge) {
     const k = lodge.place;
     const today = dayIndex();
     const days = played(c, k) ? [today, today - 1] : [today];
@@ -191,7 +169,7 @@ export function tonight(c: Between): Screen {
     text: 'Play', style: 'filled', role: 'primary', onTap: () => { flush(); c.onPlay(); },
   });
 
-  function drawDock(k: SceneKind | null): void {
+  function drawDock(k: SceneKind): void {
     if (waiting) {
       const siege = isSiege(place);
       fill(ctl, siege ? todaysKit() : tierPicker(TIERS.map((_, i) => i)));
@@ -200,12 +178,6 @@ export function tonight(c: Between): Screen {
         button({ text: 'Continue', style: 'filled', role: 'primary', onTap: c.onContinue }),
         button({ text: siege ? END_RUN : 'Give up the night', style: 'destructive', onTap: c.onGiveUp }),
       );
-      return;
-    }
-    if (!k) {
-      fill(ctl);
-      note.textContent = 'More places are on the way.';
-      fill(acts, button({ text: 'Coming soon', style: 'gray', disabled: true }));
       return;
     }
     const name = CONFIG.scenes[k].name;
@@ -262,8 +234,8 @@ export function tonight(c: Between): Screen {
   let yesterday: (Node | null)[] | null = null;
   const below = el('div', 'bt-part');
   let tallest = 0;
-  function drawBelow(k: SceneKind | null): void {
-    const lodgeDay = k !== null && isSiege(k) && placeOpen(c.profile, k) && c.standings.on && !waiting;
+  function drawBelow(k: SceneKind): void {
+    const lodgeDay = isSiege(k) && placeOpen(c.profile, k) && c.standings.on && !waiting;
     const kids = lodgeDay ? (yesterday ??= yesterdaySection(c, 'tonight')) : dailies;
     if (below.isConnected) {
       tallest = Math.max(tallest, below.offsetHeight);
@@ -284,7 +256,7 @@ export function tonight(c: Between): Screen {
       const k = slots[i].place;
       // a card at rest is the choice, if it can be played; a shut card is
       // looked at, never chosen
-      if (k && k !== place && placeOpen(c.profile, k)) {
+      if (k !== place && placeOpen(c.profile, k)) {
         place = k;
         tier = chosenTier(c.profile, k);
         choose(place, tier);

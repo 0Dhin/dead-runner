@@ -2,8 +2,8 @@
 kind: instrument
 title: api:smoke — the standings' server, end to end, against a local database
 status: current
-updated: 2026-09-24
-verified: b948f6d57e
+updated: 2026-10-06
+verified: 63fd6efe3e
 command: npm run api:smoke
 source:
   - scripts/api-smoke.ts

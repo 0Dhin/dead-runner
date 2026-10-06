@@ -15,14 +15,14 @@
 import { TOP, TOP_MAX } from '../src/meta/protocol.ts';
 import { SIM_VERSION } from '../src/sim/version.ts';
 import type { Env } from './env.ts';
-import { address, corsFor, fail, ok, withCors } from './http.ts';
+import { CORP, address, corsFor, fail, ok, withCors } from './http.ts';
 import { send, standings } from './lodge.ts';
 import { card, join, leave, rename, report, who } from './players.ts';
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const cors = corsFor(req, env);
-    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, ...CORP } });
     try {
       return withCors(await route(req, env), cors);
     } catch (e) {

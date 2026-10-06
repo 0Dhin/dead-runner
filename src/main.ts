@@ -53,6 +53,7 @@ import { hhmm } from './ui/format.ts';
 import { createInput } from './input/input.ts';
 import { createAudio } from './audio/audio.ts';
 import { enterDisplayNow, onHidden } from './app/display.ts';
+import { host } from './app/host.ts';
 import { fatal, installErrorTraps } from './app/errors.ts';
 import { installDev } from './app/dev.ts';
 import { $ } from './app/dom.ts';
@@ -1173,6 +1174,8 @@ stage.renderer.compileAsync(stage.scene, stage.camera)
 if (standings.on) window.setTimeout(() => void standings.flush(), 4000);
 if (P.play) newRun();
 else screens.show('title', view0());
+// the game is up: a host lifts its loading screen now, not a frame sooner
+host.ready();
 
 // ── debug handle: the harnesses drive the game through this ─────────────────
 // Dev server only (`import.meta.env.DEV` folds it out of the bundle): shipped,

@@ -869,7 +869,6 @@ button.k-tile:active { opacity: 0.72; }
 .k-poster__fact--plain { color: var(--label-secondary); }
 .k-poster__fact--tint { color: var(--tint); }
 .k-poster__fact--gold { color: var(--gold); }
-.k-poster__middle { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 18px; }
 /* a chip on a picture brings its own ground: 8 % fill is nothing over a lamp */
 .k-poster .k-chip {
   background: var(--bg-material);
@@ -882,9 +881,6 @@ button.k-tile:active { opacity: 0.72; }
 /* shut: the place shown as itself, dark and drained */
 .k-poster.is-shut .k-poster__art { filter: grayscale(0.8) brightness(0.42); }
 .k-poster.is-shut .k-poster__title { color: var(--label-secondary); }
-/* empty: a place not built gets the start menu's murk */
-.k-poster.is-empty { background: linear-gradient(180deg, var(--murk), var(--bg-card) 70%); }
-.k-poster.is-empty .k-poster__scrim { display: none; }
 .k-poster__hit {
   position: absolute;
   inset: 0;

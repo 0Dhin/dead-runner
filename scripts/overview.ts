@@ -173,9 +173,6 @@ export function overview(): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
     placesBottom = Math.max(placesBottom, card.y + card.height);
   });
   edge('place-street', 'right', 'place-park', 'left');
-  const comingX = PAD + 2 * (posterW + 40);
-  text('place-coming', comingX, y, posterW, ['### Still to come', ...C.night.coming.map((c) => `**${c.name}** — ${c.rule}`)].join('\n\n'));
-  edge('place-park', 'right', 'place-coming', 'left');
 
   // the difficulty ladder, then the board kinds and the specials
   const ladderX = PAD + 4 * (posterW + 40) + 40;

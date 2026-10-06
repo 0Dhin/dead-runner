@@ -43,7 +43,7 @@ describe('the park is a row', () => {
     expect(PARK.story.length).toBeGreaterThan(0);
   });
 
-  it('opens by beating the Street, keeps a shorter clock of its own, and is no longer coming', () => {
+  it('opens by beating the Street and keeps a shorter clock of its own', () => {
     // the chain, not a feat: a place opens when the place before it has been
     // beaten on Easy, so the map is a ladder with a visible next rung
     expect(CONFIG.unlocks.park?.after).toBe('street');
@@ -51,7 +51,6 @@ describe('the park is a row', () => {
     // street's ten
     expect(clockOf('park')).toEqual({ from: 23, span: 6 });
     expect(clockOf('park').span).toBeLessThan(CONFIG.night.span);
-    expect(CONFIG.night.coming.some((p) => p.name === PARK.name)).toBe(false);
   });
 
   it('every board generated there carries the rule, and never a second gap', () => {

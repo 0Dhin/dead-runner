@@ -66,7 +66,8 @@
 
   "vars": {
     // who may call it from a browser: the site, a dev server on any local
-    // port, and the native apps' web views (Capacitor's iOS and Android)
-    "ORIGINS": "https://breakout.dhin.dev,http://localhost:*,http://127.0.0.1:*,http://localhost,capacitor://localhost,https://localhost"
+    // port, the native apps' web views (Capacitor's iOS and Android), and
+    // Wavedash's build frames (`*.` is one label or more; `api/http.ts`)
+    "ORIGINS": "https://breakout.dhin.dev,http://localhost:*,http://127.0.0.1:*,http://localhost,capacitor://localhost,https://localhost,https://*.builds.wavedashcdn.com"
   }
 }

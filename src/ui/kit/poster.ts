@@ -2,8 +2,7 @@
 // photograph fills it; the type sits where the picture is dark, the name at
 // the top and the one sentence at the foot, so the crowd in the middle is
 // never under type. Never outlined, whatever it has earned (the pips and a
-// gold fact say it). `shut` is drawn dark and drained; `empty`, a place not
-// built, gets the murk.
+// gold fact say it). `shut` is drawn dark and drained.
 
 import { el, svg } from '../el.ts';
 
@@ -26,16 +25,14 @@ export interface PosterRank {
 }
 
 export interface PosterOpts {
-  /** the photograph, a live card (`k-live`, the roster's), or null for a
-   *  place not built */
+  /** the photograph, a live card (`k-live`, the roster's), or null where
+   *  there is no picture of it */
   art: string | HTMLElement | null;
   eyebrow: string;
   tone?: PosterTone;
   title: string;
   /** the top-right corner: the pips, or one chip */
   corner?: Node | null;
-  /** what stands in the middle of a card with no picture (`empty`) */
-  middle?: Node | null;
   /** the sentence at the foot, three lines at most */
   line?: string | undefined;
   /** …or in its place, a few places on a day's standings */
@@ -44,7 +41,6 @@ export interface PosterOpts {
   fact?: string | undefined;
   factTone?: PosterTone;
   shut?: boolean;
-  empty?: boolean;
   /** the card's own action, for the card in the middle; a chevron after the
    *  name says there is one */
   onTap?: (() => void) | undefined;
@@ -89,7 +85,7 @@ export function poster(o: PosterOpts): Poster {
   const ranks = el('ol', { class: 'k-poster__ranks t-footnote', 'aria-label': 'Standings' }, ...rankRows(o.ranks));
   ranks.hidden = !o.ranks?.length;
   const card = el('article', {
-    class: `k-poster${o.shut ? ' is-shut' : ''}${o.empty ? ' is-empty' : ''}`,
+    class: `k-poster${o.shut ? ' is-shut' : ''}`,
     ...(o.hero ? {} : { role: 'listitem' }),
   },
     typeof o.art === 'string' ? el('img', {
@@ -112,7 +108,6 @@ export function poster(o: PosterOpts): Poster {
         o.onTap ? svg(18, CHEVRON, { class: 'k-poster__chev' }) : null,
       ),
     ),
-    o.middle ? el('div', 'k-poster__middle', o.middle) : null,
     el('div', 'k-poster__foot', line, ranks, fact),
     // the target is laid over the card, so the type keeps its own layout
     o.onTap ? el('button', {

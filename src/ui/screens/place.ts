@@ -106,19 +106,17 @@ function featOf(p: Profile, place: SceneKind): string {
   return by ? `Beat ${CONFIG.scenes[by.after].name} on Easy to open it` : 'Open from the start';
 }
 
-/** the place this one stands before on the chain: a built one by the unlock
- *  table, else the first still to come that names this one */
+/** the place this one stands before on the chain, by the unlock table */
 function nextAfter(place: SceneKind): string | null {
   const built = PLACES.find((k) => CONFIG.unlocks[k]?.after === place);
-  if (built) return CONFIG.scenes[built].name;
-  return CONFIG.night.coming.find((c) => c.after === CONFIG.scenes[place].name)?.name ?? null;
+  return built ? CONFIG.scenes[built].name : null;
 }
 
 /** where the place stands on the chain, in one footnote */
 function chainLine(p: Profile, place: SceneKind): string {
   if (isSiege(place)) return `${featOf(p, place)}. A board that never ends: the waves climb until you fall, and the score is the point.`;
   const next = nextAfter(place);
-  return `${featOf(p, place)}. Easy opens Medium here${next ? ` and ${next}` : ''}; Medium opens Hard.${next ? '' : ' Nothing stands past it yet.'}`;
+  return `${featOf(p, place)}. Easy opens Medium here${next ? ` and ${next}` : ''}; Medium opens Hard.${next ? '' : ' Nothing stands past it.'}`;
 }
 
 // ── W19 · a place ─────────────────────────────────────────────────────────

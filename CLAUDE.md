@@ -40,6 +40,8 @@ and the argument is a [decision](docs/decisions/).
     sound rendered and measured; `npm run kit`, `npm run logo`,
     `npm run icons`, `npm run lift`.
   - `npm run api:dev` / `api:smoke` / `api:deploy` — the standings' Worker.
+  - `npm run wavedash:dev` — the built game under Wavedash's sandbox; needs
+    the CLI signed in ([host](docs/systems/host-wavedash.md)).
 - Under `npm run dev` only: the dev keys and `window.__zb` (`src/app/dev.ts`),
   and the URL switches — `?place`, `?tier`, `?paddle`, `?ball`, `?unlock`,
   `?free`, `?keep` and the rest. Every switch says whether it SHAPES the run
@@ -86,6 +88,8 @@ the reason.
 - A night is a place at a difficulty and its levels are a table; a night is
   a layered DAG of one or two, a fork is a diamond; a difficulty is zombies.
 - Scrap buys progression in the story and never on a ranked board.
+- The game is all free, on the web and on Wavedash; the one purchase is a
+  seam that sleeps.
 - A survivor carries a shield, a bag and the ball a night opens with; a ball
   is spent when it is lost, never by being played, and switched on the
   shield before a serve; the stash is settled only when a night is banked;
@@ -165,6 +169,9 @@ the reason.
   are two more Workers, shipped by hand; never claim `dhin.dev`; verify by
   content type and retry; a bumped `SIM_VERSION` means `api:deploy` in the
   same breath.
+- The game runs under a host or as its own page, and only `src/app/host.ts`
+  knows which; a host's loading screen lifts on `ready`; the standings'
+  server answers a host's build frames ([host](docs/systems/host-wavedash.md)).
 
 ## Style
 

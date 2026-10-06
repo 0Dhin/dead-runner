@@ -52,7 +52,7 @@ export type {
   WallGapDef, WaveDef,
 } from './config/board.ts';
 export type {
-  CampaignDef, ComingPlace, DifficultyDef, LayerDef, NodeDef, NodeType, Pay,
+  CampaignDef, DifficultyDef, LayerDef, NodeDef, NodeType, Pay,
   RouteDef, SiegeDef, SiegeLaw, SpecialDef, SpecialKind, Tier,
 } from './config/night.ts';
 export type {

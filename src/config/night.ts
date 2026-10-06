@@ -15,15 +15,6 @@ export type NodeType = 'start' | 'horde' | 'brutes' | 'cordon' | 'cache' | 'shel
 
 export type Pay = 'none' | 'perk' | 'find' | 'shield' | 'trade';
 
-/** a place designed and not yet built: what the collection shows locked */
-export interface ComingPlace {
-  name: string;
-  /** its one rule of the lane, in a line */
-  rule: string;
-  /** the place before it in the chain, by name */
-  after: string;
-}
-
 export interface NodeDef {
   label: string;
   /** added to the depth's threat */
@@ -195,12 +186,6 @@ const NODE_ROWS: Record<NodeType, NodeDef> = {
   trader: { label: 'Trader', threat: -0.8, pays: 'trade', against: ['horde', 'brutes', 'cordon', 'nest'] },
 };
 
-/** Places still to come, shown locked in chain order; a built one leaves this list. */
-const COMING: ComingPlace[] = [
-  { name: 'The Underpass', rule: 'The murk closes earlier, so you see less of the road ahead.', after: 'The Car Park' },
-  { name: 'The Rooftop', rule: 'A parapet all round: nothing is lost wide. The horde comes from two edges.', after: 'The Underpass' },
-];
-
 export const NIGHT = {
   /** the canonical night every place's clock sits inside, and the frame the
    *  hour bands, `pastDusk` and the stats dial are stated in */
@@ -232,7 +217,6 @@ export const NIGHT = {
     { name: 'The small hours', from: 4, to: 7 },
     { name: 'Morning', from: 7, to: 10 },
   ],
-  coming: COMING,
   /** scrap by source (docs/systems/economy-and-contracts.md) */
   pay: {
     /** a skipped draft */

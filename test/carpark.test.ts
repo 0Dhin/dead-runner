@@ -33,11 +33,8 @@ describe('the Car Park', () => {
     expect(Math.sign(MASTS[0].x - W / 2)).not.toBe(Math.sign(MASTS[1].x - W / 2));
   });
 
-  it('opens by beating the Park, keeps a clock of its own, and is no longer coming', () => {
+  it('opens by beating the Park and stands last on the chain', () => {
     expect(CONFIG.unlocks[PLACE]?.after).toBe('park');
-    expect(CONFIG.night.coming.some((c) => c.name === CONFIG.scenes[PLACE].name)).toBe(false);
-    // the Underpass still names it as the place before
-    expect(CONFIG.night.coming.some((c) => c.after === CONFIG.scenes[PLACE].name)).toBe(true);
     // a new place goes last: the campaigns before it keep their seeds
     expect(PLACES.indexOf(PLACE)).toBe(PLACES.length - 1);
   });

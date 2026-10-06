@@ -8,6 +8,9 @@ export default defineConfig({
   // port; without one it is Vite's own 5173, as before. Read off globalThis
   // because this config is typechecked with the app's DOM lib, not node's.
   server: { host: true, port: Number((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.PORT) || 5173 },
+  // Relative, so the one build serves at a domain root (Cloudflare) and under
+  // a host's own path (docs/systems/host-wavedash.md).
+  base: './',
   build: {
     // Every browser that can run WebGL 2 + ES modules handles ES2022; lower
     // targets only cost bytes on the devices that can actually play.

@@ -2,8 +2,8 @@
 kind: screen
 title: Tonight — W2
 status: current
-updated: 2026-09-26
-verified: 2c7b72dad1
+updated: 2026-10-06
+verified: 463805a2c7
 figma: W2
 source:
   - src/ui/screens/tonight.ts
@@ -27,8 +27,8 @@ never a cut ([stage](../systems/render-stage-and-camera.md)).
 
 **Top to bottom.**
 - Nav bar: *Tonight*, scrap right.
-- THE DECK: a Poster per place in `placeOrder` and ONE *Still to come*
-  card. A card is the place's PHOTOGRAPH ([posters](../systems/studio-and-art.md)),
+- THE DECK: a Poster per place in `placeOrder`, and nothing promised past
+  them. A card is the place's PHOTOGRAPH ([posters](../systems/studio-and-art.md)),
   the night's shape as its eyebrow (*6 boards a night · 22:00–08:00*), the name, a corner chip (the difficulty
   pips, gold where beaten; *New*, derived, never stored; *Daily*; *Locked*
   or *Full game*), and at the foot the rule — or where your fallen is,
@@ -40,7 +40,7 @@ never a cut ([stage](../systems/render-stage-and-camera.md)).
   the difficulty over its sentence (on Hard with Dread open, *Dread n* and a
   Stepper in the note's own row) and **Play**; a siege's day's kit (the
   day's person, the ball, the shield); a shut
-  place's way in and *Go to …*; *Unlock the full game*; *Coming soon*. WITH
+  place's way in and *Go to …*; *Unlock the full game*. WITH
   A NIGHT WAITING the deck is that night's one card, the difficulty shown
   disabled (a siege's, the day's kit), **Continue** and *Give up the night*
   (a siege's, *End the run*).

@@ -2,6 +2,8 @@
 // portrait lock, requested inside the Play tap, every failure swallowed.
 // iPhone Safari has neither and gets a rotate prompt (CSS) instead.
 
+import { host } from './host.ts';
+
 const isHandheld = (): boolean =>
   typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
@@ -10,9 +12,9 @@ interface OrientationLock { lock?: (o: 'portrait') => Promise<void> }
 /** Call SYNCHRONOUSLY inside a user gesture — an await before it discards the activation. */
 export function enterDisplayNow(): void {
   if (!isHandheld()) return;
-  const el = document.documentElement;
   try {
-    const p = el.requestFullscreen?.({ navigationUI: 'hide' });
+    // a host owns the fullscreen target, so it is asked; the lock is tried either way
+    const p = host.fullscreen() ?? document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
     Promise.resolve(p).then(() => {
       try {
         void (screen.orientation as ScreenOrientation & OrientationLock).lock?.('portrait')?.catch(() => {});

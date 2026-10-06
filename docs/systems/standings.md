@@ -2,8 +2,8 @@
 kind: system
 title: The standings
 status: current
-updated: 2026-09-25
-verified: 6d3a904f04
+updated: 2026-10-06
+verified: 33b281fc24
 source:
   - src/meta/lodge.ts
   - src/meta/protocol.ts
@@ -41,7 +41,9 @@ alone), so no harness sees a network.
   Plain http is refused, a body is abandoned past 512 KB, and the rate
   limits run before a replay is spent. A resend is answered from the first
   without a replay; a run is written in ONE transaction; a rank is counted
-  as the bests above it, an equal score ranked by who set it first.
+  as the bests above it, an equal score ranked by who set it first. Every
+  answer carries `CORP` for a host's isolated frame, and `ORIGINS` takes a
+  starred hostname for the host's build frames ([the host](host-wavedash.md)).
 - **What the database keeps** (`api/migrations/`): `players` (nothing a
   person is), `runs` (every accepted run), `bests` (each player's best on a
   BOARD in a PERIOD — a place's all-time board later is rows, not a table)
@@ -83,5 +85,6 @@ the log is replayed and dropped; a day read is not cached at the edge.
 - Decisions: [a score is what its replay reached](../decisions/2026-09-23-a-score-is-what-its-replay-reached.md) ·
   [the board is the day's](../decisions/2026-09-22-a-siege-is-a-sitting.md) ·
   rejected: [a leaderboard per level](../decisions/2026-09-23-a-leaderboard-per-level.md)
+- Systems: [the host](host-wavedash.md) · [deploy](deploy.md)
 - Log: [standings](../log/2026-09-23-standings.md)
 - Screens: [standings](../screens/standings.md) · [account](../screens/account.md) · [tonight](../screens/tonight.md)

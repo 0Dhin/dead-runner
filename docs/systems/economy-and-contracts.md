@@ -2,7 +2,7 @@
 kind: system
 title: The economy, the contracts and the dailies
 status: current
-updated: 2026-09-25
+updated: 2026-10-06
 verified: 595970ceb2
 source:
   - src/config/economy.ts
@@ -91,6 +91,7 @@ day's kit. The game is free with one purchase, and the purchase is a seam.
   [a price is a band, a beaten campaign pays at a rate](../decisions/2026-09-21-a-price-is-a-band.md) ·
   [the contracts are a hub, dailies are contracts](../decisions/2026-09-15-a-contract-is-derived.md) ·
   [the game is free with one purchase](../decisions/2026-09-22-the-game-is-free-with-one-purchase.md) ·
+  [on Wavedash the game is all free, and the Creator Fund pays](../decisions/2026-10-06-on-wavedash-the-game-is-all-free-and-the-fund-pays.md) ·
   rejected: [scrap for places or difficulties](../decisions/2026-09-18-a-place-opens-by-beating-the-one-before.md) ·
   [a second currency](../decisions/2026-09-21-a-second-currency.md) ·
   [selling a row back](../decisions/2026-09-21-a-price-is-a-band.md)

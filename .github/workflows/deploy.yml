@@ -185,6 +185,43 @@ jobs:
             exit 1
           fi
 
+      # THE WAVEDASH BUILD (docs/systems/host-wavedash.md): the same dist/ is
+      # pushed to Wavedash as a numbered, immutable build. Publishing one is a
+      # hand step (`wavedash publish <id> --yes`), so a push never changes what
+      # players there see. Until the token and `wavedash.toml` exist this WARNS
+      # and skips — a red mark means the site — and once they do, a failed push
+      # is a red mark like any other. The installer and the push are two steps,
+      # as Wavedash's own CI guide has them, so the CLI is on the PATH when it
+      # runs; the commit text never reaches the shell through ${{ }}.
+      - name: Decide whether Wavedash gets this build
+        id: wavedash
+        env:
+          WAVEDASH_TOKEN: ${{ secrets.WAVEDASH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ ! -f wavedash.toml ]; then
+            echo "::warning::no wavedash.toml in the repo — run 'wavedash init' and commit it; nothing was pushed to Wavedash."
+            echo "on=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "${WAVEDASH_TOKEN:-}" ]; then
+            echo "::warning::WAVEDASH_TOKEN is not set on this repository — nothing was pushed to Wavedash."
+            echo "Create one under API Keys in the Developer Portal, then:"
+            echo "  gh secret set WAVEDASH_TOKEN -R 0Dhin/dead-runner < the-token-file"
+            echo "on=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install the Wavedash CLI
+        if: steps.wavedash.outputs.on == 'true'
+        run: curl -fsSL https://wavedash.com/cli/install.sh | sh
+
+      - name: Push the build to Wavedash
+        if: steps.wavedash.outputs.on == 'true'
+        env:
+          WAVEDASH_TOKEN: ${{ secrets.WAVEDASH_TOKEN }}
+          SHA: ${{ github.sha }}
+        run: wavedash build push -m "main $(printf '%s' "$SHA" | cut -c1-7)"
+
       # ── tell Discord what landed ──────────────────────────────────────────
       #
       # Runs whether the pipeline passed or failed: a broken main is the thing

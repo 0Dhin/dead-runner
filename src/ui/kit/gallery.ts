@@ -142,10 +142,10 @@ const app = el('div', 'kit-page',
   })))),
 
   // Tonight's places: one open, the Lodge with its standings at the foot, one
-  // shut behind the chain, one not built
+  // shut behind the chain
   bay('v3 / Deck + Poster', el('div', 'deck-bay', deck({
     label: 'Places',
-    names: ['Open', 'Standings', 'Shut', 'Empty'],
+    names: ['Open', 'Standings', 'Shut'],
     start: 1,
     cards: [
       poster({ art: portrait('places', 'street'), eyebrow: '6 boards · 22:00–08:00', title: 'Halloway Street', corner: chip('New', 'tint'), line: 'The baseline. No tricks in the road — just the horde and the line.', fact: 'Beaten on Easy · best 14,600', factTone: 'gold', onTap: () => {} }).el,
@@ -160,7 +160,6 @@ const app = el('div', 'kit-page',
         onTap: () => {},
       }).el,
       poster({ art: portrait('places', 'park'), eyebrow: '8 boards · 23:00–05:00', title: 'The Park', corner: chip('Locked', 'neutral', icon('lock', 'k-chip__glyph')), line: 'The terrace drops on the left.', fact: 'Beat Halloway Street on Easy to open', shut: true, onTap: () => {} }).el,
-      poster({ art: null, eyebrow: 'Coming soon', title: 'Still to come', line: 'The Car Park, the Underpass and the Rooftop.', empty: true }).el,
     ],
   }).el)),
 
