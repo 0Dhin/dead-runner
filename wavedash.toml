@@ -1,0 +1,5 @@
+# The Wavedash project (docs/systems/host-wavedash.md): `wavedash build push`
+# uploads `dist/` as a numbered build; publishing one is a hand step.
+game_id = "j9739grgv8ww5c0379eawvypss8fr4qz"
+upload_dir = "./dist"
+entrypoint = "index.html"
