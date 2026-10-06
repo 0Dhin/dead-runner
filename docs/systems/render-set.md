@@ -2,8 +2,8 @@
 kind: system
 title: The set — scenes and the dressing
 status: current
-updated: 2026-09-26
-verified: 52457394ac
+updated: 2026-09-27
+verified: 7b053a57a7
 source:
   - src/render/set/dress.ts
   - src/render/set/props.ts
@@ -107,8 +107,11 @@ story ([decision](../decisions/2026-09-13-a-scene-changes-the-set-never-the-game
 - **Life** (`life.ts`): rats on the inner pavement edge of the far half,
   bats in the dark hours, crows on the barricade, steam, two lit windows.
   Nothing collides or writes back, nothing borrows a drop's motion
-  signature, and the one thing life reads is the balls' light — a glow
-  bolts a rat, a blow flushes the crows.
+  signature, and what life reads is the balls' light — a glow bolts a
+  rat, a blow flushes the crows — and the horde's first `enter`: the
+  place's `life.rush` rats pour down the lane from where that body walks
+  on and peel off for the gutters before the shield, drawn bigger and
+  paler than the pavement's so the phone can see them.
 - **The set answers the ball** (`react.ts`): a hazard struck is its own
   event and a wall is what stands there. Per piece, a SPRING about its foot
   away from the blow, a THROW of debris, a LIGHT, a BLINK (a car's

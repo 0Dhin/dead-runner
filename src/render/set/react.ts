@@ -70,6 +70,8 @@ export function createReact(host: ReactHost, say: Say): React {
   const { D, slot } = host;
   const P = D.pieces;
   let time = 0;
+  /** the rats have run for this board: they go ahead of its first body */
+  let rushed = false;
   const restUntil = new Float32Array(PIECE_CAP);
   const threwAt = new Float32Array(PIECE_CAP);
   const alarmUntil = new Float32Array(PIECE_CAP);
@@ -105,6 +107,7 @@ export function createReact(host: ReactHost, say: Say): React {
     A.n = 0;
     U.n = 0;
     time = 0;
+    rushed = false;
     restUntil.fill(0);
     threwAt.fill(-1);
     alarmUntil.fill(-1);
@@ -233,6 +236,9 @@ export function createReact(host: ReactHost, say: Say): React {
     for (let i = 0; i < sim.eventCount; i++) {
       const e = sim.events[i];
       switch (e.kind) {
+        case 'enter':
+          if (!rushed) { rushed = true; host.life.rush(e.x); }
+          break;
         case 'hazard': {
           const k = pieceOfHazard(e.value, e.x, e.y);
           if (k < 0) break;

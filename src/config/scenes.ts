@@ -142,6 +142,8 @@ export interface SceneDef {
   life: {
     rats: number; bats: boolean; steam: [number, number][];
     crows: number;
+    /** rats that pour down the lane ahead of the horde as its first body walks on */
+    rush: number;
   };
   /** scraps skittering up the lane on the wind */
   litter: { count: number; color: number; speed: [number, number] } | null;
@@ -184,7 +186,7 @@ export const SCENES: Record<SceneKind, SceneDef> = {
     lamp: { color: 0xffa040, gain: 1.0 },
     // tracks are in the road macro; decals would double-darken them
     stains: { count: 14, size: [1.0, 2.4], opacity: 0.55, tracks: 0 },
-    life: { rats: 5, bats: true, steam: [[-0.55, 8.0], [9.55, 19.5]], crows: 5 },
+    life: { rats: 5, bats: true, steam: [[-0.55, 8.0], [9.55, 19.5]], crows: 5, rush: 32 },
     litter: { count: 14, color: 0x8f8a7a, speed: [0.35, 0.9] },
     mist: { count: 9, color: 0x6a5238, size: [4, 8], from: ARENA_H - 8, to: ARENA_H + 8 },
     // behind the junction, so only its skirt reaches the frame and the far
@@ -272,7 +274,7 @@ export const SCENES: Record<SceneKind, SceneDef> = {
     // mercury globes, cold green-white against the street's sodium and the fire
     lamp: { color: 0xcfe9c4, gain: 0.85 },
     stains: { count: 6, size: [1.0, 2.0], opacity: 0.4, tracks: 0 },
-    life: { rats: 2, bats: true, steam: [], crows: 4 },
+    life: { rats: 2, bats: true, steam: [], crows: 4, rush: 28 },
     // leaves on the wind, not scraps
     litter: { count: 22, color: 0x7a5828, speed: [0.25, 0.7] },
     mist: { count: 10, color: 0x4a5a48, size: [4, 8], from: ARENA_H - 8, to: ARENA_H + 8 },
@@ -377,7 +379,7 @@ export const SCENES: Record<SceneKind, SceneDef> = {
     // brazier gold: the warm light against a cold sky
     lamp: { color: 0xffb860, gain: 0.85, fire: true },
     stains: { count: 0, size: [1, 1], opacity: 0, tracks: 0 },
-    life: { rats: 0, bats: false, steam: [], crows: 0 },
+    life: { rats: 0, bats: false, steam: [], crows: 0, rush: 0 },
     litter: null,
     // cold motes over the floor, the whole way
     mist: { count: 8, color: 0x3a3c66, size: [3.5, 6], from: -2, to: ARENA_H + 6 },
@@ -467,7 +469,7 @@ export const SCENES: Record<SceneKind, SceneDef> = {
     lamp: { color: 0xd8e4ff, gain: 0.9 },
     // oil, and the tyre arcs of a deck driven every day
     stains: { count: 18, size: [0.6, 1.6], opacity: 0.5, tracks: 0.3 },
-    life: { rats: 2, bats: true, steam: [], crows: 5 },
+    life: { rats: 2, bats: true, steam: [], crows: 5, rush: 26 },
     // receipts and bags, quick on an open deck
     litter: { count: 16, color: 0xb8b4a6, speed: [0.45, 1.1] },
     mist: { count: 5, color: 0x3a4250, size: [4, 7], from: ARENA_H - 6, to: ARENA_H + 8 },
@@ -613,6 +615,12 @@ export const SET = {
     },
     /** a rat put out of a dumpster or a bin: a dash to the nearer gutter */
     flee: { speed: [3.4, 4.6] },
+    /** the rush ahead of the horde: let out over `over` s within `spread` of
+     *  where the first body walks on, from `from` up the lane, flat out at
+     *  `speed` u/s, peeling for the nearer gutter below `peel`, `turn` rad/s.
+     *  `big` and a paler coat than the pavement's rats: at this camera a
+     *  true-size dark rat is a speck on the road */
+    rush: { over: 4, spread: 1.6, from: [24.5, 27], speed: [4.2, 6.4], peel: [4, 8], turn: 4.5, weave: 0.28, big: 1.9, color: 0x8a7462 },
   },
   /** how much of a painted fire survives daylight */
   fireByDay: 0.3,

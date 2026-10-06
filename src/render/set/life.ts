@@ -24,11 +24,14 @@ const MAX_RATS = 6;
 const MAX_BATS = 5;
 const MAX_CROWS = 6;
 const MAX_FLEE = 3;
-/** box slots: three per rat, three per bat, four per crow, three per fleeing rat */
+const MAX_RUSH = 36;
+/** box slots: three per rat, three per bat, four per crow, three per fleeing
+ *  or rushing rat */
 const BAT0 = MAX_RATS * 3;
 const CROW0 = BAT0 + MAX_BATS * 3;
 const FLEE0 = CROW0 + MAX_CROWS * 4;
-const CAP = FLEE0 + MAX_FLEE * 3;
+const RUSH0 = FLEE0 + MAX_FLEE * 3;
+const CAP = RUSH0 + MAX_RUSH * 3;
 const N_STEAM = 6;
 
 export interface Life {
@@ -41,6 +44,9 @@ export interface Life {
   flushCrows(x: number, y: number, h: number, n: number): void;
   /** up to `n` rats out from under something at (x, y) */
   flushRats(x: number, y: number, n: number): void;
+  /** the place's rats pour down the lane from x, where the horde's first
+   *  body walks on */
+  rush(x: number): void;
 }
 
 const enum RatMode { Wait, Run }
@@ -177,6 +183,18 @@ export function createLife(stage: Stage): Life {
     t: new Float32Array(MAX_FLEE), span: new Float32Array(MAX_FLEE), phase: new Float32Array(MAX_FLEE),
   };
 
+  // ── the rush ahead of the horde ───────────────────────────────────────
+  const RU = L.rush;
+  const run = {
+    n: 0,
+    x: new Float32Array(MAX_RUSH), y: new Float32Array(MAX_RUSH),
+    /** seconds until it sets off; its heading, 0 straight down the lane */
+    wait: new Float32Array(MAX_RUSH), head: new Float32Array(MAX_RUSH),
+    speed: new Float32Array(MAX_RUSH), peel: new Float32Array(MAX_RUSH),
+    phase: new Float32Array(MAX_RUSH), stride: new Float32Array(MAX_RUSH),
+    on: new Uint8Array(MAX_RUSH),
+  };
+
   function show(def: SceneDef, seed: number, perches: readonly number[]): void {
     r = new Prng((Math.imul(seed, 0x9e3779b1) ^ 0x7f4a7c15) >>> 0);
     time = 0;
@@ -224,6 +242,8 @@ export function createLife(stage: Stage): Life {
       crow.yaw[i] = r.next() * Math.PI * 2;
     }
     flee.on.fill(0);
+    run.on.fill(0);
+    run.n = 0;
     for (let i = 0; i < CAP; i++) boxes.setMatrixAt(i, zero.matrix);
     for (let i = 0; i < N_STEAM; i++) steam.setMatrixAt(i, zero.matrix);
     boxes.instanceMatrix.needsUpdate = true;
@@ -231,6 +251,7 @@ export function createLife(stage: Stage): Life {
   }
 
   const pSize = new Vector3();
+  const vRat = new Vector3();
   const pOff = new Vector3();
   function part(slot: number, yaw: number, size: Vector3, off: Vector3): void {
     q.setFromAxisAngle(Y_AXIS, yaw);
@@ -242,19 +263,19 @@ export function createLife(stage: Stage): Life {
     boxes.setColorAt(slot, color);
   }
 
-  function drawRat(at: number, x: number, y: number, ground: number, yaw: number, running: number, sit: number, stride: number, light: SceneLight, la: Float32Array, ld: Float32Array): void {
-    const s = L.rats.size;
-    const bob = Math.abs(Math.sin(stride)) * 0.025 * running;
+  function drawRat(at: number, x: number, y: number, ground: number, yaw: number, running: number, sit: number, stride: number, light: SceneLight, la: Float32Array, ld: Float32Array, big = 1, tint = L.rats.color): void {
+    const s = vRat.set(L.rats.size[0] * big, L.rats.size[1] * big, L.rats.size[2] * big);
+    const bob = Math.abs(Math.sin(stride)) * 0.025 * running * big;
     v.set(wx(x), ground + bob, wz(y));
-    color.set(L.rats.color);
+    color.set(tint);
     const vy = v.y;
-    v.y = vy + s[1] * 0.5 + sit * 0.015;
-    part(at, yaw, pSize.set(s[0], s[1] * (1 + sit * 0.25), s[2] * (1 + 0.4 * running)), pOff.set(0, 0, 0));
-    v.y = vy + s[1] * (0.55 + sit * 0.45);
-    part(at + 1, yaw, pSize.set(s[0] * 0.7, s[1] * 0.75, s[2] * 0.45), pOff.set(0, 0, -s[2] * (0.62 + 0.25 * running)));
+    v.y = vy + s.y * 0.5 + sit * 0.015;
+    part(at, yaw, pSize.set(s.x, s.y * (1 + sit * 0.25), s.z * (1 + 0.4 * running)), pOff.set(0, 0, 0));
+    v.y = vy + s.y * (0.55 + sit * 0.45);
+    part(at + 1, yaw, pSize.set(s.x * 0.7, s.y * 0.75, s.z * 0.45), pOff.set(0, 0, -s.z * (0.62 + 0.25 * running)));
     const swish = Math.sin(stride * 0.5) * 0.35 * (0.3 + running);
-    v.y = vy + s[1] * 0.3;
-    part(at + 2, yaw + swish, pSize.set(s[0] * 0.22, s[1] * 0.22, s[2] * 0.85), pOff.set(0, 0, s[2] * 0.85));
+    v.y = vy + s.y * 0.3;
+    part(at + 2, yaw + swish, pSize.set(s.x * 0.22, s.y * 0.22, s.z * 0.85), pOff.set(0, 0, s.z * 0.85));
     lampAt(light.casters, x, y, lamp);
     const lit = lamp.steady * light.steady + lamp.flicker * light.flicker;
     for (let b = 0; b < 3; b++) {
@@ -337,6 +358,23 @@ export function createLife(stage: Stage): Life {
     }
   }
 
+  function rush(x: number): void {
+    run.n = Math.min(MAX_RUSH, here.life.rush);
+    for (let i = 0; i < run.n; i++) {
+      run.on[i] = 1;
+      run.x[i] = clamp(x + (r.next() - 0.5) * 2 * RU.spread, 0.3, W - 0.3);
+      run.y[i] = r.range(RU.from[0], RU.from[1]);
+      // a scout first, then the pack in a bunch, then the stragglers
+      const u = r.next();
+      run.wait[i] = i === 0 ? 0 : RU.over * (0.2 + 0.8 * u * u);
+      run.head[i] = 0;
+      run.speed[i] = r.range(RU.speed[0], RU.speed[1]);
+      run.peel[i] = r.range(RU.peel[0], RU.peel[1]);
+      run.phase[i] = r.next() * Math.PI * 2;
+      run.stride[i] = r.next() * 6;
+    }
+  }
+
   function update(dt: number, light: SceneLight, gust: number): void {
     time += dt;
     const sky = light.sky;
@@ -396,6 +434,26 @@ export function createLife(stage: Stage): Life {
       const y = flee.fy[i] + (flee.ty[i] - flee.fy[i]) * u;
       const yaw = Math.atan2(flee.tx[i] - flee.fx[i], flee.fy[i] - flee.ty[i]) + Math.PI;
       drawRat(at, x, y, 0, yaw, 1, 0, (flee.t[i] * 26) + flee.phase[i], light, la, ld);
+    }
+
+    // ── the rush: down the lane weaving, then off for the nearer gutter ──
+    for (let i = 0; i < MAX_RUSH; i++) {
+      const at = RUSH0 + i * 3;
+      if (!run.on[i] || run.wait[i] > 0) {
+        if (run.on[i]) run.wait[i] -= dt;
+        hide(at, 3);
+        continue;
+      }
+      const side = run.x[i] < W / 2 ? -1 : 1;
+      const want = run.y[i] > run.peel[i] ? RU.weave * Math.sin(time * 5 + run.phase[i]) : side * 1.15;
+      const turn = RU.turn * dt;
+      run.head[i] += clamp(want - run.head[i], -turn, turn);
+      const step = run.speed[i] * dt;
+      run.x[i] += Math.sin(run.head[i]) * step;
+      run.y[i] -= Math.cos(run.head[i]) * step;
+      run.stride[i] += step * 10;
+      if (run.x[i] < -0.5 || run.x[i] > W + 0.5 || run.y[i] < -1) { run.on[i] = 0; hide(at, 3); continue; }
+      drawRat(at, run.x[i], run.y[i], groundHeightAt(here, run.x[i]), run.head[i] + Math.PI, 1, 0, run.stride[i] / RU.big, light, la, ld, RU.big, RU.color);
     }
 
     // ── crows ───────────────────────────────────────────────────────────
@@ -555,5 +613,5 @@ export function createLife(stage: Stage): Life {
     if (steam.instanceColor) steam.instanceColor.needsUpdate = true;
   }
 
-  return { show, update, startle, flushCrows, flushRats };
+  return { show, update, startle, flushCrows, flushRats, rush };
 }
