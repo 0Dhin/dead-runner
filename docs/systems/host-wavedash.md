@@ -3,7 +3,7 @@ kind: system
 title: The host — Wavedash, or none
 status: current
 updated: 2026-10-06
-verified: bb68adcdb5
+verified: 695a1401f2
 source:
   - src/app/host.ts
   - src/app/cloud.ts
@@ -64,7 +64,10 @@ the game's own page.
   subject. No key of ours is ever issued to a host's player, so there is
   nothing to lose with the origin, and one person is one player on every
   device. The player's name is the host's username until they choose one
-  here ([standings](standings.md)).
+  here ([standings](standings.md)). The host hands back the token it has
+  without looking at its expiry, so `host.token` reads the expiry itself
+  and asks for a fresh one when it is within two minutes, or a long
+  night's last run would be refused for a stale bearer.
 - **The save** (`host.pull`, `host.push`; `app/cloud.ts`): the profile and
   the settings are files in the host's cloud, the disk first. Before
   anything reads the disk, the cloud's copy is pulled and written over the

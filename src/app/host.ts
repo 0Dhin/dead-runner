@@ -39,6 +39,19 @@ export interface Host {
   stats(values: Record<string, number>): void;
 }
 
+/** whether a token's `exp` is within `s` seconds, read off its payload;
+ *  a token that cannot be read counts as expiring, so it is fetched anew */
+function expiresWithin(token: string, s: number): boolean {
+  try {
+    const part = token.split('.')[1] ?? '';
+    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '='));
+    const exp = (JSON.parse(json) as { exp?: unknown }).exp;
+    return typeof exp !== 'number' || exp - Date.now() / 1000 < s;
+  } catch {
+    return true;
+  }
+}
+
 const NONE: Host = {
   on: false,
   ready() {},
@@ -90,7 +103,11 @@ function wavedash(sdk: WavedashSDK): Host {
     async token() {
       try {
         const r = await sdk.getUserJwt();
-        return r.success ? r.data : null;
+        if (!r.success) return null;
+        // a token lasts about an hour and the host hands back the one it
+        // has: one about to run out is fetched anew, so a long night's last
+        // run is not refused for a stale bearer
+        return expiresWithin(r.data, 120) ? await sdk.ensureGameplayJwt(true) : r.data;
       } catch {
         return null;
       }
