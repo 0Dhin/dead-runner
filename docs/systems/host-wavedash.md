@@ -2,11 +2,12 @@
 kind: system
 title: The host — Wavedash, or none
 status: current
-updated: 2026-10-06
-verified: 695a1401f2
+updated: 2026-10-07
+verified: 60bf2ca2a8
 source:
   - src/app/host.ts
   - src/app/cloud.ts
+  - test/host.test.ts
   - src/config/host.ts
   - src/meta/hoststats.ts
   - src/app/display.ts#enterDisplayNow
@@ -31,11 +32,14 @@ the game's own page.
 ## The shape
 
 - **The adapter** (`app/host.ts`): the platform injects `window.Wavedash`
-  before the game's script runs, and `host` is built from it once at load.
-  The npm package `@wvdsh/sdk-js` is a dev dependency for its types alone
-  (its `/runtime` entry, which declares no global): the package's default
-  export throws where the global is missing, so it is never imported as a
-  value.
+  before the game's script runs, and `host` is built from it once at load
+  (`hostOf`, which `test/host.test.ts` drives over a fake). The npm package
+  `@wvdsh/sdk-js` is a dev dependency for its types alone (its `/runtime`
+  entry, which declares no global): the package's default export throws
+  where the global is missing, so it is never imported as a value. The SDK
+  never throws from a call of its own: a host it could not reach is a
+  `success: false` answer with a message, so the adapter reads every answer
+  for that and turns a failed pull into the throw the save relies on.
 - **`ready`**: a host keeps the game behind its own loading screen until
   told. `main.ts` says so the moment the title is up, and not a frame
   sooner; on the game's own page it is a no-op.
@@ -98,8 +102,10 @@ the game's own page.
   `meta/hoststats.ts`, `host.stats`): a stat is a counter the profile
   already keeps, read the way a contract's is, so a save from before the
   host is as far along as it says; every one is set on the host as a night
-  is banked. A feat is a stat at a threshold, and the host unlocks it from
-  the stat alone, so the game never says "unlocked". The rows on the host
+  is banked and stored at once (`storeStats`), since the host syncs a set
+  within a second and flushes nothing when the page goes. A feat is a stat
+  at a threshold, and the host unlocks it from the stat alone, so the game
+  never says "unlocked". The rows on the host
   are made from the tables by `npm run wavedash:setup`, which keeps each
   stat's host id in `wavedash.stats.json` and moves a feat whose threshold
   moved ([wavedash art and setup](../instruments/wavedash-art-and-setup.md)).
@@ -111,7 +117,9 @@ the game's own page.
 
 ## The rules it keeps
 
-- Nothing but `app/host.ts` imports the SDK, and only its types.
+- Nothing but `app/host.ts` imports the SDK, and only its types; every
+  answer of the SDK is read for `success`, and `pull` throws where the host
+  could not be asked (`test/host.test.ts`).
 - A host lifts its loading screen on `ready`, called once, after the title.
 - Every answer of the standings' server carries `CORP`, and
   `api/http.ts#corsFor` admits a starred hostname by its labels.

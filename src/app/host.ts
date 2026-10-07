@@ -64,17 +64,15 @@ const NONE: Host = {
   stats() {},
 };
 
-/** the host's own numbers for a board: highest first, shown as a number */
-const HIGHEST_FIRST = 1;
-const AS_NUMBER = 0;
-
-function wavedash(sdk: WavedashSDK): Host {
+/** the host built over the SDK a platform injects; exported for a test's fake */
+export function hostOf(sdk: WavedashSDK): Host {
   /** a board's id by its name, asked once */
   const boards = new Map<string, Promise<string>>();
   const boardId = (name: string): Promise<string> => {
     let p = boards.get(name);
     if (!p) {
-      p = sdk.getOrCreateLeaderboard(name, HIGHEST_FIRST as Parameters<WavedashSDK['getOrCreateLeaderboard']>[1], AS_NUMBER as Parameters<WavedashSDK['getOrCreateLeaderboard']>[2])
+      // highest first, shown as a number
+      p = sdk.getOrCreateLeaderboard(name, sdk.LeaderboardSortOrder.DESC, sdk.LeaderboardDisplayType.NUMERIC)
         .then((r) => {
           if (!r.success) throw new Error(r.message);
           return String(r.data.id);
@@ -112,17 +110,22 @@ function wavedash(sdk: WavedashSDK): Host {
         return null;
       }
     },
+    // the SDK never throws from a call of its own: a host it could not reach
+    // comes back as `success: false` with a message, so every answer is read
+    // for that, and a file not there is `success: true` with `false` in it
     async pull(path) {
-      if (!(await sdk.remoteFileExists(path))) return null;
-      await sdk.downloadRemoteFile(path);
+      const there = await sdk.remoteFileExists(path);
+      if (!there.success) throw new Error(there.message);
+      if (!there.data) return null;
+      const got = await sdk.downloadRemoteFile(path);
+      if (!got.success) throw new Error(got.message);
       const bytes = await sdk.readLocalFile(path);
       return bytes ? new TextDecoder().decode(bytes) : null;
     },
     async push(path, text) {
       try {
         if (!(await sdk.writeLocalFile(path, new TextEncoder().encode(text)))) return false;
-        await sdk.uploadRemoteFile(path);
-        return true;
+        return (await sdk.uploadRemoteFile(path)).success;
       } catch {
         return false;
       }
@@ -130,8 +133,8 @@ function wavedash(sdk: WavedashSDK): Host {
     async score(board, value, extra) {
       try {
         const id = await boardId(board);
-        await sdk.uploadLeaderboardScore(id as Parameters<WavedashSDK['uploadLeaderboardScore']>[0], value, true, undefined, extra);
-        return true;
+        const r = await sdk.uploadLeaderboardScore(id as Parameters<WavedashSDK['uploadLeaderboardScore']>[0], value, true, undefined, extra);
+        return r.success;
       } catch {
         return false;
       }
@@ -139,10 +142,14 @@ function wavedash(sdk: WavedashSDK): Host {
     stats(values) {
       try {
         for (const [id, n] of Object.entries(values)) sdk.setStat(id, n);
+        // the host syncs a set within a second and flushes nothing when the
+        // page goes, so the batch is stored now: a night banked at the tab's
+        // last moment still lands
+        sdk.storeStats();
       } catch { /* a host that will not take them keeps its own */ }
     },
   };
 }
 
 const sdk = (globalThis as unknown as { Wavedash?: WavedashSDK }).Wavedash;
-export const host: Host = sdk ? wavedash(sdk) : NONE;
+export const host: Host = sdk ? hostOf(sdk) : NONE;
