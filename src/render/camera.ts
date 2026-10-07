@@ -15,6 +15,16 @@ const H = CONFIG.arena.h;
 const TALLEST = Math.max(...Object.values(CONFIG.zombies).map((z) => z.height));
 const DEG = Math.PI / 180;
 
+/** where a held lens stands and looks, in sim units (x across the lane, y
+ *  up it, height) as a poster's is stated; `track` is how far it leans with
+ *  the paddle across the lane */
+export interface Lens {
+  eye: readonly number[];
+  at: readonly number[];
+  fov: number;
+  track: number;
+}
+
 export interface CameraSpec {
   /** from straight-down, radians */
   pitch: number;

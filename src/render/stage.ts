@@ -9,7 +9,7 @@ import {
   NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from 'three';
 import { CONFIG } from '../config.ts';
 import { approach, clamp } from '../math.ts';
-import { type CameraSpec, type Eye, cameraAt, followMax, paddleRowZ, setCamera, solveEye } from './camera.ts';
+import { type CameraSpec, type Eye, type Lens, cameraAt, followMax, paddleRowZ, setCamera, solveEye } from './camera.ts';
 import { fogFar, fogNear, setHaze } from './fog.ts';
 import { breachGround } from './groundlight.ts';
 // a ShaderChunk patch, so it must land before the first material compiles
@@ -76,6 +76,10 @@ export interface Stage {
   spec(): CameraSpec;
   /** re-aim, pinning both for every aspect (the dev keys, `?pitch=`, `?far=`) */
   view(pitch: number, farScale: number): void;
+  /** a lens held in place of the solved camera until null, in sim units as a
+   *  poster's (`CONFIG.studio.place.lens`): the harness's, for the store
+   *  page's art, never play's */
+  lens(l: Lens | null): void;
   /** the punch-in: `k` 0..1 how far in, (x, z) the bearer; eases out when `k` drops */
   punch(k: number, x: number, z: number): void;
   /** the menu dolly: `k` 0..1 how far down-lane the camera slides under Tonight */
@@ -170,6 +174,10 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
   /** the follow: where the camera is across the lane, and where it wants to be */
   let pan = 0;
   let panWant = 0;
+  /** the paddle's world x as `follow` last saw it, for a held lens's lean */
+  let followX = 0;
+  /** a lens held over the solved camera (the harness's), or none */
+  let held: Lens | null = null;
   /** the punch-in: how far along the line to the bearer, where it wants, where he is */
   let punch = 0;
   let punchWant = 0;
@@ -188,6 +196,18 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
       target.add(dolly);
     }
     camera.lookAt(target);
+    // a held lens stands where it was told, leaning with the paddle, and the
+    // solve above is still done so letting go lands back where play was
+    if (held) {
+      const lean = followX * held.track;
+      camera.position.set(held.eye[0] - W / 2 + lean, held.eye[2], H / 2 - held.eye[1]);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(held.at[0] - W / 2 + lean, held.at[2], H / 2 - held.at[1]);
+      if (camera.fov !== held.fov) {
+        camera.fov = held.fov;
+        camera.updateProjectionMatrix();
+      }
+    }
     // current before the render: the input maps the thumb through it between frames
     camera.updateMatrixWorld();
   }
@@ -514,11 +534,16 @@ export function createStage(canvas: HTMLCanvasElement, tier: Tier = tierFor(null
       // three's setPixelRatio reallocates the buffer whatever the value
       if (ratio() !== was) resize();
     },
-    follow(x) { panWant = clamp(x * R.camera.follow.gain, -followMax(), followMax()); },
+    follow(x) { followX = x; panWant = clamp(x * R.camera.follow.gain, -followMax(), followMax()); },
     punch(k, x, z) { punchWant = clamp(k, 0, 1); focus.set(x, 0.9, z); },
     menu(k) { menuWant = clamp(k, 0, 1); },
     spec: () => spec,
     view(pitch, farScale) { setCamera(pitch, farScale); fit(); },
+    lens(l) {
+      held = l;
+      // the solved field back the moment the lens is let go
+      if (!l) fit(); else place();
+    },
     chrome(on) {
       chromeOn = on;
       paintLine();

@@ -3,7 +3,7 @@ kind: instrument
 title: wavedash:art and wavedash:setup — the store page's art, and the host's rows
 status: current
 updated: 2026-10-06
-verified: bef4aa43a9
+verified: febe205f75
 command: npm run wavedash:art
 source:
   - scripts/wavedash-art.mjs
@@ -15,24 +15,34 @@ source:
 **What they make.** Two things the host's store page needs that are not
 the build ([the host](../systems/host-wavedash.md)). `wavedash:art` is a
 real browser on the real GPU, headless, driven through `window.__zb` like
-[shots](shots.md): a 16:9 COVER (`wavedash/cover.png`, 1920 × 1080) of the
-Street's rally sixteen seconds in with the board's chrome hidden and the
-wordmark over a fade — the title and nothing else said, as the host's
-guidelines ask — and a CLIP (`wavedash/preview.mp4`, H.264, ten seconds)
-in cuts: the title's eyes for a breath, then the reference player in real
-time on the Street as the horde has walked in, on the Park on Hard with a
-loud ball, and at the Lodge with a wave at the line, the HUD running so
-the score moves. The host keeps the first ten seconds and drops the
-sound, so every cut must carry on motion alone; each is recorded from the
-page's birth, trimmed to the play and encoded alike by `ffmpeg`, then the
-cuts are joined without a re-encode. `wavedash:setup`
+[shots](shots.md), and shot through a LENS the stage holds for it
+(`__zb.lens`, [the stage](../systems/render-stage-and-camera.md)) or the
+game's own camera by turns. The COVERS (`wavedash/cover.png` on the
+Street with Wildfire alight in the pack, `cover-lodge.png` at the Lodge;
+1920 × 1080) look over the survivor's shoulder up the lane, the board's
+chrome hidden and the wordmark over a fade — the title and nothing else
+said, as the host's guidelines ask. The CLIP (`wavedash/preview.mp4`,
+H.264, ten seconds) is six cuts: the horde streaming down a Hard street
+over the shoulder, the lens pushing up the lane; a serve on the Street
+that sets the pack alight with Wildfire; a Blast going off in the pack in
+slow motion, over the shoulder so the ball and the pack share the frame;
+three balls at the Lodge off a Multi in slow motion, the rows breaking;
+the Arc jumping body to body on a Hard Park; the wordmark. A drop a cut needs
+is dealt by the harness over the paddle until it is caught, a cut waits
+for its moment (bodies alight, a ball closing on the pack) before it is
+played, and slow motion is the sim stepped by hand under the recorder. The
+host keeps the first ten seconds and drops the sound, so every cut must
+carry on motion alone; each is recorded from the page's birth, trimmed to
+the play and encoded alike by `ffmpeg`, then joined without a re-encode.
+`wavedash:setup`
 makes the host's stats and feats from `CONFIG.hostStats` and
 `CONFIG.hostFeats` through the signed-in CLI, once each, keeps each stat's
 host id in `wavedash.stats.json` (a stat cannot be listed back), and moves
 a feat whose threshold or stat changed in the table.
 
-**How to run them.** `npm run wavedash:art` (`--cover`, `--clip`), with
-no `src/` edit while it runs; the files are never
+**How to run them.** `npm run wavedash:art` (`--cover`, `--clip`,
+`--only <cut>` for one cut kept as `wavedash/cut-<name>.mp4`), with no
+`src/` edit while it runs; the files are never
 committed and go to the Developer Portal by hand. `npm run wavedash:setup`
 after a row is added or a threshold moved, then commit
 `wavedash.stats.json`.

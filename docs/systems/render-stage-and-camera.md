@@ -2,8 +2,8 @@
 kind: system
 title: The stage and the camera
 status: current
-updated: 2026-09-25
-verified: 75029d1e34
+updated: 2026-10-06
+verified: 3329703d77
 source:
   - src/render/stage.ts
   - src/render/camera.ts
@@ -47,6 +47,13 @@ chrome's depth lift, the dissolve between places, and the live hero.
   down-lane under Tonight; the SHAKE, off under reduced motion and
   `Settings.shake`. `unitsPerPixel` and `simXFromClient` map the thumb
   through the PADDLE ROW, because every row has its own scale.
+- **A held lens** (`Stage.lens`, `Lens` in `camera.ts`): the harness alone
+  may stand the camera anywhere, stated in sim units as a poster's lens is
+  and leaning `track` of the way with the paddle, and it stays until let
+  go; the solve still runs under it, so letting go lands back on play.
+  Play never holds one: it is the store page's art
+  ([wavedash art](../instruments/wavedash-art-and-setup.md)), and the
+  rules below are play's.
 - **The lights.** One key, aimed from the hour's elevation and azimuth, and
   one hemisphere fill. The breach line is no light (`breachLight()` hands
   its strength to the road and the bodies). The key's shadow box is fitted

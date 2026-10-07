@@ -29,6 +29,7 @@ import { createStandings, type Placed } from './app/standings.ts';
 import type { Ledger, SimInput } from './sim/types.ts';
 import { approach, clamp, smoothstep } from './math.ts';
 import { createStage, type Stage, tierFor } from './render/stage.ts';
+import type { Lens } from './render/camera.ts';
 import { createHero } from './render/hero.ts';
 import { BONE_COUNT } from './render/body.ts';
 import { toggleJoints } from './render/shapebox.ts';
@@ -1233,7 +1234,9 @@ interface ZbDebug {
   /** a place's poster (`CONFIG.studio.place`): the board from the studio's
    *  lens, the breach red out, rendered and read back in one task with its
    *  mean luma. The stage's camera is re-aimed; the next frame solves it. */
-  photo(lens: { eye: readonly number[]; at: readonly number[]; fov: number; track: number }, exposure: number, quality: number): { url: string; luma: number };
+  photo(lens: Lens, exposure: number, quality: number): { url: string; luma: number };
+  /** a lens held over the camera until null (`Stage.lens`): the store page's art */
+  lens(l: Lens | null): void;
   fx: typeof fx;
   view: typeof view;
   clock(hour: number): void;
@@ -1302,6 +1305,7 @@ if (import.meta.env.DEV) {
     scene: stage.scene,
     camera: stage.camera,
     renderer: stage.renderer,
+    lens(l) { stage.lens(l); },
     photo(lens, exposure, quality) {
       // `update` re-solves the camera, so it runs before the lens is set
       stage.update(0, 0, 0);
