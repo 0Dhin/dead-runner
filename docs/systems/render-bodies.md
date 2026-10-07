@@ -3,7 +3,7 @@ kind: system
 title: Bodies — the puppets
 status: current
 updated: 2026-10-07
-verified: f06df7a209
+verified: b668d74edd
 source:
   - src/render/body.ts
   - src/render/puppet.ts
@@ -86,10 +86,13 @@ that limbs, looks or sprawls exist; nothing here writes back.
   into its belly with no ledge. A bone no weld touches is drawn as laid.
 - **The caps follow** (`BoneDef.follow`, `FOLLOWS`, `capShare`): a shoulder
   cap takes `joints.follow` of its arm's turn about the shared pivot, after
-  FK, so a reach lifts the shoulder with the arm — and all of it once the
-  arm is raised past `joints.raise`, so a deltoid rides an arm held over
-  the head rather than jutting out beside the chest as a second arm; a lost
-  arm's stump keeps still.
+  FK, so a reach lifts the shoulder with the arm — and past `joints.raise`
+  `gain` more of each radian, until a deltoid rides an arm held over the
+  head rather than jutting out beside the chest as a second arm. The share
+  climbs with the angle and never jumps, so the cap turns no faster than
+  its arm: a share that caught up inside a window flicked the shoulders as
+  bare hands threw the ball up in a tenth of a second. A lost arm's stump
+  keeps still.
   The welds ride the packed block and a thrown part keeps the ones it had.
 - **The round** (`render.character.joints.round`): a cloth or skin box
   shades as the ellipsoid inside it — its normals leaned toward that

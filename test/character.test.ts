@@ -627,17 +627,27 @@ describe('the horde\'s faces and wear', () => {
     }
   });
 
-  it('a shoulder cap takes its share of a low swing and all of a raise', () => {
+  it('a shoulder cap takes its share of a low swing, and more of a raise, never faster than the arm', () => {
     const J = CONFIG.render.character.joints;
     const w = (angle: number): number => Math.cos(angle / 2);
+    const capTurn = (angle: number): number => capShare(w(angle)) * angle;
     expect(capShare(w(0))).toBeCloseTo(J.follow, 9);
     expect(capShare(w(J.raise.from))).toBeCloseTo(J.follow, 9);
-    expect(capShare(w(J.raise.to))).toBeCloseTo(1, 9);
-    expect(capShare(w(Math.PI * 0.9))).toBeCloseTo(1, 9);
-    const mid = capShare(w((J.raise.from + J.raise.to) / 2));
-    expect(mid).toBeGreaterThan(J.follow);
-    expect(mid).toBeLessThan(1);
-    // the sign of w says nothing about the angle
-    expect(capShare(-w(J.raise.to))).toBeCloseTo(1, 9);
+    // past the threshold the share climbs toward one, and the sign of w says nothing
+    let last = J.follow;
+    for (let a = J.raise.from; a <= Math.PI; a += 0.05) {
+      const share = capShare(w(a));
+      expect(share).toBeGreaterThanOrEqual(last - 1e-9);
+      expect(share).toBeLessThanOrEqual(1);
+      expect(capShare(-w(a))).toBeCloseTo(share, 9);
+      last = share;
+    }
+    // the cap's own turn grows no faster than `follow + gain` times the arm's
+    for (let a = 0.05; a < Math.PI; a += 0.05) {
+      const slope = (capTurn(a + 0.01) - capTurn(a)) / 0.01;
+      expect(slope, `at ${a.toFixed(2)} rad`).toBeLessThanOrEqual(J.follow + J.raise.gain + 1e-6);
+    }
+    // and an arm over the head wears its cap near enough along it
+    expect(capTurn(150 * Math.PI / 180)).toBeGreaterThan(130 * Math.PI / 180);
   });
 });

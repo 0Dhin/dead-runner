@@ -170,13 +170,15 @@ export interface Weld { parent: number; child: number; kind: 'both' | 'parent' |
 
 /** the share of its arm's turn a cap takes (`joints.follow`, `joints.raise`),
  *  from the turn's quaternion `w` (the cosine of half its angle): `follow`
- *  while the arm swings low, all of it once the arm is raised, so a deltoid
- *  rides a raised arm rather than jutting out beside the chest */
+ *  while the arm swings low, and past `raise.from` `raise.gain` more of each
+ *  radian, so a deltoid rides a raised arm rather than jutting out beside
+ *  the chest — and never turns faster than `follow + gain` times its arm,
+ *  since a cap that catches up in a frame flicks */
 export function capShare(w: number): number {
   const J = CONFIG.render.character.joints;
   const angle = 2 * Math.acos(Math.min(1, Math.abs(w)));
-  const t = Math.min(1, Math.max(0, (angle - J.raise.from) / (J.raise.to - J.raise.from)));
-  return J.follow + (1 - J.follow) * t * t * (3 - 2 * t);
+  if (angle <= J.raise.from) return J.follow;
+  return Math.min(1, J.follow + J.raise.gain * (angle - J.raise.from) / angle);
 }
 
 /** 1 where a cap follows the bone (`FOLLOWS`), read as its self weld is written */
