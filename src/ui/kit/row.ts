@@ -19,6 +19,9 @@ export interface RowOpts {
   icon?: Node | undefined;
   /** …or a place on a list (the standings): a number, gold for the top three */
   rank?: number | undefined;
+  /** a person's face beside their place: their picture where there is one,
+   *  the first letter of their name where there is not */
+  face?: Face | undefined;
   /** …and the player's own place on it, lifted in the tint's soft fill */
   mine?: boolean | undefined;
   kind?: RowKind | undefined;
@@ -29,6 +32,26 @@ export interface RowOpts {
   dim?: boolean | undefined;
   onTap?: (() => void) | undefined;
   onToggle?: ((on: boolean) => void) | undefined;
+}
+
+export interface Face {
+  src: string | null;
+  initial: string;
+}
+
+/** a face: a picture in a disc, or the initial on the fill; `size` in px */
+export function face(f: Face, size = 28): HTMLElement {
+  const node = el('div', { class: 'k-face', 'aria-hidden': 'true', style: `--face: ${size}px` });
+  if (f.src) node.append(el('img', { class: 'k-face__img', src: f.src, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }));
+  else node.append(el('span', { class: 'k-face__initial t-footnote-sb', text: f.initial }));
+  return node;
+}
+
+/** the first letter of a name, for a face without a picture; a hidden name
+ *  shows nothing */
+export function initialOf(name: string | null): string {
+  const first = name ? [...name.trim()][0] ?? '' : '';
+  return first ? first.toLocaleUpperCase() : '·';
 }
 
 export function row(o: RowOpts): HTMLElement {
@@ -58,6 +81,11 @@ export function row(o: RowOpts): HTMLElement {
   }) as HTMLElement;
   if (o.rank !== undefined) {
     node.append(el('div', { class: `k-row__rank${o.rank <= 3 ? ' k-row__rank--top' : ''} t-body`, text: String(o.rank) }));
+    // the separator stops at the text column: past the rank, and the face
+    node.style.setProperty('--sep-left', o.face ? 'calc(var(--inset) * 2 + 28px + 12px + 28px)' : 'calc(var(--inset) * 2 + 28px)');
+    if (o.face) node.append(face(o.face));
+  } else if (o.face) {
+    node.append(face(o.face));
     node.style.setProperty('--sep-left', 'calc(var(--inset) * 2 + 28px)');
   } else if (o.icon) {
     node.append(el('div', 'k-row__icon', o.icon));

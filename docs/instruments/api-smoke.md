@@ -2,8 +2,8 @@
 kind: instrument
 title: api:smoke — the standings' server, end to end, against a local database
 status: current
-updated: 2026-10-06
-verified: 63fd6efe3e
+updated: 2026-10-07
+verified: 3bd712cc03
 command: npm run api:smoke
 source:
   - scripts/api-smoke.ts
@@ -22,6 +22,9 @@ run from another `SIM_VERSION`, a run of nothing and a shut day refused;
 the day read; a name reported until it hides and kept hidden through a
 rename to itself; a ban; a player deleted with every run; a run sent twice
 is one run; CORS and the limit on making players as a browser meets them.
+The day among friends is walked for its refusals and for an empty list
+only: a friend is a host's subject, and a host's token is the host's to
+sign ([the host](../systems/host-wavedash.md)).
 
 **How to run it.** `npm run api:dev` in one terminal, `npm run api:smoke`
 in another. `API=http://…` points it elsewhere — NEVER at the live server,

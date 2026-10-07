@@ -2,8 +2,8 @@
 kind: screen
 title: Tonight — W2
 status: current
-updated: 2026-10-06
-verified: 463805a2c7
+updated: 2026-10-07
+verified: 84147bfac0
 figma: W2
 source:
   - src/ui/screens/tonight.ts
@@ -33,8 +33,8 @@ never a cut ([stage](../systems/render-stage-and-camera.md)).
   pips, gold where beaten; *New*, derived, never stored; *Daily*; *Locked*
   or *Full game*), and at the foot the rule — or where your fallen is,
   holding out with the nights left, or turned and what they carry — over a
-  fact. The Lodge's foot, once run, is a PODIUM over the news line
-  ([standings](standings.md)). A shut card's picture is drained. No card is
+  fact. The Lodge's foot, once run, is a PODIUM over the news line, each
+  place with its face ([standings](standings.md)). A shut card's picture is drained. No card is
   ever outlined.
 - THE DOCK, rows of fixed height so Play never moves as the deck is swiped:
   the difficulty over its sentence (on Hard with Dread open, *Dread n* and a

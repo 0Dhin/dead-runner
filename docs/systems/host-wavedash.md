@@ -3,7 +3,7 @@ kind: system
 title: The host — Wavedash, or none
 status: current
 updated: 2026-10-07
-verified: 2975458598
+verified: 15456cf745
 source:
   - src/app/host.ts
   - src/app/cloud.ts
@@ -74,7 +74,10 @@ the game's own page.
   subject. No key of ours is ever issued to a host's player, so there is
   nothing to lose with the origin, and one person is one player on every
   device. The player's name is the host's username until they choose one
-  here ([standings](standings.md)). The host hands back the token it has
+  here, and their face on the standings is the host's picture, sent with
+  the join and kept on the host's image hosts alone
+  ([standings](standings.md)); the host's friends (`host.friends`) are the
+  standings' *Friends* view, by the subjects the host names. The host hands back the token it has
   without looking at its expiry, so `host.token` reads the expiry itself
   and asks for a fresh one when it is within two minutes, or a long
   night's last run would be refused for a stale bearer.

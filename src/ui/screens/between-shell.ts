@@ -24,6 +24,8 @@ export interface Between {
   onSettings(next: Settings, stack?: (c: Between) => ScreenFactory[]): void;
   /** under a host (`app/host.ts`): the save is in its cloud and the player is its user */
   hosted: boolean;
+  /** …and who the host says that is, with their picture; null without a host */
+  host: { name: string; avatar: string | null } | null;
   nowPlaying?: () => string | null;
   /** tonight's run — made but not begun, or the night under way, when a row
    *  equipped is the next board's. Read live (a getter in `main.ts`): Tonight

@@ -135,8 +135,10 @@ const standings = createStandings(
   host.on
     ? {
       name: () => host.user()?.name ?? '',
+      avatar: () => host.user()?.avatar ?? null,
       token: () => host.token(),
       platform: 'wavedash',
+      friends: () => host.friends(),
       mirror: (score, wave, day) => void host.score(LODGE, score, { day, wave }),
     }
     : null,
@@ -639,6 +641,7 @@ function between(): Between {
     scrapFrom,
     settings,
     hosted: host.on,
+    host: host.user(),
     nowPlaying: () => audio.music(),
     onSettings(next, stack) {
       settings = next;

@@ -24,8 +24,8 @@ export interface Me extends PlayerCard {
   banned: boolean;
 }
 
-interface Row { id: string; name: string; named: number; banned: number }
-const me = (row: Row): Me => ({ id: row.id, name: row.name, named: row.named === 1, banned: row.banned === 1 });
+interface Row { id: string; name: string; named: number; banned: number; avatar: string | null }
+const me = (row: Row): Me => ({ id: row.id, name: row.name, named: row.named === 1, banned: row.banned === 1, avatar: row.avatar ?? null });
 
 /** what the request carries after `Bearer`: a host's token has two dots, a
  *  key of ours one */
@@ -38,12 +38,12 @@ export async function who(req: Request, env: Env): Promise<Me | null> {
   if (isToken(b)) {
     const claims = await wavedash(b);
     if (!claims) return null;
-    const row = await env.DB.prepare('SELECT id, name, named, banned FROM players WHERE host = ?1 AND subject = ?2').bind(HOST, claims.sub).first<Row>();
+    const row = await env.DB.prepare('SELECT id, name, named, banned, avatar FROM players WHERE host = ?1 AND subject = ?2').bind(HOST, claims.sub).first<Row>();
     return row ? me(row) : null;
   }
   const auth = /^([A-Za-z0-9_-]{8,64})\.([A-Za-z0-9_-]{16,128})$/.exec(b);
   if (!auth) return null;
-  const row = await env.DB.prepare('SELECT id, name, named, banned, key_hash FROM players WHERE id = ?1').bind(auth[1])
+  const row = await env.DB.prepare('SELECT id, name, named, banned, avatar, key_hash FROM players WHERE id = ?1').bind(auth[1])
     .first<Row & { key_hash: string }>();
   if (!row) return null;
   const a = new TextEncoder().encode(await sha256(auth[2]));
@@ -53,7 +53,25 @@ export async function who(req: Request, env: Env): Promise<Me | null> {
 }
 
 /** what anyone may be shown of a player */
-export const card = (me: Me): PlayerCard => ({ id: me.id, name: me.name, named: me.named });
+export const card = (me: Me): PlayerCard => ({ id: me.id, name: me.name, named: me.named, avatar: me.avatar ?? null });
+
+/** the hosts' image hosts: a picture is shown from nowhere else, so a hosted
+ *  player cannot hang a picture of their own on everyone's standings */
+const IMAGE_HOSTS = /(^|\.)(wavedash\.com|wavedashcdn\.com)$/i;
+/** the longest URL kept */
+const AVATAR_MAX = 512;
+
+/** a host's picture as the join states it: an https URL on the host's own
+ *  image host, or nothing */
+export function hostedAvatar(raw: unknown): string | null {
+  if (typeof raw !== 'string' || raw.length > AVATAR_MAX || /[\s\p{C}]/u.test(raw)) return null;
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' && IMAGE_HOSTS.test(u.hostname) ? raw : null;
+  } catch {
+    return null;
+  }
+}
 
 /** a host's username as a name of ours: tidied and capped, or where our
  *  rules refuse it, a generated one the player may change. A reserved word
@@ -74,13 +92,15 @@ async function joinHosted(req: Request, env: Env, tok: string): Promise<Response
   const claims = await wavedash(tok);
   if (!claims) return fail(401, 'auth');
   if (!(await env.WRITE.limit({ key: `${HOST}:${claims.sub}` })).success) return fail(429, 'limit');
-  const name = hostedName((await body(req))?.name);
+  const b = await body(req);
+  const name = hostedName(b?.name);
+  const avatar = hostedAvatar(b?.avatar);
   const now = Date.now();
   await env.DB.prepare(
-    `INSERT INTO players (id, key_hash, name, name_key, named, created, seen, host, subject) VALUES (?1, '', ?2, ?3, 0, ?4, ?4, ?5, ?6)
-      ON CONFLICT (host, subject) DO UPDATE SET name = CASE WHEN named = 0 THEN excluded.name ELSE name END, seen = excluded.seen`,
-  ).bind(token(12), name, `${HOST}:${claims.sub}`, now, HOST, claims.sub).run();
-  const row = await env.DB.prepare('SELECT id, name, named, banned FROM players WHERE host = ?1 AND subject = ?2').bind(HOST, claims.sub).first<Row>();
+    `INSERT INTO players (id, key_hash, name, name_key, named, created, seen, host, subject, avatar) VALUES (?1, '', ?2, ?3, 0, ?4, ?4, ?5, ?6, ?7)
+      ON CONFLICT (host, subject) DO UPDATE SET name = CASE WHEN named = 0 THEN excluded.name ELSE name END, seen = excluded.seen, avatar = excluded.avatar`,
+  ).bind(token(12), name, `${HOST}:${claims.sub}`, now, HOST, claims.sub, avatar).run();
+  const row = await env.DB.prepare('SELECT id, name, named, banned, avatar FROM players WHERE host = ?1 AND subject = ?2').bind(HOST, claims.sub).first<Row>();
   return row ? ok({ ...card(me(row)) }) : fail(503, 'busy');
 }
 
@@ -97,7 +117,7 @@ export async function join(req: Request, env: Env): Promise<Response> {
     const now = Date.now();
     const r = await env.DB.prepare('INSERT OR IGNORE INTO players (id, key_hash, name, name_key, created, seen) VALUES (?1, ?2, ?3, ?4, ?5, ?5)')
       .bind(id, hash, name, nameKey(name), now).run();
-    if (r.meta.changes === 1) return ok({ id, key, name, named: false } satisfies PlayerKey, 201);
+    if (r.meta.changes === 1) return ok({ id, key, name, named: false, avatar: null } satisfies PlayerKey, 201);
   }
   return fail(503, 'busy');
 }

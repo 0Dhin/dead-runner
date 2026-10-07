@@ -10,7 +10,7 @@ import { podium } from '../../meta/podium.ts';
 import { TOP_MAX, type DayStandings, type Standing } from '../../meta/protocol.ts';
 import { el, fill } from '../el.ts';
 import { count, num } from '../format.ts';
-import { button, chip, field, footnote, group, row, rowGap, sectionHeader, segmented, sheetBody, type PosterFoot, type TabId } from '../kit/index.ts';
+import { button, chip, field, footnote, group, initialOf, row, rowGap, sectionHeader, segmented, sheetBody, type Face, type PosterFoot, type TabId } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { betweenPage, statTile, type Between } from './between-shell.ts';
 import { waveOf } from './run.ts';
@@ -31,11 +31,16 @@ export function untilMidnight(now = new Date(), short = false): string {
 
 /** one place on the day; a name can be reported (never your own, never one
  *  already hidden) */
+/** a place's face: the host's picture where the player has one, the first
+ *  letter of their name where not, and nothing for a hidden name */
+const faceOf = (s: { name: string | null; avatar?: string | null }): Face => ({ src: s.avatar ?? null, initial: initialOf(s.name) });
+
 function standingRow(c: Between, s: Standing, refresh: () => void): HTMLElement {
   const tappable = !s.you && s.name !== null;
   return row({
     kind: 'value',
     rank: s.rank,
+    face: faceOf(s),
     title: s.name ?? 'Name hidden',
     subtitle: waveOf(s.wave),
     detail: num(s.score),
@@ -156,6 +161,7 @@ export function lodgeFace(c: Between): PosterFoot | null {
       score: num(s.score),
       you: s.you,
       dim: !s.you && s.name === null,
+      face: faceOf(s),
     })),
   };
   const you = d.you;
@@ -206,20 +212,43 @@ export function yesterdaySection(c: Between, tab: TabId): (Node | null)[] {
 export function standingsPage(c: Between, tab: TabId, after: () => void, o: { yesterday?: boolean; back?: string } = {}): Screen {
   const today = dayIndex();
   let day = o.yesterday ? today - 1 : today;
+  /** everyone on the day, or the host's friends among them */
+  let among: 'everyone' | 'friends' = 'everyone';
   const head = el('div', 'bt-stats');
   const list = group(row({ kind: 'plain', title: 'Reading the standings…' }));
   const note = footnote('');
   const name = group();
 
+  /** the day among friends: every friend on it and you, at your places
+   *  among everyone */
+  const drawFriends = (r: { d: DayStandings; friends: number } | null, which: number): void => {
+    if (which !== day || among !== 'friends') return;
+    const isToday = which === today;
+    if (!r) {
+      fill(list, emptyRow(null, isToday));
+      note.textContent = '';
+      return;
+    }
+    if (r.friends === 0) {
+      fill(list, row({ kind: 'plain', title: 'No friends on Wavedash yet', subtitle: 'Friends you add there show up here.' }));
+      note.textContent = '';
+      return;
+    }
+    const others = r.d.top.filter((s) => !s.you);
+    if (others.length === 0) {
+      fill(list, row({ kind: 'plain', title: isToday ? 'None of your friends have run today' : 'None of your friends ran that day', subtitle: `${num(r.friends)} on Wavedash` }));
+      note.textContent = '';
+      return;
+    }
+    fill(list, ...r.d.top.map((s) => standingRow(c, s, changed)));
+    note.textContent = `${count(others.length, 'friend')} on the standings ${isToday ? 'today' : 'that day'}, at their places among everyone.`;
+  };
+
   const draw = (d: DayStandings | null, which: number): void => {
-    if (which !== day) return; // a switch landed first
+    if (which !== day || among !== 'everyone') return; // a switch landed first
     const isToday = which === today;
     fill(name, nameRow(c, changed));
-    const mine = d?.you;
-    fill(head,
-      statTile('Your place', mine ? `#${num(mine.rank)}` : '—', mine ? `of ${num(d.total)} ${isToday ? 'today' : 'that day'}` : isToday ? 'Not on today’s yet' : 'Not on that day’s'),
-      statTile(isToday ? 'Your best today' : 'Your best', mine ? num(mine.score) : '—', mine ? waveOf(mine.wave) : isToday ? 'Your best run of the day counts' : 'No run that day'),
-    );
+    headOf(d, which);
     if (!d || d.total === 0) {
       fill(list, emptyRow(d, isToday));
       note.textContent = isToday ? 'Your best run of the day counts.' : '';
@@ -242,9 +271,25 @@ export function standingsPage(c: Between, tab: TabId, after: () => void, o: { ye
 
   function refresh(): void {
     const which = day;
+    if (among === 'friends') {
+      fill(list, row({ kind: 'plain', title: 'Reading the standings…' }));
+      void c.standings.friendsDay(which).then((r) => drawFriends(r, which));
+      // the tiles above are everyone's: your place among them
+      void c.standings.day(which).then((d) => { if (d) headOf(d, which); });
+      return;
+    }
     const cached = c.standings.cached(which);
     if (cached && cached.top.length >= Math.min(cached.total, TOP_MAX)) draw(cached, which);
     void c.standings.day(which, TOP_MAX).then((d) => draw(d, which));
+  }
+  /** the two tiles: your place and your best, on the day among everyone */
+  function headOf(d: DayStandings | null, which: number): void {
+    const isToday = which === today;
+    const mine = d?.you;
+    fill(head,
+      statTile('Your place', mine ? `#${num(mine.rank)}` : '—', mine ? `of ${num(d.total)} ${isToday ? 'today' : 'that day'}` : isToday ? 'Not on today’s yet' : 'Not on that day’s'),
+      statTile(isToday ? 'Your best today' : 'Your best', mine ? num(mine.score) : '—', mine ? waveOf(mine.wave) : isToday ? 'Your best run of the day counts' : 'No run that day'),
+    );
   }
   /** a name reported or changed here: this page, and the summary under it */
   function changed(): void {
@@ -259,6 +304,14 @@ export function standingsPage(c: Between, tab: TabId, after: () => void, o: { ye
       selected: today - day,
       onPick: (i) => { day = today - i; refresh(); },
     })),
+    // under a host, the day among its friends
+    c.standings.social
+      ? el('div', 'bt-seg', segmented({
+        labels: ['Everyone', 'Friends'],
+        selected: 0,
+        onPick: (i) => { among = i === 0 ? 'everyone' : 'friends'; refresh(); },
+      }))
+      : null,
     head,
     postingOff(c),
     sectionHeader({ title: 'The Last Lodge' }),
@@ -335,12 +388,12 @@ export function nameSheet(c: Between, after: () => void): Screen {
 function reportSheet(c: Between, s: Standing, after: () => void): Screen {
   const line = el('span', { text: `#${num(s.rank)} · ${waveOf(s.wave)} · ${num(s.score)}` });
   const go = button({
-    text: 'Report this name', style: 'destructive', role: 'primary',
+    text: s.avatar ? 'Report this name or picture' : 'Report this name', style: 'destructive', role: 'primary',
     onTap: async () => {
       go.disabled = true;
       const ok = await c.standings.report(s.id);
       go.textContent = ok ? 'Reported' : 'Could not report it';
-      line.textContent = ok ? 'Thank you. A name reported enough is hidden.' : 'The standings can’t be reached. Try again in a moment.';
+      line.textContent = ok ? `Thank you. A name reported enough is hidden${s.avatar ? ', picture and all' : ''}.` : 'The standings can’t be reached. Try again in a moment.';
       if (!ok) go.disabled = false;
       else after();
     },

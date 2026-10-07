@@ -19,6 +19,7 @@ function fake(o: {
   download?: Answer<string>;
   upload?: Answer<string>;
   score?: Answer<unknown>;
+  friends?: Answer<unknown[]>;
   local?: string | null;
   /** what the host was told, in order */
   seen?: string[];
@@ -30,7 +31,8 @@ function fake(o: {
     init: () => true,
     requestStats: () => Promise.resolve(ok(true)),
     requestFullscreen: () => Promise.resolve(true),
-    getUser: () => ({ id: 'u1', username: 'ann' }),
+    getUser: () => ({ id: 'u1', username: 'ann', avatarUrl: 'https://img.wavedash.com/cdn-cgi/image/width=128/ann' }),
+    listFriends: () => Promise.resolve(o.friends ?? ok([{ userId: 'u2', username: 'bo', avatarUrl: 'https://img.wavedash.com/bo' }, { userId: 'u3', username: 'cy' }])),
     getUserJwt: () => Promise.resolve(ok('x.y.z')),
     ensureGameplayJwt: () => Promise.resolve('x.y.z'),
     remoteFileExists: () => Promise.resolve(o.exists ?? ok(true)),
@@ -97,5 +99,15 @@ describe('the host over the SDK', () => {
     hostOf(fake(o)).presence('At the Camp');
     hostOf(fake(o)).presence('Halloway Street', 'Easy');
     expect(o.seen).toEqual(['presence {"status":"At the Camp","details":null}', 'presence {"status":"Halloway Street","details":"Easy"}']);
+  });
+
+  it('names the player with their picture, and their friends with theirs', async () => {
+    const h = hostOf(fake({}));
+    expect(h.user()).toEqual({ id: 'u1', name: 'ann', avatar: 'https://img.wavedash.com/cdn-cgi/image/width=128/ann' });
+    await expect(h.friends()).resolves.toEqual([
+      { id: 'u2', name: 'bo', avatar: 'https://img.wavedash.com/bo' },
+      { id: 'u3', name: 'cy', avatar: null },
+    ]);
+    await expect(hostOf(fake({ friends: down() })).friends()).resolves.toEqual([]);
   });
 });

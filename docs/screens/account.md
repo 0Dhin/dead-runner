@@ -2,8 +2,8 @@
 kind: screen
 title: Account — W21b
 status: current
-updated: 2026-10-06
-verified: 745ff0e505
+updated: 2026-10-07
+verified: 5d8dabe5fe
 figma: W21b
 source:
   - src/ui/screens/between.ts#accountPage
@@ -16,6 +16,9 @@ What the save HOLDS, where it lives, and how to put it down — a page off
 to; the word means the save.
 
 **Top to bottom.**
+- Under a host, first: who it says you are — your picture there in a face,
+  your Wavedash name, *Signed in with Wavedash*, *Saved there*
+  ([the host](../systems/host-wavedash.md)).
 - *What you have*: four tiles — nights, collected (balls and shields),
   survivors (at the Camp, and how many remembered), beaten.
 - *The full game*: *Yours*, or *Not yet* as a row to [the unlock sheet](full-game.md).
@@ -34,7 +37,7 @@ purchase is not progress), a Destructive *Start over* and a Gray *Keep my
 progress*; confirmed, `startOver()` in `main.ts` lands on a fresh Tonight.
 Posting → `onSettings` with the trail. The name row → the name sheet.
 
-**Kit.** Row, Group, Section header, Button, Footnote, the stat tiles.
+**Kit.** Row (with a face), Group, Section header, Button, Footnote, the stat tiles.
 
 **Rules.** [a destructive button must buy something](../decisions/2026-09-17-what-costs-something-asks-first.md)
 · starting over takes the legacy key ([profile and save](../systems/profile-and-save.md))

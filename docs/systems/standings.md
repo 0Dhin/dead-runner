@@ -2,8 +2,8 @@
 kind: system
 title: The standings
 status: current
-updated: 2026-10-06
-verified: 0d8f076637
+updated: 2026-10-07
+verified: 3d59a9b8fa
 source:
   - api/jwt.ts
   - src/meta/lodge.ts
@@ -63,15 +63,26 @@ alone), so no harness sees a network.
   — tidied, capped, and where our rules refuse it a generated one — kept
   current until the player chooses a name here, when it is theirs like
   anyone's. Its `name_key` is `host:subject` until then, so no chosen name
-  competes with it. A run from there says `platform: 'wavedash'`.
+  competes with it. A run from there says `platform: 'wavedash'`. The join
+  carries the host's picture too (`avatar`, migration 0004): an https URL on
+  the host's own image hosts and nothing else (`hostedAvatar`,
+  `test/avatar.test.ts`), kept current with every join, shown beside the
+  player's place, and hidden with a hidden name.
+- **The day among friends** (`POST /v1/lodge/:day/friends`, `api/lodge.ts#friends`):
+  a host's player sends the subjects the host calls their friends (at most
+  `FRIENDS_MAX`), and the server ranks the whole day and picks those and
+  the asker out of it, each at their place among everyone, `total` the
+  count of them. It is read under the day's read limit, needs a player, and
+  shows nothing a day read would not.
 - **The game's side** (`app/standings.ts`): sealed sessions read and never
   write; a player made once however many things need one; no call past ten
   seconds; a 401 forgets only the key it was sent with. Under a host an
   `Identity` stands in for the key: every call carries the host's token,
-  the join carries the host's name, and nothing is kept on the disk, since
-  the token finds the player again at every boot; a run the server has
-  ranked is mirrored to the host's board as the replay scored it
-  ([the host](host-wavedash.md)). An unsent run waits
+  the join carries the host's name and picture, and nothing is kept on the
+  disk, since the token finds the player again at every boot; a run the
+  server has ranked is mirrored to the host's board as the replay scored it
+  ([the host](host-wavedash.md)); `friendsDay` asks the host for the
+  friends (kept five minutes) and the server for the day among them. An unsent run waits
   in the outbox (`zb.outbox`) and goes when it can. `bankNight` sends a
   Lodge run — never a shaped run, never a score of nothing, only with
   `Settings.standings` on, which LEAVING turns off, or the next run would

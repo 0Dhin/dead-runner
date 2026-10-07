@@ -124,6 +124,21 @@ button.k-row:active { background: var(--bg-card2); }
   text-align: right;
 }
 .k-row__rank--top { color: var(--gold); }
+/* a face: a picture in a disc, or an initial on the fill (`face`) */
+.k-face {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--face, 28px);
+  height: var(--face, 28px);
+  border-radius: 50%;
+  background: var(--bg-fill);
+  color: var(--label-secondary);
+  overflow: hidden;
+}
+.k-face__img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.k-face__initial { line-height: 1; }
 .k-row--ranked .k-row__detail { font-variant-numeric: tabular-nums; }
 /* your own place: lifted, never outlined */
 .k-row--mine { background: var(--tint-soft); }
@@ -854,6 +869,9 @@ button.k-tile:active { opacity: 0.72; }
   padding: 3px 10px 3px 8px;
   color: var(--label-primary);
 }
+/* …with a face beside the place where the day has them */
+.k-poster__ranks--faced .k-poster__rank { grid-template-columns: 22px 20px 1fr auto; align-items: center; }
+.k-poster__rank .k-face { background: #f5f5f71f; }
 .k-poster__rank.is-you { background: var(--tint-soft); }
 .k-poster__rank.is-you .k-poster__rank-name { color: var(--tint); font-weight: 600; }
 .k-poster__rank.is-dim .k-poster__rank-name { color: var(--label-tertiary); }

@@ -11,7 +11,7 @@
 
 import type { LodgeRun } from '../meta/lodge.ts';
 import { NAME_WHY, type NameRefusal } from '../meta/names.ts';
-import { type DayStandings, type LodgeWire, type Platform, type PlayerCard, type PlayerKey, type Standing, toWire } from '../meta/protocol.ts';
+import { FRIENDS_MAX, type DayStandings, type FriendsAsk, type LodgeWire, type Platform, type PlayerCard, type PlayerKey, type Standing, toWire } from '../meta/protocol.ts';
 import { clearPlaced, clearPlayer, loadOutbox, loadPlaced, loadPlayer, saveOutbox, savePlaced, savePlayer } from './save.ts';
 
 /** what sending a run came to: placed, waiting, an older version, or refused */
@@ -31,8 +31,13 @@ export type Renamed =
  *  key it keeps. */
 export interface Identity {
   name(): string;
+  /** their picture on the host, sent with the join so the standings can
+   *  show it; null for none */
+  avatar(): string | null;
   token(): Promise<string | null>;
   platform: Platform;
+  /** the player's friends on the host, by the host's own ids */
+  friends(): Promise<{ id: string; name: string; avatar: string | null }[]>;
   /** a run the server has ranked, said to the host's own board as well:
    *  the day's best as the replay scored it, never the client's number */
   mirror(score: number, wave: number, day: number): void;
@@ -59,6 +64,12 @@ export interface Standings {
   leave(): Promise<boolean>;
   /** send whatever waits */
   flush(): Promise<void>;
+  /** under a host: the standings know who this player's friends are */
+  readonly social: boolean;
+  /** the day among the host's friends (every friend on it and you, each at
+   *  their place among everyone), and how many friends the host named; null
+   *  without a host, or when the server cannot be reached */
+  friendsDay(day: number): Promise<{ d: DayStandings; friends: number } | null>;
 }
 
 /** how many runs may wait — the newest win */
@@ -67,6 +78,8 @@ const OUTBOX = 6;
 const TIMEOUT = 10_000;
 /** how long a day read stays the answer */
 const FRESH = 5 * 60_000;
+/** how long the host's friends list stays the answer */
+const FRIENDS_FRESH = 5 * 60_000;
 
 interface Answer { status: number; json: Record<string, unknown> }
 
@@ -118,7 +131,7 @@ export function createStandings(base: string | null, sealed: boolean, posting: (
       // a host's player is made, or found, by the token and takes the host's
       // name; ours is made by nothing at all and answers with its key
       const r = identity
-        ? await call('POST', '/v1/players', { name: identity.name() })
+        ? await call('POST', '/v1/players', { name: identity.name(), avatar: identity.avatar() })
         : await call('POST', '/v1/players', undefined, false);
       const made = r && (r.status === 200 || r.status === 201) ? (identity ? hostedKey(readCard(r.json)) : readPlayer(r.json)) : null;
       if (made) { me = made; if (!identity) savePlayer(made); }
@@ -182,18 +195,29 @@ export function createStandings(base: string | null, sealed: boolean, posting: (
       ...(card ? { me: card } : {}),
     };
     // the server's word on who this is (a name changed on another device)
-    if (me && card?.id === me.id && (card.name !== me.name || card.named !== me.named)) {
-      me = { ...me, name: card.name, named: card.named };
+    if (me && card?.id === me.id && (card.name !== me.name || card.named !== me.named || (card.avatar ?? null) !== (me.avatar ?? null))) {
+      me = { ...me, name: card.name, named: card.named, avatar: card.avatar ?? null };
       if (!identity) savePlayer(me);
     }
     days.set(day, { d, at: Date.now() });
     return d;
   }
 
+  /** the host's friends, asked once in a while */
+  let friends: { at: number; list: { id: string; name: string; avatar: string | null }[] } | null = null;
+  async function friendsOf(): Promise<{ id: string; name: string; avatar: string | null }[]> {
+    if (!identity) return [];
+    if (friends && Date.now() - friends.at < FRIENDS_FRESH) return friends.list;
+    const list = await identity.friends();
+    friends = { at: Date.now(), list };
+    return list;
+  }
+
   return {
     on: url !== null,
     writes,
-    card: () => (me ? { id: me.id, name: me.name, named: me.named } : null),
+    social: identity !== null && url !== null,
+    card: () => (me ? { id: me.id, name: me.name, named: me.named, avatar: me.avatar ?? null } : null),
     cached: (day) => {
       const hit = days.get(day);
       return hit && Date.now() - hit.at < FRESH ? hit.d : null;
@@ -264,6 +288,23 @@ export function createStandings(base: string | null, sealed: boolean, posting: (
     },
 
     flush,
+
+    async friendsDay(day) {
+      if (!identity || !url) return null;
+      const list = await friendsOf();
+      if (!(await join())) return null;
+      const ask: FriendsAsk = { subjects: list.map((f) => f.id).slice(0, FRIENDS_MAX) };
+      const r = await call('POST', `/v1/lodge/${day}/friends`, ask);
+      if (!r || r.status !== 200) return null;
+      const you = r.json.you as DayStandings['you'];
+      const d: DayStandings = {
+        day,
+        total: Number(r.json.total) || 0,
+        top: readStandings(r.json.top),
+        ...(you && typeof you.rank === 'number' ? { you } : {}),
+      };
+      return { d, friends: list.length };
+    },
   };
 }
 
@@ -271,7 +312,7 @@ export function createStandings(base: string | null, sealed: boolean, posting: (
 function readCard(raw: unknown): PlayerCard | null {
   const r = raw as Record<string, unknown> | null;
   if (!r || typeof r !== 'object' || typeof r.id !== 'string' || typeof r.name !== 'string') return null;
-  return { id: r.id, name: r.name, named: r.named === true };
+  return { id: r.id, name: r.name, named: r.named === true, avatar: typeof r.avatar === 'string' ? r.avatar : null };
 }
 
 /** …and the credential: a card with its key, or nothing */
@@ -288,7 +329,7 @@ function readStandings(raw: unknown): Standing[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((r: Record<string, unknown>) => (
     typeof r?.rank === 'number' && typeof r.id === 'string' && typeof r.score === 'number'
-      ? [{ rank: r.rank, id: r.id, name: typeof r.name === 'string' ? r.name : null, score: r.score, wave: Number(r.wave) || 0, you: r.you === true }]
+      ? [{ rank: r.rank, id: r.id, name: typeof r.name === 'string' ? r.name : null, avatar: typeof r.avatar === 'string' ? r.avatar : null, score: r.score, wave: Number(r.wave) || 0, you: r.you === true }]
       : []
   ));
 }

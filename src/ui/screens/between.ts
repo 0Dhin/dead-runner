@@ -10,7 +10,7 @@ import { dropArt } from './loadout.ts';
 import { DRAG_FEELS, FRAME_RATES, QUALITIES, type Settings } from '../../meta/settings.ts';
 import { el, svg } from '../el.ts';
 import { count, cssHex, hhmm, num } from '../format.ts';
-import { button, footnote, group, row, sectionHeader, segmented, sheetBody, type TabId } from '../kit/index.ts';
+import { button, footnote, group, initialOf, row, sectionHeader, segmented, sheetBody, type TabId } from '../kit/index.ts';
 import type { Screen } from '../shell.ts';
 import { camp } from './camp.ts';
 import { GROUP_ORDER, contractRow, featRow, groupOf, todaySection } from './contracts.ts';
@@ -205,6 +205,14 @@ function accountTiles(c: Between): HTMLElement {
 }
 
 const accountPage: Page = (c, here) => betweenPage(c, { id: 'account', title: 'Account', back: 'Settings', tab: 'settings' },
+  // under a host: who it says you are, with your picture there
+  ...(c.host ? [group(row({
+    kind: 'value',
+    face: { src: c.host.avatar, initial: initialOf(c.host.name) },
+    title: c.host.name,
+    subtitle: 'Signed in with Wavedash',
+    detail: 'Saved there',
+  }))] : []),
   sectionHeader({ title: 'What you have' }),
   accountTiles(c),
   // the full game: whether this player has it, and the way to the sheet

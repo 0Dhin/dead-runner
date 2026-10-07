@@ -13,11 +13,11 @@
 //   GET    /v1/health             { ok, sim } — the SIM_VERSION it replays on,
 //                                 which CI holds to the game it just shipped
 
-import { TOP, TOP_MAX } from '../src/meta/protocol.ts';
+import { FRIENDS_MAX, TOP, TOP_MAX } from '../src/meta/protocol.ts';
 import { SIM_VERSION } from '../src/sim/version.ts';
 import type { Env } from './env.ts';
-import { CORP, address, corsFor, fail, ok, withCors } from './http.ts';
-import { send, standings } from './lodge.ts';
+import { CORP, address, body, corsFor, fail, ok, withCors } from './http.ts';
+import { friends, send, standings } from './lodge.ts';
 import { card, join, leave, rename, report, who } from './players.ts';
 
 export default {
@@ -55,6 +55,16 @@ async function route(req: Request, env: Env): Promise<Response> {
   // everything below is a player's own
   const me = await who(req, env);
   if (!me) return fail(401, 'auth');
+  // the day among a host's friends: the subjects are the host's word, read
+  // under the read limit like any day, and only ever public places
+  const among = /^\/v1\/lodge\/(\d{1,7})\/friends$/.exec(path);
+  if (m === 'POST' && among) {
+    if (!(await env.READ.limit({ key: address(req) })).success) return fail(429, 'limit');
+    const b = await body(req);
+    const subjects = Array.isArray(b?.subjects) ? b.subjects.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 64).slice(0, FRIENDS_MAX) : null;
+    if (!subjects) return fail(400, 'bad');
+    return friends(env, Number(among[1]), card(me), subjects);
+  }
   if (m === 'GET' && path === '/v1/players/me') return ok({ ...card(me) });
   // a banned player may still leave, and nothing else
   if (m === 'DELETE' && path === '/v1/players/me') return leave(env, me);

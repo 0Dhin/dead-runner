@@ -2,8 +2,8 @@
 kind: system
 title: The shell, the kit and the HUD
 status: current
-updated: 2026-10-06
-verified: c2c35639ae
+updated: 2026-10-07
+verified: 4e6630639a
 source:
   - src/ui/shell.ts
   - src/ui/shell.css
@@ -112,7 +112,7 @@ the Figma has the sizes.
 |---|---|
 | Button | Filled · Tinted · Gray · Plain · Destructive; one Filled per screen |
 | Chip | a LABEL in a tone, never a border |
-| Row | the grouped inset list: Navigation · Value · Toggle · Plain; a chevron only when it navigates |
+| Row | the grouped inset list: Navigation · Value · Toggle · Plain; a chevron only when it navigates; `rank` a place on a list, `face` a person beside it — their picture in a disc, or the first letter of their name on the fill |
 | Field | a text field in the Row's shape, 17 px so Safari does not zoom |
 | Section header | tracked caps, an optional action, a `danger` tone |
 | Segmented | up to three choices, a disabled one shown greyed, never hidden |

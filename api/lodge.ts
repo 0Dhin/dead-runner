@@ -6,7 +6,7 @@
 // one ranked. A player's best of the day stands; a tie ranks by who set it first.
 
 import { dayOpen, verifyLodge } from '../src/meta/lodge.ts';
-import { TOP, fromWire, type DayStandings, type PlayerCard, type Placement, type Standing } from '../src/meta/protocol.ts';
+import { FRIENDS_MAX, TOP, fromWire, type DayStandings, type PlayerCard, type Placement, type Standing } from '../src/meta/protocol.ts';
 import { SIM_VERSION } from '../src/sim/version.ts';
 import type { Env } from './env.ts';
 import { token } from './crypto.ts';
@@ -85,17 +85,20 @@ async function totalOf(env: Env, day: number): Promise<number> {
 
 /** the top `top`, and for a player with a key their place and, below the
  *  top, their neighbours two either side */
+/** a place as the database states it; a hidden name hides its picture too */
+type Raw = { id: string; name: string; hidden: number; avatar: string | null; score: number; wave: number };
+const standing = (r: Raw, rank: number, me: PlayerCard | null): Standing => ({
+  rank, id: r.id, name: r.hidden ? null : r.name, avatar: r.hidden ? null : r.avatar, score: r.score, wave: r.wave, you: r.id === me?.id,
+});
+
 export async function standings(env: Env, day: number, me: PlayerCard | null, top = TOP): Promise<Response> {
-  type Raw = { id: string; name: string; hidden: number; score: number; wave: number };
   const rows = async (offset: number, limit: number): Promise<Standing[]> => {
     const { results } = await env.DB.prepare(
-      `SELECT b.player AS id, p.name AS name, p.hidden AS hidden, b.score AS score, b.wave AS wave
+      `SELECT b.player AS id, p.name AS name, p.hidden AS hidden, p.avatar AS avatar, b.score AS score, b.wave AS wave
          FROM bests b JOIN players p ON p.id = b.player
         WHERE b.board = ?1 AND b.period = ?2 ORDER BY b.score DESC, b.at ASC LIMIT ?3 OFFSET ?4`,
     ).bind(BOARD, day, limit, offset).all<Raw>();
-    return results.map((r, i) => ({
-      rank: offset + i + 1, id: r.id, name: r.hidden ? null : r.name, score: r.score, wave: r.wave, you: r.id === me?.id,
-    }));
+    return results.map((r, i) => standing(r, offset + i + 1, me));
   };
   const [total, head, mine] = await Promise.all([
     totalOf(env, day),
@@ -112,5 +115,25 @@ export async function standings(env: Env, day: number, me: PlayerCard | null, to
       if (rank > top) out.around = await rows(rank - 3, 5);
     }
   }
+  return ok({ ...out });
+}
+
+/** the day among a host's friends: every friend on it and the asker, each
+ *  at their place among everyone (the day ranked whole, then the friends
+ *  picked out of it), `total` the count of them */
+export async function friends(env: Env, day: number, me: PlayerCard, subjects: string[]): Promise<Response> {
+  const marks = subjects.map((_, i) => `?${i + 4}`).join(', ');
+  const { results } = await env.DB.prepare(
+    `SELECT id, name, hidden, avatar, score, wave, rank FROM (
+       SELECT b.player AS id, p.name AS name, p.hidden AS hidden, p.avatar AS avatar, p.host AS host, p.subject AS subject,
+              b.score AS score, b.wave AS wave, ROW_NUMBER() OVER (ORDER BY b.score DESC, b.at ASC) AS rank
+         FROM bests b JOIN players p ON p.id = b.player WHERE b.board = ?1 AND b.period = ?2)
+      WHERE id = ?3${subjects.length ? ` OR (host = 'wavedash' AND subject IN (${marks}))` : ''}
+      ORDER BY rank LIMIT ${FRIENDS_MAX + 1}`,
+  ).bind(BOARD, day, me.id, ...subjects).all<Raw & { rank: number }>();
+  const top = results.map((r) => standing(r, r.rank, me));
+  const mine = top.find((s) => s.you);
+  const out: DayStandings = { day, total: top.length, top, me };
+  if (mine) out.you = { rank: mine.rank, score: mine.score, wave: mine.wave };
   return ok({ ...out });
 }

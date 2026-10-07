@@ -5,6 +5,7 @@
 // gold fact say it). `shut` is drawn dark and drained.
 
 import { el, svg } from '../el.ts';
+import { face, initialOf, type Face } from './row.ts';
 
 const CHEVRON = '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
 
@@ -22,6 +23,8 @@ export interface PosterRank {
   you?: boolean;
   /** a name hidden by reports */
   dim?: boolean;
+  /** their face beside the place, when the day has faces */
+  face?: Face | undefined;
 }
 
 export interface PosterOpts {
@@ -72,6 +75,7 @@ function rankRows(ranks: PosterRank[] | undefined): HTMLElement[] {
     class: `k-poster__rank${r.you ? ' is-you' : ''}${r.dim ? ' is-dim' : ''}${i > 0 && r.rank > all[i - 1].rank + 1 ? ' is-after-gap' : ''}`,
   },
     el('span', { class: `k-poster__rank-n${r.rank <= 3 ? ' is-top' : ''}`, text: String(r.rank) }),
+    ...(all.some((x) => x.face) ? [face(r.face ?? { src: null, initial: initialOf(r.name) }, 20)] : []),
     el('span', { class: 'k-poster__rank-name', text: r.name }),
     el('span', { class: 'k-poster__rank-score', text: r.score }),
   ));
@@ -84,6 +88,7 @@ export function poster(o: PosterOpts): Poster {
   line.hidden = !o.line;
   const ranks = el('ol', { class: 'k-poster__ranks t-footnote', 'aria-label': 'Standings' }, ...rankRows(o.ranks));
   ranks.hidden = !o.ranks?.length;
+  ranks.classList.toggle('k-poster__ranks--faced', !!o.ranks?.some((r) => r.face));
   const card = el('article', {
     class: `k-poster${o.shut ? ' is-shut' : ''}`,
     ...(o.hero ? {} : { role: 'listitem' }),
@@ -125,6 +130,7 @@ export function poster(o: PosterOpts): Poster {
       if ('ranks' in u) {
         ranks.replaceChildren(...rankRows(u.ranks));
         ranks.hidden = !u.ranks?.length;
+        ranks.classList.toggle('k-poster__ranks--faced', !!u.ranks?.some((r) => r.face));
       }
       if ('fact' in u) {
         fact.textContent = u.fact ?? '';

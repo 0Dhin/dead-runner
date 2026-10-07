@@ -48,6 +48,9 @@ export interface PlayerCard {
   name: string;
   /** chosen by the player, rather than given */
   named: boolean;
+  /** a host's player's picture, as the host's SDK hands it; null for a
+   *  player of ours */
+  avatar?: string | null;
 }
 
 /** the credential, answered once when the player is made; the server keeps
@@ -66,11 +69,24 @@ export interface Standing {
   id: string;
   /** null once the name has been hidden by reports */
   name: string | null;
+  /** a host's player's picture; null for a player of ours, and for a hidden
+   *  name */
+  avatar?: string | null;
   score: number;
   wave: number;
   /** the asker's own */
   you: boolean;
 }
+
+/** the standings among a host's friends: `POST /v1/lodge/:day/friends`
+ *  with the friends' subjects as the host names them (at most `FRIENDS_MAX`);
+ *  the answer is a `DayStandings` whose `top` is every friend on the day and
+ *  the asker, each at their place among everyone, and whose `total` counts
+ *  them */
+export interface FriendsAsk {
+  subjects: string[];
+}
+export const FRIENDS_MAX = 200;
 
 /** `around` is your neighbours when you stand below the top */
 export interface DayStandings {

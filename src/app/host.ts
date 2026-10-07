@@ -11,6 +11,8 @@ import type { WavedashSDK } from '@wvdsh/sdk-js/runtime';
 export interface HostUser {
   id: string;
   name: string;
+  /** their picture, a URL on the host's image host; null when they have none */
+  avatar: string | null;
 }
 
 export interface Host {
@@ -46,6 +48,9 @@ export interface Host {
   onFullscreen(cb: (on: boolean) => void): boolean;
   /** what friends see this player doing, a line and a detail */
   presence(status: string, details?: string): void;
+  /** the player's friends on the host, as it names them; empty where there
+   *  is no host or it could not be asked */
+  friends(): Promise<HostUser[]>;
 }
 
 /** whether a token's `exp` is within `s` seconds, read off its payload;
@@ -74,7 +79,11 @@ const NONE: Host = {
   loading() {},
   onFullscreen: () => false,
   presence() {},
+  friends: () => Promise.resolve([]),
 };
+
+/** a picture's URL as the host hands it, or null for none or for nonsense */
+const pictureOf = (raw: unknown): string | null => (typeof raw === 'string' && /^https:\/\//.test(raw) ? raw : null);
 
 /** the host built over the SDK a platform injects; exported for a test's fake */
 export function hostOf(sdk: WavedashSDK): Host {
@@ -105,7 +114,7 @@ export function hostOf(sdk: WavedashSDK): Host {
     user() {
       try {
         const u = sdk.getUser();
-        return u && typeof u.id === 'string' && typeof u.username === 'string' ? { id: u.id, name: u.username } : null;
+        return u && typeof u.id === 'string' && typeof u.username === 'string' ? { id: u.id, name: u.username, avatar: pictureOf(u.avatarUrl) } : null;
       } catch {
         return null;
       }
@@ -173,6 +182,18 @@ export function hostOf(sdk: WavedashSDK): Host {
     },
     presence(status, details) {
       sdk.updateUserPresence({ status, details: details ?? null }).catch(() => {});
+    },
+    async friends() {
+      try {
+        const r = await sdk.listFriends();
+        if (!r.success) return [];
+        return r.data.flatMap((f) => {
+          const u = f as { userId?: unknown; username?: unknown; avatarUrl?: unknown };
+          return typeof u.userId === 'string' && typeof u.username === 'string' ? [{ id: u.userId, name: u.username, avatar: pictureOf(u.avatarUrl) }] : [];
+        });
+      } catch {
+        return [];
+      }
     },
   };
 }
