@@ -3,7 +3,7 @@ kind: instrument
 title: wavedash:art and wavedash:setup — the store page's art, and the host's rows
 status: current
 updated: 2026-10-06
-verified: 7b621c67f2
+verified: bef4aa43a9
 command: npm run wavedash:art
 source:
   - scripts/wavedash-art.mjs
