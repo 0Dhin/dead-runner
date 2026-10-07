@@ -52,9 +52,12 @@ the Deadeye and the Steel arm, the two traits priced in width, read nine
 lives past the reference's worst salt on one salt and at the noise's edge
 over three, and a sweep of their width bought back too little to move
 either. The balls' claim, which six of nine
-rows passed over 57 levels, three pass over 87; the grinder ends nine
+rows passed over 57 levels, three pass over 87; the grinder ended nine
 weeks with thirty-six nights' pay and nothing left to buy, while the
-weekend player's FAIL is gone. One dial moved: the Arc's mark II, Live,
+weekend player's FAIL was gone. The idle claim was read at the end, and a
+catalog is only ever so long, so the user had it read on the day the
+wardrobe sold out instead ([the economy](../measurements/economy.md)); the
+grinder had under four nights' pay that day. One dial moved: the Arc's mark II, Live,
 jumped one more body and bought nothing on these boards, so it jumps three
 ([the marks](../measurements/marks.md)), which is a table the sim reads and
 so `SIM_VERSION` 11; the rest is each a sim table and a sidegrade's price

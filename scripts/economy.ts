@@ -24,8 +24,9 @@
 // The verdict, `levels`-style:
 //   - the shelf's pace: the bands' nights a row (`CONFIG.economy`), summed
 //     over the shelf under the top band, in days, with a window for luck;
-//   - scrap keeps a job: after four weeks, the balance at the end is under
-//     fifteen nights' pay;
+//   - scrap keeps a job: after four weeks, the balance is under fifteen
+//     nights' pay while the catalog lasts — at the end, or on the day the
+//     wardrobe's last look was bought if that came first;
 //   - a stocked ball on between a fifth and two thirds of the boards past
 //     the first week;
 //   - the split: no source more than 60 % or less than 15 % of the first
@@ -267,6 +268,9 @@ interface Tally {
   contracts: number;
   dailies: number;
   bought: { id: string; day: number }[];
+  /** the day the catalog ran out — the wardrobe's last look bought — and
+   *  the balance that day; null while something durable is still for sale */
+  soldOut: { day: number; left: number } | null;
   /** scrap spent on balls, and how many — and on looks */
   onBalls: number;
   balls: number;
@@ -303,7 +307,7 @@ interface Tally {
 function walk(who: Player): Tally {
   const rng = new Prng((SEED * 0x9e3779b1 + who.name.length) >>> 0);
   const t: Tally = {
-    nights: 0, dawns: 0, walks: 0, income: emptyIncome(), contracts: 0, dailies: 0, bought: [],
+    nights: 0, dawns: 0, walks: 0, income: emptyIncome(), contracts: 0, dailies: 0, bought: [], soldOut: null,
     onBalls: 0, balls: 0, onLooks: 0, looks: 0, onPeople: 0, recruits: 0, onBunks: 0, onMends: 0, onShields: 0, replaced: 0, stalls: 0, wares: 0, onStall: 0, boards: 0, onBall: 0, falls: 0, recovered: 0, lost: 0, left: 0, byDay: [], walked: { length: 0, remembered: 0 },
   };
   const DAY0 = 20_000;
@@ -418,6 +422,7 @@ function walk(who: Player): Tally {
       p = buyLook(p, next.id);
       t.onLooks += next.price;
       t.looks++;
+      if (!t.soldOut && lookShelf(p).every((l) => p.looks.includes(l.id))) t.soldOut = { day: d + 1, left: p.scrap };
     }
     // …and people, the sink past the looks: a bench to rotate through, a
     // recruit a day into a free bunk, a bunk built when they are full
@@ -473,15 +478,19 @@ for (const who of PLAYERS) {
   console.log(`  stall   ${t.stalls} met · ${t.wares} wares bought for ${num(t.onStall)} of the nights' scrap`);
   console.log(`  looks   ${t.looks} bought for ${num(t.onLooks)} of ${lookTotal()} · shields bought back ${t.replaced} times for ${num(t.onShields)}`);
   console.log(`  people  ${t.recruits} taken in for ${num(t.onPeople)} · bunks for ${num(t.onBunks)} · wounds mended for ${num(t.onMends)} · ${t.walked.length} at the Camp at the end, ${t.walked.remembered} remembered`);
-  console.log(`  left    ${num(t.left)} scrap at the end, ${(t.left / Math.max(1, perNight)).toFixed(1)} nights' pay`);
+  console.log(`  left    ${num(t.left)} scrap at the end, ${(t.left / Math.max(1, perNight)).toFixed(1)} nights' pay${t.soldOut ? ` · the catalog sold out on day ${t.soldOut.day} with ${num(t.soldOut.left)} in hand` : ''}`);
   // the verdict
   const claims: [boolean, string][] = [];
   const window = pace(who, SHELF_NIGHTS);
   claims.push([done !== null && done >= window.from && done <= window.to, `owns the shelf under ${num(TOP)} (${PACED.length} rows, about ${SHELF_NIGHTS} nights) between day ${window.from} and day ${window.to}${done ? ` (day ${done})` : ' (not yet)'}`]);
-  // fifteen nights: a player on two nights a day buys out the wardrobe in
-  // about seven weeks, and a catalog is only ever so long — the balls are
-  // the sink with no bottom, and they are what keeps this under the line
-  if (DAYS >= 28) claims.push([t.left < 15 * perNight, `scrap keeps a job: under fifteen nights' pay idle at the end (${(t.left / Math.max(1, perNight)).toFixed(1)})`]);
+  // fifteen nights, judged while the catalog lasts: a player on two nights
+  // a day buys out the wardrobe inside the nine weeks, and a catalog is only
+  // ever so long, so what piles up after the last look is bought is the
+  // game outlasted, not scrap without a job — the balance is read on the
+  // day the wardrobe sold out instead, where the balls and the people are
+  // the sinks that kept it down until then
+  const idle = t.soldOut ?? { day: DAYS, left: t.left };
+  if (DAYS >= 28) claims.push([idle.left < 15 * perNight, `scrap keeps a job: under fifteen nights' pay idle while the catalog lasts (${(idle.left / Math.max(1, perNight)).toFixed(1)} on day ${idle.day}${t.soldOut ? ', the wardrobe\'s last look' : ', the end'})`]);
   const share = t.onBall / Math.max(1, t.boards);
   claims.push([share >= 0.2 && share <= 0.67, `a stocked ball on a fifth to two thirds of the boards past the first week (${pct(t.onBall, t.boards)})`]);
   const at = t.byDay[Math.min(27, t.byDay.length - 1)];

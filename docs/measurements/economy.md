@@ -37,16 +37,17 @@ night's scrap.
 | Claim | Rule | Verdict |
 |---|---|---|
 | The shelf's pace | the bands summed over the shelf under the top band, within 0.7–1.6× | PASS for all three |
-| Scrap keeps a job | under fifteen nights' pay idle at the end | PASS for the nightly (3.4) and the weekend player (2.6); FAIL for the grinder (36.0) |
+| Scrap keeps a job | under fifteen nights' pay idle while the catalog lasts | PASS for all three: the nightly 4.5 on day 60 and the grinder 3.6 on day 25, each the day the wardrobe's last look was bought; the weekend player 2.6 at the end, the catalog never sold out |
 | A ball is played | a stocked ball on a fifth to two thirds of the boards | PASS (46 %, 48 %, 41 %) |
 | The split | no source over 60 % or under 15 % of the first four weeks (target about 40 / 30 / 30) | PASS (nights · contracts · dailies: 33 / 33 / 34, 27 / 42 / 31, 53 / 25 / 22) |
 
-The grinder's FAIL is recorded as it stands, not tuned: by day 9 the shelf
-is bought, by the end every look, every row, thirty recruits and three
-bunks, a shield bought back once, and 4,300 scrap sits with nothing left
-to buy. The weekend player, who once ended saving for the Arc, now reaches
-it on day 63. Whether the grinder needs one more sink, and what, is a call
-still owed.
+The claim was read at the end until this run, and the grinder failed it
+with 4,300 scrap and nothing left to buy: by day 9 the shelf, by day 25
+every look, by the end thirty recruits and three bunks. A catalog is only
+ever so long, and what piles up after its last row is the game outlasted,
+not scrap without a job, so the claim now reads the balance on the day the
+wardrobe sold out when that comes first. The weekend player, who once
+ended saving for the Arc, now reaches it on day 63.
 
 Past the shelf: balls bought 70 for 1,522, 16 for 362 and 199 for 4,396;
 paint 20 for 5,000, none, and 20 for 5,000; recruits 11 for 1,320, 3 for

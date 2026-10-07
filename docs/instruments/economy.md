@@ -2,8 +2,8 @@
 kind: instrument
 title: economy — how many days a row costs, and whether scrap keeps a job
 status: current
-updated: 2026-09-25
-verified: 5c5c589206
+updated: 2026-10-07
+verified: 64e000e056
 command: npm run economy
 source:
   - scripts/economy.ts
@@ -34,8 +34,10 @@ luck by about two days.
 **What it claims.**
 - THE SHELF'S PACE: the bands summed over the shelf under the top band land
   within 0.7–1.6× those nights, since scrap has more jobs than rows.
-- SCRAP KEEPS A JOB (28 days or more): under fifteen nights' pay idle at
-  the end.
+- SCRAP KEEPS A JOB (28 days or more): under fifteen nights' pay idle
+  while the catalog lasts — read at the end, or on the day the wardrobe's
+  last look was bought if that came first, since a catalog is only ever so
+  long and what piles up after it is the game outlasted.
 - A stocked ball on a fifth to two thirds of the boards past the first week.
 - THE SPLIT: no source over 60 % or under 15 % of the first four weeks.
 
