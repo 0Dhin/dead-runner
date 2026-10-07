@@ -29,3 +29,12 @@ export function onHidden(cb: (why: 'hidden' | 'blur') => void): void {
   document.addEventListener('visibilitychange', () => { if (document.hidden) cb('hidden'); });
   window.addEventListener('blur', () => cb('blur'));
 }
+
+
+/** fullscreen was left — by the host's button, by Escape, which the browser
+ *  spends on leaving before any key handler hears it, or by the system —
+ *  heard from the host where there is one and from the page otherwise */
+export function onFullscreenLeft(cb: () => void): void {
+  if (host.onFullscreen((on) => { if (!on) cb(); })) return;
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) cb(); });
+}

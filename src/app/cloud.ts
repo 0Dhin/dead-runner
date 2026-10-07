@@ -9,7 +9,9 @@ import { onSaved, peek, restore, type Saved } from './save.ts';
 
 const FILES: Record<Saved, string> = { profile: 'saves/profile.json', settings: 'saves/settings.json' };
 /** how long after the last write the push goes, so a burst of writes is one
- *  upload (a host allows thirty a minute) */
+ *  upload (a host allows thirty a minute); the first write after a quiet
+ *  spell goes at once, since a night banked is the write most often
+ *  followed by the tab closing, and an upload cut by that is lost */
 const SETTLE = 3000;
 
 /** The cloud has been read this session, so the disk may be pushed over it.
@@ -35,16 +37,18 @@ export async function adoptCloud(host: Host): Promise<void> {
   }
 }
 
-/** every write of the disk pushed, settled and in order, and at once when
- *  the page goes */
+/** every write of the disk pushed in order: the first of a spell at once,
+ *  the rest settled, and whatever is left at once when the page goes */
 export function watchCloud(host: Host): void {
   const pending = new Map<Saved, string>();
   let chain = Promise.resolve();
   let timer = 0;
+  let last = -Infinity;
   const push = (): void => {
     window.clearTimeout(timer);
     timer = 0;
     if (!safe) return;
+    last = performance.now();
     for (const [key, raw] of pending) {
       pending.delete(key);
       chain = chain.then(() => host.push(FILES[key], raw)).then(() => undefined, () => undefined);
@@ -52,6 +56,7 @@ export function watchCloud(host: Host): void {
   };
   onSaved((key, raw) => {
     pending.set(key, raw);
+    if (!timer && performance.now() - last >= SETTLE) { push(); return; }
     window.clearTimeout(timer);
     timer = window.setTimeout(push, SETTLE);
   });

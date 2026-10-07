@@ -20,6 +20,9 @@ function fake(o: {
   upload?: Answer<string>;
   score?: Answer<unknown>;
   local?: string | null;
+  /** what the host was told, in order */
+  seen?: string[];
+  fire?: ((e: { isFullscreen: boolean }) => void) | undefined;
 }): WavedashSDK {
   const files = new Map<string, Uint8Array>();
   if (o.local !== undefined && o.local !== null) files.set('saves/profile.json', new TextEncoder().encode(o.local));
@@ -39,6 +42,10 @@ function fake(o: {
     uploadLeaderboardScore: () => Promise.resolve(o.score ?? ok({})),
     setStat: () => true,
     storeStats: () => true,
+    updateLoadProgressZeroToOne: (f: number) => { o.seen?.push(`load ${f}`); },
+    updateUserPresence: (d: Record<string, unknown>) => { o.seen?.push(`presence ${JSON.stringify(d)}`); return Promise.resolve(ok(true)); },
+    Events: { FULLSCREEN_CHANGED: 'FullscreenChanged' },
+    on: (name: string, cb: (e: { isFullscreen: boolean }) => void) => { o.seen?.push(`on ${name}`); o.fire = cb; return () => {}; },
     LeaderboardSortOrder: { ASC: 0, DESC: 1 },
     LeaderboardDisplayType: { NUMERIC: 0 },
   } as unknown as WavedashSDK;
@@ -66,5 +73,29 @@ describe('the host over the SDK', () => {
   it('says whether a score took', async () => {
     await expect(hostOf(fake({})).score('lodge', 100, { day: 1 })).resolves.toBe(true);
     await expect(hostOf(fake({ score: down() })).score('lodge', 100, { day: 1 })).resolves.toBe(false);
+  });
+
+  it('tells the host how far the load is, clamped', () => {
+    const o = { seen: [] as string[] };
+    const h = hostOf(fake(o));
+    h.loading(0.3);
+    h.loading(1.4);
+    expect(o.seen).toEqual(['load 0.3', 'load 1']);
+  });
+
+  it('hears fullscreen go and says so', () => {
+    const o = { seen: [] as string[], fire: undefined as undefined | ((e: { isFullscreen: boolean }) => void) };
+    const went: boolean[] = [];
+    expect(hostOf(fake(o)).onFullscreen((on) => went.push(on))).toBe(true);
+    o.fire!({ isFullscreen: true });
+    o.fire!({ isFullscreen: false });
+    expect(went).toEqual([true, false]);
+  });
+
+  it('sets a presence with a null detail where none was said', () => {
+    const o = { seen: [] as string[] };
+    hostOf(fake(o)).presence('At the Camp');
+    hostOf(fake(o)).presence('Halloway Street', 'Easy');
+    expect(o.seen).toEqual(['presence {"status":"At the Camp","details":null}', 'presence {"status":"Halloway Street","details":"Easy"}']);
   });
 });

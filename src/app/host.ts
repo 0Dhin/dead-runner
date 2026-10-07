@@ -37,6 +37,15 @@ export interface Host {
   /** the player's counters as the host keeps them (`CONFIG.hostStats`);
    *  the host unlocks a feat from them */
   stats(values: Record<string, number>): void;
+  /** how far the game is through its load, 0 to 1, for the host's loading
+   *  screen; `ready` is the end of it */
+  loading(fraction: number): void;
+  /** the host's fullscreen came or went (its chrome has a button for it and
+   *  Escape leaves it); false where there is no host and the page's own
+   *  `fullscreenchange` is the thing to hear */
+  onFullscreen(cb: (on: boolean) => void): boolean;
+  /** what friends see this player doing, a line and a detail */
+  presence(status: string, details?: string): void;
 }
 
 /** whether a token's `exp` is within `s` seconds, read off its payload;
@@ -62,6 +71,9 @@ const NONE: Host = {
   push: () => Promise.resolve(false),
   score: () => Promise.resolve(false),
   stats() {},
+  loading() {},
+  onFullscreen: () => false,
+  presence() {},
 };
 
 /** the host built over the SDK a platform injects; exported for a test's fake */
@@ -147,6 +159,20 @@ export function hostOf(sdk: WavedashSDK): Host {
         // last moment still lands
         sdk.storeStats();
       } catch { /* a host that will not take them keeps its own */ }
+    },
+    loading(fraction) {
+      try { sdk.updateLoadProgressZeroToOne(Math.min(1, Math.max(0, fraction))); } catch { /* a host without a bar */ }
+    },
+    onFullscreen(cb) {
+      try {
+        sdk.on(sdk.Events.FULLSCREEN_CHANGED, (e) => cb(e.isFullscreen));
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    presence(status, details) {
+      sdk.updateUserPresence({ status, details: details ?? null }).catch(() => {});
     },
   };
 }

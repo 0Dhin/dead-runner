@@ -3,7 +3,7 @@ kind: system
 title: The host — Wavedash, or none
 status: current
 updated: 2026-10-07
-verified: 60bf2ca2a8
+verified: 2975458598
 source:
   - src/app/host.ts
   - src/app/cloud.ts
@@ -11,6 +11,7 @@ source:
   - src/config/host.ts
   - src/meta/hoststats.ts
   - src/app/display.ts#enterDisplayNow
+  - src/app/display.ts#onFullscreenLeft
   - api/jwt.ts
   - api/players.ts#who
   - api/players.ts#join
@@ -42,12 +43,17 @@ the game's own page.
   for that and turns a failed pull into the throw the save relies on.
 - **`ready`**: a host keeps the game behind its own loading screen until
   told. `main.ts` says so the moment the title is up, and not a frame
-  sooner; on the game's own page it is a no-op.
+  sooner; on the game's own page it is a no-op. Its bar is told how far
+  the load is twice on the way (`host.loading`): the script parsed, and the
+  stage and its scenery standing.
 - **Fullscreen** (`display.ts#enterDisplayNow`): a host owns the fullscreen
   target, so its chrome stays over the game. The Play tap asks the host
   where there is one and the browser where there is not, still inside the
   gesture. The portrait lock is tried either way and swallowed where it
-  fails: a host's frame cannot lock.
+  fails: a host's frame cannot lock. Leaving fullscreen pauses the board as
+  a hidden tab does, under the same setting (`display.ts#onFullscreenLeft`):
+  the host says so by its event, the page by `fullscreenchange`, and the
+  browser spends Escape on the way out before any key handler hears it.
 - **The frame is cross-origin isolated** (COEP `require-corp`), so every
   server the game calls must answer with `Cross-Origin-Resource-Policy:
   cross-origin` as well as CORS, or the browser drops the answer unread.
@@ -76,9 +82,11 @@ the game's own page.
   the settings are files in the host's cloud, the disk first. Before
   anything reads the disk, the cloud's copy is pulled and written over the
   disk's where its `savedAt` is newer; the disk stands where the cloud has
-  none. Every write of the disk is pushed a few seconds after the last,
-  in order, and at once when the page goes, under the host's thirty
-  uploads a minute. The newer copy wins outright, as one tab wins the
+  none. Every write of the disk is pushed in order: the first after a
+  quiet spell at once, since a night banked is the write a closing tab most
+  often follows and an upload cut by that is lost, the rest a few seconds
+  after the last, and whatever is left at once when the page goes, under
+  the host's thirty uploads a minute. The newer copy wins outright, as one tab wins the
   disk: nothing is merged. A host that cannot be reached at boot leaves
   the disk as it is and PUSHES NOTHING that session, or a fresh game
   under a new build would be written over the real one
@@ -109,6 +117,10 @@ the game's own page.
   are made from the tables by `npm run wavedash:setup`, which keeps each
   stat's host id in `wavedash.stats.json` and moves a feat whose threshold
   moved ([wavedash art and setup](../instruments/wavedash-art-and-setup.md)).
+- **Presence** (`host.presence`): what friends see this player doing, one
+  line and a detail — the place and the difficulty as a night is made, the
+  Camp as a tab is shown, the title as the game comes up. Nothing reads it
+  back.
 - **The store page**: its cover and clip are made from the game itself by
   `npm run wavedash:art` (the same instrument note); the words, the tags
   and the input methods are the portal's, by hand. Publishing is a hand

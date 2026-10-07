@@ -53,7 +53,7 @@ import { laneOf, pinShape, pinSpecial, specialOf } from './meta/board.ts';
 import { hhmm } from './ui/format.ts';
 import { createInput } from './input/input.ts';
 import { createAudio } from './audio/audio.ts';
-import { enterDisplayNow, onHidden } from './app/display.ts';
+import { enterDisplayNow, onFullscreenLeft, onHidden } from './app/display.ts';
 import { host } from './app/host.ts';
 import { adoptCloud, watchCloud } from './app/cloud.ts';
 import { hostStats } from './meta/hoststats.ts';
@@ -63,6 +63,9 @@ import { $ } from './app/dom.ts';
 import { createPace } from './app/pace.ts';
 import { createGovernor } from './app/governor.ts';
 import { calBoardOf, readParams } from './app/params.ts';
+
+// the script is parsed: a third of the load, for a host's bar
+host.loading(0.3);
 
 installErrorTraps();
 
@@ -98,6 +101,8 @@ const view = createView(stage, sprites);
 const audio = createAudio(tierFor(P.quality ?? null));
 const fx = createFx(stage, sprites);
 const scenery = createScenery(stage);
+// the stage and its scenery stand: most of the load, for a host's bar
+host.loading(0.7);
 const dissolve = createDissolve(stage);
 audio.surfaces({
   hazard: (i) => scenery.hazardProp(i),
@@ -589,6 +594,7 @@ applySettings();
 function newRun(viaLoadout = false, place?: SceneKind, tier?: Tier, redraw = true, walk?: WalkLeg, dread?: number): void {
   const where = placeFor(place);
   run = newNight(where, tier ?? P.tier ?? chosenTier(profile, where), walk, dread);
+  host.presence(CONFIG.scenes[where].name, CONFIG.difficulty[run.tier].name);
   placing = null;
   // a leg of a walk has begun the moment it is made: its scrap is already
   // out of the balance, so it must be written down
@@ -711,6 +717,7 @@ function startOver(): void {
 }
 
 function showTab(id: TabId): void {
+  host.presence('At the Camp');
   // the Stocktake contract's counter: ticks once, never on the free side
   if (id === 'camp' && profile.full && !profile.contracts.collection) {
     profile = contractsAfter({ ...profile, contracts: { ...profile.contracts, collection: 1 } });
@@ -883,6 +890,12 @@ onHidden((why) => {
   const unitHolds = why === 'blur' && run.watch === 'relief';
   if (settings.pauseOnLeave && running && !paused && screens.current() === null && !unitHolds) togglePause();
   else persist();
+});
+// leaving fullscreen is leaving the board, the same pause and the same
+// setting: Escape never reaches the keys inside fullscreen, the browser
+// spends it on the way out
+onFullscreenLeft(() => {
+  if (settings.pauseOnLeave && running && !paused && screens.current() === null) togglePause();
 });
 // the tab being closed or the app swapped out is the reload this is for
 window.addEventListener('pagehide', persist);
@@ -1200,6 +1213,7 @@ if (standings.on) window.setTimeout(() => void standings.flush(), 4000);
 if (P.play) newRun();
 else screens.show('title', view0());
 // the game is up: a host lifts its loading screen now, not a frame sooner
+host.presence('At the title');
 host.ready();
 
 // ── debug handle: the harnesses drive the game through this ─────────────────
