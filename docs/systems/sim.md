@@ -2,8 +2,8 @@
 kind: system
 title: The sim
 status: current
-updated: 2026-09-26
-verified: c1e657e5ca
+updated: 2026-10-07
+verified: 78c2e91dcc
 source:
   - src/sim/sim.ts
   - src/sim/types.ts
@@ -182,9 +182,10 @@ snapshot of slots (`splitSrc`), never a child it just made.
   hash that disagrees, and refuses unplayed a log past `MAX_BOARD_TICKS` —
   a server reads logs from anyone.
 - **`SIM_VERSION`** is bumped by hand whenever the sim or a table it reads
-  plays differently; `test/version.test.ts` fails until the new
-  fingerprint is recorded, and the [standings](standings.md) refuse another
-  version's run.
+  plays differently; `test/version.test.ts` folds every ball, shield and
+  role, each row at its last mark and a bag spent into one fingerprint and
+  fails until the new one is recorded, and the [standings](standings.md)
+  refuse another version's run.
 
 ## The reference players
 

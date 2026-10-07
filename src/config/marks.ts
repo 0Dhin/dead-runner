@@ -53,7 +53,7 @@ export const MARKS: Record<Exclude<BallKind | PaddleKind, 'hands'>, [MarkDef, Ma
     { name: 'Inferno', line: 'Its fire burns a third longer and further again.', mods: { burn: 1.3 }, cost: 600, boards: 15 },
   ],
   arc: [
-    { name: 'Live', line: 'The charge jumps one more body.', mods: { arc: 1 }, cost: 250, boards: 6 },
+    { name: 'Live', line: 'The charge jumps three more bodies.', mods: { arc: 3 }, cost: 250, boards: 6 },
     { name: 'Grounded', line: 'A third more of its kills leave something behind.', mods: { drops: 1.4 }, cost: 600, boards: 15 },
   ],
   void: [

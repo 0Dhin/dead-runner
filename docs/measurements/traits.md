@@ -22,7 +22,7 @@ miss, the trait folded as a night folds it (by each board's hour), the
 TOTALS read against none, which is [the levels' baseline](levels-bands.md).
 The noise is about eight lives either way; the reference that can miss has
 its own on top, read across salts (`--salt`): none reads 96 · 296, 105 ·
-318 and 107 · 338 on three.
+318, 107 · 338, 96 · 282 and 102 · 325 on five, a mean of 101.
 
 | Trait | Numbers | autopilot lost · through | can miss lost · through |
 |---|---|---|---|
@@ -41,12 +41,14 @@ its own on top, read across salts (`--salt`): none reads 96 · 296, 105 ·
 
 On the autopilot every trait sits within eight lives of none but the Optic,
 eleven under, and inside the spread on the reference that can miss, so its
-plus is the autopilot's alone. On the reference that can miss
-every trait sits inside the salts' own spread (96–107) but the Deadeye and
-the Steel arm, nine past its worst: the two whose price is width, which
-this reference feels as a ball gone by and the autopilot cannot. Whether
-that is a price a thumb accepts for three seconds of pierce or a harder
-shove is a playtest's to say.
+plus is the autopilot's alone. On the reference that can miss the table's
+one salt put the Deadeye and the Steel arm nine past none's worst; over
+three salts they average 108 and 111 against 101, at the noise's edge.
+Their width price was swept there (three salts each, the mean): the Deadeye
+at ×0.97 reads 98, at ×0.98 104, at ×1.0 104; the Steel arm at ×0.97 106,
+at ×0.98 106, at ×1.0 105. A wider bar buys each four to ten lives and no
+more, so what the arm pays for on this reference is its knock, as the
+autopilot found. Both stay as written.
 
 What set the numbers:
 

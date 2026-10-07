@@ -69,7 +69,7 @@ export const SCRIPTED_DAY = 20719;
  *  `seconds` (or until it is over) — what `npm run engines` plays on every
  *  engine and `test/version.test.ts` fingerprints the sim with */
 export function scriptedLodge(
-  rows: { ball?: BallKind; paddle?: PaddleKind; role?: RoleKind },
+  rows: { ball?: BallKind; paddle?: PaddleKind; role?: RoleKind; marks?: Record<string, number> },
   seconds: number,
   each?: (sim: Sim) => void,
 ): Sim {

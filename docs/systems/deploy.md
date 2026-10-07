@@ -2,8 +2,8 @@
 kind: system
 title: Deploy — three Workers, two domains that are ours, one pipeline
 status: current
-updated: 2026-10-06
-verified: f026c3a530
+updated: 2026-10-07
+verified: b00372b1b0
 source:
   - wrangler.jsonc
   - wrangler.redirect.jsonc

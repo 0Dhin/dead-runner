@@ -49,8 +49,13 @@ counters could be read off it; the sim was untouched.
 What the second column found that the first could not: the Blade and the
 Ram cost a thumb that can miss what they cost the autopilot nothing, and
 the Deadeye and the Steel arm, the two traits priced in width, read nine
-lives past the reference's worst salt. The balls' claim, which six of nine
+lives past the reference's worst salt on one salt and at the noise's edge
+over three, and a sweep of their width bought back too little to move
+either. The balls' claim, which six of nine
 rows passed over 57 levels, three pass over 87; the grinder ends nine
 weeks with thirty-six nights' pay and nothing left to buy, while the
-weekend player's FAIL is gone. None of it was tuned: each is a sim table,
-and a sidegrade's price is the user's call.
+weekend player's FAIL is gone. One dial moved: the Arc's mark II, Live,
+jumped one more body and bought nothing on these boards, so it jumps three
+([the marks](../measurements/marks.md)), which is a table the sim reads and
+so `SIM_VERSION` 11; the rest is each a sim table and a sidegrade's price
+is the user's call.

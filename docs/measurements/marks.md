@@ -30,7 +30,7 @@ mark III for 8 %, sure of it, and every mark to stay under 33 %.
 | Bowling | −15 %* | −16 %* | PASS |
 | Lantern | −15 %* | −18 %* | PASS |
 | Wildfire | −27 %* | −22 %* | PASS |
-| Arc | +1 % | −10 %* | mark II buys nothing |
+| Arc | −11 %* | −19 %* | PASS, at three hops |
 | Void | −12 %* | −27 %* | PASS |
 | Comet | −8 %* | −7 %* | mark III under the floor |
 | Rift | −6 % | −8 % | neither sure |
@@ -42,11 +42,14 @@ mark III for 8 %, sure of it, and every mark to stay under 33 %.
 | the other five shields | under 10 %, mostly unsure | | PASS |
 
 Every shield holds to the ceiling, and the Car Park's boards let four more
-of them register where only the Cordon and the Barrier did before. Four
+of them register where only the Cordon and the Barrier did before. Three
 ball rows miss the floor on these boards where none did over the Street's
-and the Park's: the Arc's mark II, the Comet's and the Standard's mark III,
-and the Rift's pair. A dial moved is a tuning call
+and the Park's: the Comet's and the Standard's mark III, and the Rift's
+pair; a dial moved for them is a tuning call
 ([tuning is measured](../decisions/2026-09-18-tuning-is-measured-never-reasoned.md)).
+The Arc's mark II was the fourth: one more hop bought nothing (+1 %) and
+two bought 3 %, so Live jumps three more bodies, the cap the dial table
+holds it to, and reads −11 %* with mark III at −19 %* over it.
 
 The largest each dial folded to under the ceiling, read 2026-09-24 — what
 `test/marks.test.ts` holds every ladder to:

@@ -1,9 +1,9 @@
 // The sim's version (`sim/version.ts`): the standings' server refuses a run
 // from another version, so the number must move whenever the sim plays
 // differently. The Lodge played by the scripted player on every ball, shield
-// and role, and a board spent from a bag (switched, lost down to the
-// Standard, on a plain shield and a sticky one), are folded into one
-// fingerprint, held to the one recorded here.
+// and role, every ball and shield again at its last mark, and a board spent
+// from a bag (switched, lost down to the Standard, on a plain shield and a
+// sticky one), are folded into one fingerprint, held to the one recorded here.
 //
 // When this fails, the sim or a table it reads plays differently (a tuning
 // change counts). Bump `SIM_VERSION` and record the new fingerprint under the
@@ -28,6 +28,7 @@ const RECORDED: Record<number, number> = {
   8: 0x7c35d4ce,
   9: 0xafbad8cb,
   10: 0x753fcb9b,
+  11: 0xd6460fa6,
 };
 
 /** a bag played through: switched at the serve, a rally played by `follow`
@@ -52,6 +53,9 @@ function fingerprint(): number {
   for (const ball of BALL_KINDS) fold(hashSim(scriptedLodge({ ball, paddle: 'cordon', role: 'sentry' }, 20)));
   for (const paddle of PADDLE_KINDS) fold(hashSim(scriptedLodge({ ball: 'standard', paddle, role: 'sentry' }, 20)));
   for (const role of ROLE_KINDS) fold(hashSim(scriptedLodge({ ball: 'standard', paddle: 'cordon', role }, 20)));
+  // the marks are a table the sim reads through the run's mods
+  for (const ball of BALL_KINDS) fold(hashSim(scriptedLodge({ ball, paddle: 'cordon', role: 'sentry', marks: { [ball]: 2 } }, 20)));
+  for (const paddle of PADDLE_KINDS) fold(hashSim(scriptedLodge({ ball: 'standard', paddle, role: 'sentry', marks: { [paddle]: 2 } }, 20)));
   fold(spentBag('cordon'));
   fold(spentBag('net'));
   return h;
