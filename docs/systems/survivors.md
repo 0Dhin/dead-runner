@@ -2,8 +2,8 @@
 kind: system
 title: The survivors
 status: current
-updated: 2026-09-26
-verified: 88cc9e066e
+updated: 2026-10-06
+verified: 2b5be83d9a
 source:
   - src/config/roles.ts
   - src/config/people.ts

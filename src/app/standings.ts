@@ -25,6 +25,16 @@ export type Renamed =
   | { ok: true; name: string }
   | { ok: false; why: NameRefusal | 'offline' };
 
+/** who is playing, as a host says (`app/host.ts`): their name for the first
+ *  join, a token that proves them to the server on every call, and what to
+ *  call the build on a run. With none, this device is its own player, by a
+ *  key it keeps. */
+export interface Identity {
+  name(): string;
+  token(): Promise<string | null>;
+  platform: Platform;
+}
+
 export interface Standings {
   readonly on: boolean;
   /** …and may this session write to it — not a sealed one */
@@ -50,8 +60,6 @@ export interface Standings {
 
 /** how many runs may wait — the newest win */
 const OUTBOX = 6;
-/** what this build is, on every run it sends — a native build says its own */
-const PLATFORM: Platform = 'web';
 /** how long a call is given before the server counts as unreachable */
 const TIMEOUT = 10_000;
 /** how long a day read stays the answer */
@@ -59,10 +67,11 @@ const FRESH = 5 * 60_000;
 
 interface Answer { status: number; json: Record<string, unknown> }
 
-export function createStandings(base: string | null, sealed: boolean, posting: () => boolean = () => true): Standings {
+export function createStandings(base: string | null, sealed: boolean, posting: () => boolean = () => true, identity: Identity | null = null): Standings {
   const url = base ? base.replace(/\/+$/, '') : null;
   const writes = url !== null && !sealed;
-  let me = readPlayer(loadPlayer());
+  // a host's player is found again by the token at every boot, never kept
+  let me = identity ? null : readPlayer(loadPlayer());
   const days = new Map<number, { d: DayStandings; at: number }>();
   /** a day already being read: a second ask waits on the same answer */
   const reading = new Map<string, Promise<DayStandings | null>>();
@@ -73,7 +82,14 @@ export function createStandings(base: string | null, sealed: boolean, posting: (
     if (!url) return null;
     const used = auth ? me : null;
     const headers: Record<string, string> = {};
-    if (used) headers.Authorization = `Bearer ${used.id}.${used.key}`;
+    if (identity) {
+      // a host's player is proved by its token, never a key of ours
+      if (auth) {
+        const t = await identity.token();
+        if (!t) return null;
+        headers.Authorization = `Bearer ${t}`;
+      }
+    } else if (used) headers.Authorization = `Bearer ${used.id}.${used.key}`;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     // a timer rather than `AbortSignal.timeout`, which iOS has only since 16
     const stop = new AbortController();
@@ -82,7 +98,7 @@ export function createStandings(base: string | null, sealed: boolean, posting: (
       const r = await fetch(`${url}${path}`, { method, headers, body: body === undefined ? null : JSON.stringify(body), signal: stop.signal });
       const raw: unknown = await r.json().catch(() => null);
       const json = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-      if (r.status === 401 && used && me === used) { me = null; clearPlayer(); }
+      if (r.status === 401 && used && me === used) { me = null; if (!identity) clearPlayer(); }
       return { status: r.status, json };
     } catch {
       return null;
@@ -96,9 +112,13 @@ export function createStandings(base: string | null, sealed: boolean, posting: (
   function join(): Promise<PlayerKey | null> {
     if (me || !writes) return Promise.resolve(me);
     joining ??= (async () => {
-      const r = await call('POST', '/v1/players', undefined, false);
-      const made = r?.status === 201 ? readPlayer(r.json) : null;
-      if (made) { me = made; savePlayer(made); }
+      // a host's player is made, or found, by the token and takes the host's
+      // name; ours is made by nothing at all and answers with its key
+      const r = identity
+        ? await call('POST', '/v1/players', { name: identity.name() })
+        : await call('POST', '/v1/players', undefined, false);
+      const made = r && (r.status === 200 || r.status === 201) ? (identity ? hostedKey(readCard(r.json)) : readPlayer(r.json)) : null;
+      if (made) { me = made; if (!identity) savePlayer(made); }
       return made;
     })().finally(() => { joining = null; });
     return joining;
@@ -160,7 +180,7 @@ export function createStandings(base: string | null, sealed: boolean, posting: (
     // the server's word on who this is (a name changed on another device)
     if (me && card?.id === me.id && (card.name !== me.name || card.named !== me.named)) {
       me = { ...me, name: card.name, named: card.named };
-      savePlayer(me);
+      if (!identity) savePlayer(me);
     }
     days.set(day, { d, at: Date.now() });
     return d;
@@ -192,7 +212,7 @@ export function createStandings(base: string | null, sealed: boolean, posting: (
     async send(run) {
       if (!writes) return { kind: 'refused' };
       try {
-        const w = toWire(run, PLATFORM);
+        const w = toWire(run, identity?.platform ?? 'web');
         const placed = await post(w);
         if (placed) {
           // one run through says the server is there: send what waited
@@ -217,7 +237,7 @@ export function createStandings(base: string | null, sealed: boolean, posting: (
       }
       const now = String(r.json.name);
       me = { ...who, name: now, named: true };
-      savePlayer(me);
+      if (!identity) savePlayer(me);
       days.clear();
       return { ok: true, name: now };
     },
@@ -256,6 +276,9 @@ function readPlayer(raw: unknown): PlayerKey | null {
   const key = (raw as Record<string, unknown> | null)?.key;
   return card && typeof key === 'string' && key.length > 0 ? { ...card, key } : null;
 }
+
+/** a host's player has no key: the token is the credential */
+const hostedKey = (card: PlayerCard | null): PlayerKey | null => (card ? { ...card, key: '' } : null);
 
 function readStandings(raw: unknown): Standing[] {
   if (!Array.isArray(raw)) return [];

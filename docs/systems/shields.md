@@ -2,8 +2,8 @@
 kind: system
 title: The shields
 status: current
-updated: 2026-09-26
-verified: abe8089cc6
+updated: 2026-10-06
+verified: 26530e410e
 source:
   - src/config/paddles.ts#PADDLES
   - src/config/paddles.ts#PADDLE

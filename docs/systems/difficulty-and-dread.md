@@ -2,8 +2,8 @@
 kind: system
 title: Difficulty and Dread
 status: current
-updated: 2026-09-25
-verified: 193a317146
+updated: 2026-10-06
+verified: b8834e8d17
 source:
   - src/config/night.ts#DIFFICULTY
   - src/config/dread.ts

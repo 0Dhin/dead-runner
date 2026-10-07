@@ -7,7 +7,7 @@ import { SIM_VERSION } from '../sim/version.ts';
 import type { LodgeRun } from './lodge.ts';
 import type { NameRefusal } from './names.ts';
 
-export const PLATFORMS = ['web', 'ios', 'android'] as const;
+export const PLATFORMS = ['web', 'ios', 'android', 'wavedash'] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 /** a run as it travels: the log in base64, the sim it was played on (a run

@@ -2,8 +2,8 @@
 kind: system
 title: The profile and the save
 status: current
-updated: 2026-09-26
-verified: 5d1d7d61d5
+updated: 2026-10-06
+verified: 997ac25f5f
 source:
   - src/meta/profile.ts#read
   - src/meta/profile.ts#MIGRATIONS
@@ -32,7 +32,8 @@ why a dev session can be sealed off from the disk there.
 
 ## The shape
 
-- **What it keeps** (`Profile`, `SAVE_VERSION`): `full` (the purchase,
+- **What it keeps** (`Profile`, `SAVE_VERSION`): `savedAt` (when the disk
+  last took it, stamped as it is written), `full` (the purchase,
   cached), `scrap`, `owned`, the remembered choices, `lost`, `marks`,
   `stock`, `granted`; the people — `roster` (each a `Person` with their own
   `SurvivorKit`: a shield, a bag, the ball a night opens with), `survivor` (who goes out next), `seed` (what this game's
@@ -120,6 +121,14 @@ window throws), every write is the whole record and silent on failure.
 - **Start over** (`clearAll`, `startOver` in `main.ts`): the profile, the
   run, the siege note and the legacy best go, a new game on a fresh seed
   begins, and the settings and `full` stay.
+- **A copy elsewhere** (`onSaved`, `peek`, `restore`; `app/cloud.ts`):
+  under a host the profile and the settings live in its cloud as well
+  ([the host](host-wavedash.md)). Every write is told as the text written;
+  before `load`, the cloud's copy is written over the disk's where its
+  `savedAt` is newer, and the disk stands where the cloud has none. The
+  run, the siege note, the outbox and the player's key stay on the disk:
+  a lost suspended night costs that night and no more. Still this file's
+  door, still guarded like a write.
 
 ## The rules it keeps
 

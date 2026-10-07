@@ -3,6 +3,7 @@
 // request and answer. See docs/systems/standings.md.
 //
 //   POST   /v1/players            make a player                  → PlayerKey
+//                                 (a host's, by its token: made or found → PlayerCard)
 //   GET    /v1/players/me         who am I                       → PlayerCard
 //   PUT    /v1/players/me/name    { name }                       → { name, named }
 //   DELETE /v1/players/me         the player, and every run of theirs

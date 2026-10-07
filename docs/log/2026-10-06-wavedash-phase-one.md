@@ -61,8 +61,13 @@ the portal ("Zombie Breakout", slug `zombie-breakout`) was named in
 playtest page the host's loader lifted on the title and Play ran the
 Street on the wide tier. The frame's host was
 `mx78h8zrkq7sv36y0x42g152698fr9h9-7864a641-752d53fe.builds.wavedashcdn.com`,
-neither the game's id nor the build's; whether its hash is the build's is
-what a second build tells. Its `allow` list grants `orientation-lock`.
+neither the game's id nor the build's. Build 2, pushed from the same
+files, ran at `…-7864a641-37629d4e.builds.wavedashcdn.com`: the last
+segment is the build's, so THE FRAME'S ORIGIN CHANGES WITH EVERY BUILD and
+everything in `localStorage` — the profile, the settings, the player's key
+— starts over with each upload. The save and the player's identity have to
+live past the origin, which is what the next phase builds. The frame's
+`allow` list grants `orientation-lock`.
 
 ## Still to answer on a phone, before the next phase
 

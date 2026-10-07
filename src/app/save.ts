@@ -68,11 +68,36 @@ export function load(keep = true): Profile {
 }
 
 /** …and store it. Silent on failure: a private window is a session that will
- *  not be remembered, not an error. */
+ *  not be remembered, not an error. Stamped as it is written, so two copies
+ *  can say which is newer. */
 export function save(p: Profile): void {
   if (sandboxed) { sandboxed = p; return; }
   if (elsewhere) return;
-  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* private mode, or full */ }
+  const raw = JSON.stringify({ ...p, savedAt: Date.now() });
+  try { localStorage.setItem(KEY, raw); } catch { /* private mode, or full */ }
+  watcher?.('profile', raw);
+}
+
+// ── a copy elsewhere ─────────────────────────────────────────────────────
+// A host keeps the save in its cloud (`app/cloud.ts`): it is told of every
+// write as text, reads the disk unread to compare, and writes a newer copy
+// over it before `load`. Still this file's door, still guarded like a write.
+
+export type Saved = 'profile' | 'settings';
+let watcher: ((key: Saved, raw: string) => void) | null = null;
+
+/** told of every write of the profile or the settings, with the text written */
+export function onSaved(cb: (key: Saved, raw: string) => void): void {
+  watcher = cb;
+}
+
+/** the profile as the disk holds it, unread; null for none, or a sealed session */
+export const peek = (): string | null => (sandboxed ? null : item(KEY));
+
+/** a copy from elsewhere written over the disk's; `load` then reads it */
+export function restore(key: Saved, raw: string): void {
+  if (sandboxed || elsewhere) return;
+  try { localStorage.setItem(key === 'profile' ? KEY : SETTINGS_KEY, raw); } catch { /* private mode, or full */ }
 }
 
 // ── the keys beside the profile ──────────────────────────────────────────
@@ -152,4 +177,9 @@ export function loadSettings(): Settings {
   return readSettings(item(SETTINGS_KEY));
 }
 
-export const saveSettings = (s: Settings): void => writeKey(SETTINGS_KEY, s);
+export function saveSettings(s: Settings): void {
+  if (sandboxed || elsewhere) return;
+  const raw = JSON.stringify(s);
+  try { localStorage.setItem(SETTINGS_KEY, raw); } catch { /* private mode, or full */ }
+  watcher?.('settings', raw);
+}

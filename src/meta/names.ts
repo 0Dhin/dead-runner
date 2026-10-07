@@ -4,7 +4,7 @@
 // reserved list; the game checks as the player types, the server again.
 // Uniqueness is the server's, by `nameKey`.
 
-const NAME_MIN = 3;
+export const NAME_MIN = 3;
 export const NAME_MAX = 16;
 
 const ADJECTIVES = [

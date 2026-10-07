@@ -2,8 +2,8 @@
 kind: screen
 title: Account — W21b
 status: current
-updated: 2026-09-25
-verified: 2f27e7b910
+updated: 2026-10-06
+verified: 745ff0e505
 figma: W21b
 source:
   - src/ui/screens/between.ts#accountPage
@@ -19,7 +19,9 @@ to; the word means the save.
 - *What you have*: four tiles — nights, collected (balls and shields),
   survivors (at the Camp, and how many remembered), beaten.
 - *The full game*: *Yours*, or *Not yet* as a row to [the unlock sheet](full-game.md).
-- *Your progress lives in this browser, and nowhere else.*
+- *Your progress lives in this browser, and nowhere else.* — or under a
+  host, *Your progress is saved to your Wavedash account.*
+  ([the host](../systems/host-wavedash.md)).
 - *The standings* (only with a server): *Your name* (the name sheet), a
   Toggle *Post my Lodge runs*, and, once you are on them, a Destructive
   **Leave the standings** behind [its sheet](standings.md), which turns

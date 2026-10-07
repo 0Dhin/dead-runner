@@ -216,7 +216,7 @@ const accountPage: Page = (c, here) => betweenPage(c, { id: 'account', title: 'A
     detailTone: c.profile.full ? 'gold' : undefined,
     onTap: c.profile.full ? undefined : () => c.shell.push(() => unlockSheet(c)),
   })),
-  footnote('Your progress lives in this browser, and nowhere else.'),
+  footnote(c.hosted ? 'Your progress is saved to your Wavedash account.' : 'Your progress lives in this browser, and nowhere else.'),
   // You on the standings: not progress (Start over keeps it). Leaving turns
   // posting off with it, or the next run would make the player again.
   ...(c.standings.on ? standingsSection(c, here) : []),

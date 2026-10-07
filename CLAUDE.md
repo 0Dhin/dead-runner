@@ -107,7 +107,9 @@ the reason.
 **The save** — [profile-and-save](docs/systems/profile-and-save.md)
 - A save is never trusted: salvaged field by field, and the version itself
   is not salvaged; `held` is node ids; a person is a seed and what the
-  roster wrote over it; one tab at a time.
+  roster wrote over it; one tab at a time; under a host the newer of the
+  disk and its cloud wins and nothing is merged, and the player is the
+  host's user by its token, never a key.
 - `?unlock` opens everything and writes nothing; `window.__zb` is the dev
   server's alone.
 

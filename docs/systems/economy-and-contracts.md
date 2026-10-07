@@ -3,7 +3,7 @@ kind: system
 title: The economy, the contracts and the dailies
 status: current
 updated: 2026-10-06
-verified: 595970ceb2
+verified: 9023490acf
 source:
   - src/config/economy.ts
   - src/config/stash.ts

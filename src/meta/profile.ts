@@ -57,6 +57,9 @@ export interface ProfileStats {
 
 export interface Profile {
   v: number;
+  /** when the disk last took it (ms): under a host, the newer of the disk's
+   *  copy and the cloud's wins (`app/cloud.ts`); 0 until written */
+  savedAt: number;
   /** the full game: a cached receipt the store re-says at boot. Not
    *  progress (Start over keeps it); read only by the gates */
   full: boolean;
@@ -155,6 +158,7 @@ export function emptyProfile(seed = 1): Profile {
   const roster = crew(seed);
   return {
     v: SAVE_VERSION,
+    savedAt: 0,
     full: false,
     scrap: 0,
     owned: [],
@@ -395,6 +399,7 @@ export function read(input: unknown, seed = 1): Profile {
 
   return derive({
     v: SAVE_VERSION,
+    savedAt: count(raw.savedAt),
     // only the literal `true` is a purchase
     full: raw.full === true,
     scrap: count(raw.scrap),

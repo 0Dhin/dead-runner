@@ -1,13 +1,19 @@
 // Players: made silently on the game's first need, named, and able to leave.
 // A player is a public id and a secret key the device keeps, sent as
-// `Authorization: Bearer id.key` and stored only as its SHA-256. A login
-// attached later must tie to the same player, never make a second one.
+// `Authorization: Bearer id.key` and stored only as its SHA-256 — or a host's
+// user (docs/systems/host-wavedash.md), proved by the host's token on every
+// call and found by its subject, so the same person is one player on every
+// device and never a second one.
 
-import { checkName, generatedName, nameKey } from '../src/meta/names.ts';
+import { NAME_MAX, NAME_MIN, checkName, generatedName, nameKey } from '../src/meta/names.ts';
 import type { NameAnswer, PlayerCard, PlayerKey } from '../src/meta/protocol.ts';
 import type { Env } from './env.ts';
 import { random, sha256, token } from './crypto.ts';
 import { address, body, fail, ok } from './http.ts';
+import { wavedash } from './jwt.ts';
+
+/** the one host there is */
+const HOST = 'wavedash';
 
 /** distinct players who must report a name before it is hidden */
 const HIDE_AFTER = 3;
@@ -18,23 +24,66 @@ export interface Me extends PlayerCard {
   banned: boolean;
 }
 
-/** the player a request's key belongs to, or null */
+interface Row { id: string; name: string; named: number; banned: number }
+const me = (row: Row): Me => ({ id: row.id, name: row.name, named: row.named === 1, banned: row.banned === 1 });
+
+/** what the request carries after `Bearer`: a host's token has two dots, a
+ *  key of ours one */
+const bearer = (req: Request): string => /^Bearer (\S+)$/.exec(req.headers.get('Authorization') ?? '')?.[1] ?? '';
+const isToken = (s: string): boolean => s.split('.').length === 3;
+
+/** the player a request's key or token belongs to, or null */
 export async function who(req: Request, env: Env): Promise<Me | null> {
-  const auth = /^Bearer ([A-Za-z0-9_-]{8,64})\.([A-Za-z0-9_-]{16,128})$/.exec(req.headers.get('Authorization') ?? '');
+  const b = bearer(req);
+  if (isToken(b)) {
+    const claims = await wavedash(b);
+    if (!claims) return null;
+    const row = await env.DB.prepare('SELECT id, name, named, banned FROM players WHERE host = ?1 AND subject = ?2').bind(HOST, claims.sub).first<Row>();
+    return row ? me(row) : null;
+  }
+  const auth = /^([A-Za-z0-9_-]{8,64})\.([A-Za-z0-9_-]{16,128})$/.exec(b);
   if (!auth) return null;
   const row = await env.DB.prepare('SELECT id, name, named, banned, key_hash FROM players WHERE id = ?1').bind(auth[1])
-    .first<{ id: string; name: string; named: number; banned: number; key_hash: string }>();
+    .first<Row & { key_hash: string }>();
   if (!row) return null;
   const a = new TextEncoder().encode(await sha256(auth[2]));
-  const b = new TextEncoder().encode(row.key_hash);
-  if (a.byteLength !== b.byteLength || !crypto.subtle.timingSafeEqual(a, b)) return null;
-  return { id: row.id, name: row.name, named: row.named === 1, banned: row.banned === 1 };
+  const h = new TextEncoder().encode(row.key_hash);
+  if (a.byteLength !== h.byteLength || !crypto.subtle.timingSafeEqual(a, h)) return null;
+  return me(row);
 }
 
 /** what anyone may be shown of a player */
 export const card = (me: Me): PlayerCard => ({ id: me.id, name: me.name, named: me.named });
 
+/** a host's username as a name of ours: tidied and capped, or where our
+ *  rules refuse it, a generated one the player may change */
+function hostedName(raw: unknown): string {
+  const s = typeof raw === 'string' ? raw.replace(/\p{C}/gu, ' ').replace(/\s+/g, ' ').trim() : '';
+  const capped = [...s].slice(0, NAME_MAX).join('').trim();
+  const c = checkName(capped);
+  return c.ok && [...capped].length >= NAME_MIN ? c.name : generatedName(random);
+}
+
+/** a host's user: made on their first call and found on every one after, the
+ *  host's name kept current until they choose one of ours. Answers the card;
+ *  there is no key. */
+async function joinHosted(req: Request, env: Env, tok: string): Promise<Response> {
+  const claims = await wavedash(tok);
+  if (!claims) return fail(401, 'auth');
+  if (!(await env.WRITE.limit({ key: `${HOST}:${claims.sub}` })).success) return fail(429, 'limit');
+  const name = hostedName((await body(req))?.name);
+  const now = Date.now();
+  await env.DB.prepare(
+    `INSERT INTO players (id, key_hash, name, name_key, named, created, seen, host, subject) VALUES (?1, '', ?2, ?3, 0, ?4, ?4, ?5, ?6)
+      ON CONFLICT (host, subject) DO UPDATE SET name = CASE WHEN named = 0 THEN excluded.name ELSE name END, seen = excluded.seen`,
+  ).bind(token(12), name, `${HOST}:${claims.sub}`, now, HOST, claims.sub).run();
+  const row = await env.DB.prepare('SELECT id, name, named, banned FROM players WHERE host = ?1 AND subject = ?2').bind(HOST, claims.sub).first<Row>();
+  return row ? ok({ ...card(me(row)) }) : fail(503, 'busy');
+}
+
 export async function join(req: Request, env: Env): Promise<Response> {
+  const b = bearer(req);
+  if (isToken(b)) return joinHosted(req, env, b);
   if (!(await env.JOIN.limit({ key: address(req) })).success) return fail(429, 'limit');
   const id = token(12);
   const key = token(32);

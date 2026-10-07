@@ -54,6 +54,7 @@ import { createInput } from './input/input.ts';
 import { createAudio } from './audio/audio.ts';
 import { enterDisplayNow, onHidden } from './app/display.ts';
 import { host } from './app/host.ts';
+import { adoptCloud, watchCloud } from './app/cloud.ts';
 import { fatal, installErrorTraps } from './app/errors.ts';
 import { installDev } from './app/dev.ts';
 import { $ } from './app/dom.ts';
@@ -71,6 +72,10 @@ const calParam = calBoardOf(P, laneOf, specialOf);
  *  from the URL, then the harness's to move (`__zb`) */
 let auto = P.auto;
 let hold = P.hold;
+
+// Under a host the save lives in its cloud (`app/cloud.ts`): the newer copy
+// is on the disk before anything reads it, the host's loader covering the wait
+if (host.on && P.kept()) await adoptCloud(host);
 
 const canvas = $<HTMLCanvasElement>('scene');
 let stage: Stage;
@@ -107,13 +112,20 @@ else if (P.free) sandbox(load(false));
 // One tab at a time: this tab takes the save before it reads it, so another
 // tab has stopped writing first; if another takes it later this one stops.
 claimTab(() => { onElsewhere(); });
+if (host.on) watchCloud(host);
 let profile = load();
 // The profile's `full` is the store's cached answer, re-said at every boot and
 // written only when it changed. Everything downstream reads the profile.
 const store = webStore(P.free);
 /** on when the build names a server; sealed with the save; posting only while
  *  `Settings.standings` says so */
-const standings = createStandings((import.meta.env.VITE_STANDINGS as string | undefined) || null, isSandboxed(), () => settings.standings);
+const standings = createStandings(
+  (import.meta.env.VITE_STANDINGS as string | undefined) || null,
+  isSandboxed(),
+  () => settings.standings,
+  // a host's player: proved by its token, named by it, the build called its own
+  host.on ? { name: () => host.user()?.name ?? '', token: () => host.token(), platform: 'wavedash' } : null,
+);
 /** where the last Lodge run is landing on the day's standings */
 let placing: Promise<Placed> | null = null;
 function grant(status: StoreStatus): void {
@@ -608,6 +620,7 @@ function between(): Between {
   return {
     scrapFrom,
     settings,
+    hosted: host.on,
     nowPlaying: () => audio.music(),
     onSettings(next, stack) {
       settings = next;

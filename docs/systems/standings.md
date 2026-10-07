@@ -3,8 +3,9 @@ kind: system
 title: The standings
 status: current
 updated: 2026-10-06
-verified: 33b281fc24
+verified: 14514d2b57
 source:
+  - api/jwt.ts
   - src/meta/lodge.ts
   - src/meta/protocol.ts
   - src/meta/names.ts
@@ -54,9 +55,21 @@ alone), so no harness sees a network.
   checked on both ends (`checkName`: read as the ASCII it looks like, the
   filter, the reserved words), unique by `nameKey`. Three players with a
   run reporting a name hide it.
+- **A host's player** ([the host](host-wavedash.md)): proved by the host's
+  token on every call (`api/jwt.ts`, a bearer with two dots where a key has
+  one), found by the host and the token's subject, so the same person is
+  one player on every device and no key is ever issued. Made or found by
+  the same `POST /v1/players`, which takes the host's username as the name
+  — tidied, capped, and where our rules refuse it a generated one — kept
+  current until the player chooses a name here, when it is theirs like
+  anyone's. Its `name_key` is `host:subject` until then, so no chosen name
+  competes with it. A run from there says `platform: 'wavedash'`.
 - **The game's side** (`app/standings.ts`): sealed sessions read and never
   write; a player made once however many things need one; no call past ten
-  seconds; a 401 forgets only the key it was sent with. An unsent run waits
+  seconds; a 401 forgets only the key it was sent with. Under a host an
+  `Identity` stands in for the key: every call carries the host's token,
+  the join carries the host's name, and nothing is kept on the disk, since
+  the token finds the player again at every boot. An unsent run waits
   in the outbox (`zb.outbox`) and goes when it can. `bankNight` sends a
   Lodge run — never a shaped run, never a score of nothing, only with
   `Settings.standings` on, which LEAVING turns off, or the next run would
@@ -75,6 +88,9 @@ alone), so no harness sees a network.
 - Two versions never share a fingerprint (`test/version.test.ts`); every
   engine computes alike (`npm run engines`); the calls end to end are
   `npm run api:smoke` ([api smoke](../instruments/api-smoke.md)).
+- A host's token verifies against the key that signed it and nothing else:
+  another issuer, audience, key, time or payload is no one
+  (`test/jwt.test.ts`).
 
 Not yet answered: the reference player ships in the bundle, so a replay
 stops a forged score and not a bot; a key in `localStorage` can be evicted;

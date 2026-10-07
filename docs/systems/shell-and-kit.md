@@ -2,8 +2,8 @@
 kind: system
 title: The shell, the kit and the HUD
 status: current
-updated: 2026-09-26
-verified: eb8d8c274a
+updated: 2026-10-06
+verified: c2c35639ae
 source:
   - src/ui/shell.ts
   - src/ui/shell.css
@@ -160,7 +160,8 @@ from a pushed page unwinds the stack first (`showTab`).
 
 - `Between` carries the profile and the run as LIVE GETTERS (a card at rest
   changes the run without a redraw), the settings, the shell, the store,
-  the standings, `scrapFrom`, and the verbs the app answers (`onPlay`,
+  the standings, `scrapFrom`, `hosted` ([the host](host-wavedash.md)), and
+  the verbs the app answers (`onPlay`,
   `onChoose`, `onHero` — a plate and a person — `onSurvivor` — a person's
   id — `onProfile`, `onSettings`, …).
 - **The rebuild rule**: `onProfile` and `onSettings` redraw the TAB from a
