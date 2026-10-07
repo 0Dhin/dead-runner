@@ -3,7 +3,7 @@ kind: instrument
 title: wavedash:art and wavedash:setup — the store page's art, and the host's rows
 status: current
 updated: 2026-10-06
-verified: febe205f75
+verified: 3a7b420b9c
 command: npm run wavedash:art
 source:
   - scripts/wavedash-art.mjs
@@ -22,12 +22,16 @@ Street with Wildfire alight in the pack, `cover-lodge.png` at the Lodge;
 1920 × 1080) look over the survivor's shoulder up the lane, the board's
 chrome hidden and the wordmark over a fade — the title and nothing else
 said, as the host's guidelines ask. The CLIP (`wavedash/preview.mp4`,
-H.264, ten seconds) is six cuts: the horde streaming down a Hard street
-over the shoulder, the lens pushing up the lane; a serve on the Street
-that sets the pack alight with Wildfire; a Blast going off in the pack in
-slow motion, over the shoulder so the ball and the pack share the frame;
-three balls at the Lodge off a Multi in slow motion, the rows breaking;
-the Arc jumping body to body on a Hard Park; the wordmark. A drop a cut needs
+H.264, ten seconds) is four cuts in the shape a trailer is cut to — the
+genre first, then the hook, then the content, each shot breathing two to
+four seconds, gameplay with the player acting from the first frame and the
+title last, since a viewer scrubs past a logo or a shot nobody is playing
+in: one take of the loop through the game's own camera with the HUD on, a
+serve off the shield, the wall, a flaming Wildfire arc into the pack and
+bodies catching; the beat, a Blast bursting in the pack in slow motion
+over the survivor's shoulder, so the ball and the pack share the frame;
+the peak, the siege in rows at the Lodge, three balls off a Multi and the
+rally climbing; the wordmark. A drop a cut needs
 is dealt by the harness over the paddle until it is caught, a cut waits
 for its moment (bodies alight, a ball closing on the pack) before it is
 played, and slow motion is the sim stepped by hand under the recorder. The

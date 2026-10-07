@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /**
  * The store page's art, from the game itself (docs/systems/host-wavedash.md):
- * a 16:9 COVER and a ten-second CLIP in cuts, shot through a lens the stage
- * holds for the harness (`__zb.lens`) and the game's own camera by turns. A
- * real browser on the real GPU, driven through `window.__zb` like
+ * a 16:9 COVER and a ten-second CLIP in four cuts, shot through the game's
+ * own camera and a lens the stage holds for the harness (`__zb.lens`) by
+ * turns. A real browser on the real GPU, driven through `window.__zb` like
  * `npm run shots`, and no window. The host keeps the clip's first ten seconds
- * and drops the sound, so every cut must carry on motion alone: the horde
- * walking in from over the shoulder, a serve that burns the pack, a Blast in
- * slow motion, three balls at the Lodge, the Arc jumping body to body, the
- * wordmark. A drop a cut needs is dealt by the harness so it lands on cue,
- * and the boards are shaped by the dev switches, which a clip may be. Nothing
- * here ships: the files go to the Developer Portal by hand.
+ * and drops the sound, so every cut must carry on motion alone: one take of
+ * the loop with a serve that burns the pack, a Blast bursting in it in slow
+ * motion, three balls at the Lodge, the wordmark. A drop a cut needs is dealt
+ * by the harness so it lands on cue, and the boards are shaped by the dev
+ * switches, which a clip may be. Nothing here ships: the files go to the
+ * Developer Portal by hand.
  *
  *     npm run wavedash:art                 # wavedash/cover.png, cover-lodge.png and preview.mp4
  *     npm run wavedash:art -- --cover      # the stills alone
@@ -46,9 +46,6 @@ const both = !has('cover') && !has('clip') && !ONLY;
 /** over the survivor's shoulder, low, the lane and the pack ahead; the
  *  horizon kept low so the frame is road and bodies, not sky */
 const SHOULDER = { eye: [4.5, -1.8, 2.0], at: [4.5, 9, 0.8], fov: 46, track: 0.85 };
-/** the same a little higher, for the push up the lane: the shield's rim
- *  stays at the foot of the frame as the eye goes forward */
-const STEADY = { ...SHOULDER, eye: [4.5, -1.8, 2.4], at: [4.5, 9, 0.6] };
 /** the same, tighter on the pack, for a burst in it */
 const TIGHT = { ...SHOULDER, at: [4.5, 10, 0.8], fov: 38 };
 
@@ -60,24 +57,31 @@ const NEAR = (d) => `(() => { const S = __zb.sim; const b = S.balls.find((x) => 
   for (const z of S.zombies) if (z.alive && Math.hypot(z.x - b.x, z.y - b.y) < ${d}) return true; return false; })()`;
 const CLOSING = NEAR(3.2);
 
-/** The cuts, in order; ten seconds in all. `sim` is how far the board is
- *  stepped before the cut, `until` what it then waits for (stepping on, up
- *  to twenty seconds), `deal` a drop put over the paddle until it is caught,
- *  `lens` the held lens (`push` slides its eye up the lane over the cut),
- *  `rate` the play's speed (1 real time, under it slow motion, 0 still), and
- *  `real` the seconds kept. */
+/** The cuts, in order; ten seconds in all, and only four of them, in the
+ *  shape a trailer is cut to (docs/instruments/wavedash-art-and-setup.md):
+ *  the GENRE first, one unbroken take of the loop through the game's own
+ *  camera with the HUD on, the hook in it; then the beat, a burst in slow
+ *  motion; then the peak, more of everything; then the title. Nothing
+ *  cinematic opens it, since a lens without the player acting is a shot a
+ *  viewer scrubs past, and each shot breathes two to four seconds.
+ *  `sim` is how far the board is stepped before the cut, `until` what it
+ *  then waits for (stepping on, up to twenty seconds), `deal` a drop put
+ *  over the paddle until it is caught, `lens` the held lens (`push` slides
+ *  its eye up the lane over the cut), `rate` the play's speed (1 real time,
+ *  under it slow motion, 0 still), and `real` the seconds kept. */
 const CUTS = [
-  // the Street on Hard, where the crowd streams, so the road is full of them
-  { name: 'walk-in', q: 'seed=7&unlock&place=street&tier=hard&play=1&auto=1&hold=1', sim: 14, lens: STEADY, push: [-3.4, -1.6], rate: 1, real: 1.6, hud: false },
-  // the calibration board, dense, so the fire has bodies to jump between
-  { name: 'wildfire', q: 'seed=7&cal=0&ball=wildfire&play=1&auto=1&hold=1', sim: 8, until: `${BURNING} >= 2`, rate: 1, real: 2.2, hud: true },
-  // over the shoulder, tight on the pack, from well before the ball lands in
-  // it, so the burst comes mid-cut at half speed
-  { name: 'blast', q: 'seed=7&cal=0&play=1&auto=1&hold=1', sim: 12, deal: 'blast', until: `__zb.sim.mods.blast > 0 && ${NEAR(7)}`, lens: TIGHT, rate: 0.5, real: 1.8, hud: false },
-  // slow enough that all three balls are on screen for the whole cut
-  { name: 'multi', q: 'seed=7&unlock&place=illuminati&play=1&auto=1&hold=1', sim: 45, deal: 'multi', rate: 0.6, real: 2.0, hud: true },
-  { name: 'arc', q: 'seed=7&unlock&place=park&tier=hard&ball=arc&play=1&auto=1&hold=1', sim: 14, until: CLOSING, rate: 1, real: 1.6, hud: true },
-  { name: 'title', q: 'seed=7&hold=1', sim: 0, rate: 0, real: 0.8, hud: false },
+  // the genre and the hook in one take: a serve off the shield, the wall,
+  // a flaming arc into the pack and bodies catching, scored by the HUD
+  { name: 'loop', q: 'seed=7&cal=0&ball=wildfire&play=1&auto=1&hold=1', sim: 8, until: `${BURNING} >= 1 && ${NEAR(9)}`, rate: 1, real: 3.8, hud: true },
+  // the beat: over the shoulder, tight on the pack, a Blast bursting in it at
+  // half speed, from well before the ball lands
+  { name: 'blast', q: 'seed=7&cal=0&play=1&auto=1&hold=1', sim: 12, deal: 'blast', until: `__zb.sim.mods.blast > 0 && ${NEAR(7)}`, lens: TIGHT, rate: 0.5, real: 2.4, hud: false },
+  // the peak: another place, the siege in rows, three balls off a Multi and
+  // the rally climbing — slowed only enough to keep all three in frame
+  { name: 'multi', q: 'seed=7&unlock&place=illuminati&play=1&auto=1&hold=1', sim: 45, deal: 'multi', rate: 0.7, real: 2.8, hud: true },
+  // the title's eye field and the wordmark, with the menu's own buttons and
+  // words hidden: a card, not a menu
+  { name: 'title', q: 'seed=7&hold=1', sim: 0, rate: 0, real: 1.0, hud: false, hide: '.start .k-btn, .start__tag, .start__where' },
 ];
 
 /** a new game on a fixed seed, on a fixed day — `scripts/shots.mjs`'s rule */
@@ -169,6 +173,7 @@ async function arrive(page, c) {
     if (!met) console.warn(`${c.name}: the moment it waits for never came`);
   }
   if (!c.hud) await page.addStyleTag({ content: '#hud { visibility: hidden !important; }' });
+  if (c.hide) await page.addStyleTag({ content: `${c.hide} { visibility: hidden !important; }` });
   if (c.lens) await page.evaluate((l) => __zb.lens(aimed(l)), c.lens);
 }
 
