@@ -2,7 +2,7 @@
 kind: measurement
 title: The sound sheet's numbers
 status: current
-updated: 2026-09-25
+updated: 2026-10-07
 instrument: npm run sounds
 source:
   - scripts/sounds.mjs
@@ -16,11 +16,12 @@ source:
 npm run sounds
 ```
 
-The bands are [the instrument's](../instruments/sounds.md). Last run
-recorded 2026-09-22; these are the numbers the passes wrote down from the
-sheet on 09-21 and 09-22. `recover`, `catchHands` and `holdHands` (09-24)
-and `bash` and `swap` (09-25) have none yet. What the first render found,
-and what set `mix.voiceBoost` by it, is [the audio log](../log/2026-09-21-audio.md)'s.
+The bands are [the instrument's](../instruments/sounds.md). Run 2026-10-07:
+157 rows rendered, every one inside its band. The static and level tables
+below are the numbers the passes wrote down from the sheet on 09-21 and
+09-22, and the last table the rows that came after them. What the first
+render found, and what set `mix.voiceBoost` by it, is
+[the audio log](../log/2026-09-21-audio.md)'s.
 
 **The static number, calibrated** (per-octave spectral flatness, 8192-point
 frames, five octaves from 300 Hz to 9.6 kHz, weighted by energy):
@@ -50,3 +51,19 @@ frames, five octaves from 300 Hz to 9.6 kHz, weighted by energy):
 | `finale:stars:2` | peak | −11 | 9 |
 | `finale:overrun` | peak | −13.5 | 9 |
 | `finale:stars:1` | peak | −14 | 9 |
+
+**The rows that came after** (peak and RMS in dBFS, length to −60 dB):
+
+| Row | peak | RMS | length | static |
+|---|---|---|---|---|
+| `sound:catchHands` — a catch on bare hands | −12.8 | −27.7 | 0.09 s | 0.01 |
+| `sound:holdHands` — a hold on bare hands | −14.9 | −30.5 | 0.11 s | 0.17 |
+| `sound:guardHit` — the ball off a warden's shield | −13.0 | −29.2 | 0.13 s | 0.02 |
+| `sound:bash` — the Brawler's shoulder | −7.0 | −20.9 | 0.13 s | 0.00 |
+| `sound:swap` — a ball switched at the serve | −16.4 | −32.4 | 0.09 s | 0.05 |
+| `sound:recover` — the fallen put down, the bag back | −10.2 | −26.2 | 1.82 s | 0.00 |
+| `kill:warden` | −4.9 | −20.9 | 0.27 s | 0.02 |
+
+The bash sits with the catches on the heavy shields and the warden's kill
+with the brute's, the loudest things a contact makes; the swap is the
+quietest row in play, a shell sound heard once a board at most.

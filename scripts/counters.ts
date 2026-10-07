@@ -116,6 +116,7 @@ interface BoardRow {
   total: number;
   runner: number;
   brute: number;
+  warden: number;
   hazard: string;
   gap: boolean;
   streams: boolean;
@@ -136,7 +137,7 @@ function play(job: Job): BoardRow[] {
     const total = n.walker + n.runner + n.brute + n.warden;
     const row: BoardRow = {
       place: job.place, tier: job.tier, seed: job.seed, type: node.type, hard: node.hard === true,
-      special: node.special ?? null, total, runner: n.runner / total, brute: n.brute / total,
+      special: node.special ?? null, total, runner: n.runner / total, brute: n.brute / total, warden: n.warden / total,
       hazard: board.hazardLine ?? '', gap: board.gap !== undefined && board.gap !== null, streams: streams(board), by: {},
     };
     for (const arm of job.arms) {
@@ -228,6 +229,8 @@ if (!isMainThread) {
   // the mix as the preview says it ("24 walkers · 11 runners · 3 brutes"):
   // a third or more runners is a runners' board, four or more brutes a
   // brutes' board — a board may be both — and neither is a walkers' crowd.
+  // One warden is a wardens' board besides: the Car Park's own kind, so its
+  // cost reads against every board that has none.
   // A dark board is the dark and nothing else, and the kinds are counted on
   // lit boards: the Street's Blackout is its Brutes hard road, and a ball's
   // light would otherwise move its "brutes" by what the dark is worth.
@@ -235,10 +238,12 @@ if (!isMainThread) {
     if (r.special === 'blackout' || r.special === 'fog') return ['the dark', `road ${r.hard ? 'hard' : 'safe'}`];
     const runners = r.runner >= 0.3;
     const brutes = Math.round(r.brute * r.total) >= 4;
+    const wardens = Math.round(r.warden * r.total) >= 1;
     return [
       `type ${r.type}`,
       ...(runners ? ['runners'] : []),
       ...(brutes ? ['brutes'] : []),
+      ...(wardens ? ['wardens'] : []),
       ...(!runners && !brutes ? ['walkers'] : []),
       r.total < 30 ? 'small (<30)' : r.total < 70 ? 'mid (30–70)' : 'big (70+)',
       r.streams ? 'streams' : 'fits the pool',

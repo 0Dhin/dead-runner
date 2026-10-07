@@ -2,7 +2,7 @@
 kind: measurement
 title: The marks, every row against itself as written
 status: current
-updated: 2026-09-24
+updated: 2026-10-07
 instrument: counters
 source:
   - scripts/counters.ts
@@ -16,27 +16,39 @@ source:
 npm run counters -- --marks --seeds 6
 ```
 
-Run 2026-09-24: every ball (on the Cordon) and shield (on the Standard) at
-mark II and III against itself as written, on the same 342 boards, on the
-reference that can miss.
+Run 2026-10-07, with the Car Park's boards in the pool: every ball (on the
+Cordon) and shield (on the Standard) at mark II and III against itself as
+written, on the same 522 boards, on the reference that can miss. `*` is
+beyond two standard errors; the claim asks a ball's mark II for 5 % and its
+mark III for 8 %, sure of it, and every mark to stay under 33 %.
 
-| Row | mark II | mark III |
-|---|---|---|
-| Standard | −9 % | −18 % |
-| Ember | −6 % | −12 % |
-| Frost | −12 % | −14 % |
-| Bowling | −13 % | −13 % |
-| Lantern | −10 % | −12 % |
-| Wildfire | −22 % | −20 % |
-| Arc | −12 % | −11 % |
-| Void | −13 % | −24 % |
-| Comet | −14 % | −12 % |
-| Rift | −10 % | −13 % |
-| Cordon | −10 % | −11 % |
-| Barrier | −9 % | −14 % |
-| the other eight shields | nothing the instrument can feel | |
+| Row | mark II | mark III | the claim |
+|---|---|---|---|
+| Standard | −8 %* | −8 %* | mark III at the floor's edge |
+| Ember | −9 %* | −14 %* | PASS |
+| Frost | −10 %* | −17 %* | PASS |
+| Bowling | −15 %* | −16 %* | PASS |
+| Lantern | −15 %* | −18 %* | PASS |
+| Wildfire | −27 %* | −22 %* | PASS |
+| Arc | +1 % | −10 %* | mark II buys nothing |
+| Void | −12 %* | −27 %* | PASS |
+| Comet | −8 %* | −7 %* | mark III under the floor |
+| Rift | −6 % | −8 % | neither sure |
+| Cordon | −1 % | −1 % | PASS |
+| Barrier | −9 %* | −18 %* | PASS |
+| Net | −10 %* | −10 %* | PASS |
+| Gate | −8 %* | −12 %* | PASS |
+| Door | −9 %* | −12 %* | PASS |
+| the other five shields | under 10 %, mostly unsure | | PASS |
 
-The largest each dial folded to under the ceiling — what
+Every shield holds to the ceiling, and the Car Park's boards let four more
+of them register where only the Cordon and the Barrier did before. Four
+ball rows miss the floor on these boards where none did over the Street's
+and the Park's: the Arc's mark II, the Comet's and the Standard's mark III,
+and the Rift's pair. A dial moved is a tuning call
+([tuning is measured](../decisions/2026-09-18-tuning-is-measured-never-reasoned.md)).
+
+The largest each dial folded to under the ceiling, read 2026-09-24 — what
 `test/marks.test.ts` holds every ladder to:
 
 | dial | cap | measured on |

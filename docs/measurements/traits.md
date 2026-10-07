@@ -1,42 +1,54 @@
 ---
 kind: measurement
-title: The traits, against none on the autopilot
+title: The traits, against none
 status: current
-updated: 2026-09-25
+updated: 2026-10-07
 instrument: levels
 source:
   - scripts/levels.ts
   - src/config/traits.ts
 ---
 
-# The traits, against none on the autopilot
+# The traits, against none
 
 ```
 npm run levels -- --trait <id>
+npm run levels -- --trait <id> --human
 ```
 
-Run 2026-09-26, after the swing: every level at every difficulty on the
-Standard and the Cordon, the Sentry played by the autopilot, the trait folded as a night
-folds it (by each board's hour), the TOTALS read against none, which is
-[the levels' baseline](levels-bands.md). The noise is about eight lives
-either way.
+Run 2026-10-07: every level at every difficulty on the Standard and the
+Cordon, the Sentry played by the autopilot and by the reference that can
+miss, the trait folded as a night folds it (by each board's hour), the
+TOTALS read against none, which is [the levels' baseline](levels-bands.md).
+The noise is about eight lives either way; the reference that can miss has
+its own on top, read across salts (`--salt`): none reads 96 · 296, 105 ·
+318 and 107 · 338 on three.
 
-| Trait | Numbers | lives lost | through |
+| Trait | Numbers | autopilot lost · through | can miss lost · through |
 |---|---|---|---|
-| none | — | 33 | 183 |
-| Broad | width ×1.1, knock ×0.82 | 29 | 164 |
-| Scrounger | drops ×1.35, knock ×0.85 | 30 | 176 |
-| Sapper | a blast, drops ×0.85 | 32 | 165 |
-| Deadeye | 3 s of pierce, width ×0.96 | 32 | 183 |
-| Night owl | width ×0.93 → ×1.08 at midnight | 37 | 178 |
-| Early riser | width ×1.08 → ×0.93 at midnight | 34 | 186 |
-| Quick to mend | heals two a night; knock ×0.94 | 31 | 177 |
-| Hard to kill | a night longer on the road; width ×0.98 | 31 | 178 |
-| Steel arm | knock ×1.4, width ×0.95 | 31 | 183 |
-| Optic | drops ×1.5, width ×0.94 | 31 | 156 |
-| Core | a blast, knock ×0.82 | 32 | 172 |
+| none | — | 48 · 268 | 96 · 296 |
+| Broad | width ×1.1, knock ×0.82 | 42 · 245 | 96 · 336 |
+| Scrounger | drops ×1.35, knock ×0.85 | 44 · 249 | 98 · 328 |
+| Sapper | a blast, drops ×0.85 | 43 · 227 | 97 · 318 |
+| Deadeye | 3 s of pierce, width ×0.96 | 46 · 260 | 116 · 334 |
+| Night owl | width ×0.93 → ×1.08 at midnight | 41 · 217 | 90 · 295 |
+| Early riser | width ×1.08 → ×0.93 at midnight | 47 · 265 | 106 · 317 |
+| Quick to mend | heals two a night; knock ×0.94 | 46 · 262 | 93 · 304 |
+| Hard to kill | a night longer on the road; width ×0.98 | 47 · 260 | 105 · 310 |
+| Steel arm | knock ×1.4, width ×0.95 | 40 · 249 | 116 · 337 |
+| Optic | drops ×1.5, width ×0.94 | 37 · 209 | 95 · 289 |
+| Core | a blast, knock ×0.82 | 42 · 233 | 97 · 334 |
 
-Every trait is inside the band. What set the numbers, read 2026-09-25:
+On the autopilot every trait sits within eight lives of none but the Optic,
+eleven under, and inside the spread on the reference that can miss, so its
+plus is the autopilot's alone. On the reference that can miss
+every trait sits inside the salts' own spread (96–107) but the Deadeye and
+the Steel arm, nine past its worst: the two whose price is width, which
+this reference feels as a ball gone by and the autopilot cannot. Whether
+that is a price a thumb accepts for three seconds of pierce or a harder
+shove is a playtest's to say.
+
+What set the numbers:
 
 - **Width is the dear dial.** At ×0.92–0.93 the price cost ten to sixteen
   lives, so every width price is small.
@@ -48,5 +60,6 @@ Every trait is inside the band. What set the numbers, read 2026-09-25:
 - **Fewer drops is a light price** (×0.85 alone, three lives), which is
   what Sapper pays for its blast.
 
-The autopilot never misses a ball, so what it measures is the line held,
-not a thumb's pace; `--human` has not been run on the traits.
+The autopilot never misses a ball, so what it measures is the line held;
+the reference that can miss measures the thumb's pace too, and its column
+is the one a width price shows in.

@@ -2,7 +2,7 @@
 kind: measurement
 title: The roles, against the Sentry
 status: current
-updated: 2026-09-26
+updated: 2026-10-07
 instrument: levels
 source:
   - scripts/levels.ts
@@ -16,25 +16,31 @@ npm run levels -- --role <id>
 npm run levels -- --role <id> --human
 ```
 
-Run 2026-09-26, after the swing, which the dive now reads: every level at
-every difficulty on the Standard and the Cordon, the role folded as a night
-folds it (its verb and its `mods`), the TOTALS read on the autopilot and on
-the reference that can miss, both catching by the offset. The noise is
-about eight lives either way.
+Run 2026-10-07: every level at every difficulty on the Standard and the
+Cordon, the role folded as a night folds it (its verb and its `mods`), the
+TOTALS read on the autopilot and on the reference that can miss, both
+catching by the offset. The noise is about eight lives either way, and the
+reference that can miss reads none at 96 to 107 across salts
+([the traits](traits.md)).
 
 | Role | Numbers | autopilot lost · through | can miss lost · through |
 |---|---|---|---|
-| The Sentry | — | 33 · 183 | 65 · 202 |
-| The Keeper | the dive, down 0.55 s | 33 · 183 | 65 · 201 |
-| The Brawler | a bash every 1.5 s at force 3, stagger 0.4 s; pace ×0.85 | 36 · 180 | 59 · 175 |
-| The Scout | width ×0.97 | 28 · 159 | 68 · 240 |
+| The Sentry | — | 48 · 268 | 96 · 296 |
+| The Keeper | the dive, down 0.55 s | 48 · 268 | 95 · 296 |
+| The Brawler | a bash every 1.5 s at force 3, stagger 0.4 s; pace ×0.85 | 50 · 255 | 84 · 247 |
+| The Scout | width ×0.97 | 37 · 218 | 98 · 346 |
 
 Every role is inside the band; the autopilot never dives, so the Keeper is
-the Sentry to it. What set the numbers, read 2026-09-25:
+the Sentry to it, and the dive costs the reference that can miss nothing
+either. The bash is the one verb that pays on the board: a dozen lives and
+fifty bodies on the reference that can miss, where a body shoved off the
+shield is a ball not gone by. The Scout's narrower bar reads cheaper to the
+autopilot, which cannot feel width, and lets fifty more through on the
+reference that can, inside its noise on lives. What set the numbers:
 
 - **The bash alone is about even** (31 · 180, and 76 · 206 on the reference
-  that can miss): fewer bodies get through, and a shove, as the traits
-  found, is no plus to the autopilot.
+  that can miss, over the Street's and the Park's 57 levels): fewer bodies
+  get through, and a shove, as the traits found, is no plus to the autopilot.
 - **The pace alone costs the autopilot about five lives** (33 · 180) and
   nothing on the reference that can miss (79 · 220), whose thumb is slower
   than the bar either way. A real thumb swiping across the lane feels it.
@@ -44,4 +50,5 @@ the Sentry to it. What set the numbers, read 2026-09-25:
   to find, not the levels'.
 
 The Relief has no row here: the board it holds banks nothing, and the one
-the thumb holds is the Sentry's.
+the thumb holds is the Sentry's — played anyway, it reads the Sentry's
+numbers to the life.

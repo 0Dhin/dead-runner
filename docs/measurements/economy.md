@@ -2,7 +2,7 @@
 kind: measurement
 title: The economy — days a row costs, and whether scrap keeps a job
 status: current
-updated: 2026-09-25
+updated: 2026-10-07
 instrument: economy
 source:
   - scripts/economy.ts
@@ -18,7 +18,7 @@ source:
 npm run economy
 ```
 
-Run 2026-09-25: three modelled players (nightly · three a week · twice a
+Run 2026-10-07: three modelled players (nightly · three a week · twice a
 day) over nine weeks, seed 1, the dawn rates as `PLAYERS` states them. The
 kit is a shield, a bag of one, two or three and the ball a night opens
 with; balls cost 20–28 scrap. The model serves a ball of the bag on every
@@ -30,26 +30,28 @@ night's scrap.
 
 | Player | The shelf by (window) | Idle at the end | On a ball | The stall |
 |---|---|---|---|---|
-| Nightly | day 17 (11–26) | 5.3 nights' pay (487) | 46 % | 35 met, 77 wares for 1,915 |
-| Weekend | day 47 (26–60) | 20.9 nights' pay (1,725) | 47 % | 13 met, 26 wares for 642 |
-| Grinder | day 12 (6–13) | 4.7 nights' pay (376) | 41 % | 50 met, 112 wares for 2,784 |
+| Nightly | day 20 (11–26) | 3.4 nights' pay (323) | 46 % | 23 met, 53 wares for 1,317 |
+| Weekend | day 47 (26–60) | 2.6 nights' pay (229) | 48 % | 14 met, 28 wares for 690 |
+| Grinder | day 9 (6–13) | 36.0 nights' pay (4,300) | 41 % | 53 met, 126 wares for 3,145 |
 
 | Claim | Rule | Verdict |
 |---|---|---|
 | The shelf's pace | the bands summed over the shelf under the top band, within 0.7–1.6× | PASS for all three |
-| Scrap keeps a job | under fifteen nights' pay idle at the end | PASS for the nightly (5.3) and the grinder (4.7); FAIL for the weekend player (20.9) |
-| A ball is played | a stocked ball on a fifth to two thirds of the boards | PASS (46 %, 47 %, 41 %) |
-| The split | no source over 60 % or under 15 % of the first four weeks (target about 40 / 30 / 30) | PASS (nights · contracts · dailies: 34 / 33 / 33, 27 / 44 / 29, 40 / 29 / 31) |
+| Scrap keeps a job | under fifteen nights' pay idle at the end | PASS for the nightly (3.4) and the weekend player (2.6); FAIL for the grinder (36.0) |
+| A ball is played | a stocked ball on a fifth to two thirds of the boards | PASS (46 %, 48 %, 41 %) |
+| The split | no source over 60 % or under 15 % of the first four weeks (target about 40 / 30 / 30) | PASS (nights · contracts · dailies: 33 / 33 / 34, 27 / 42 / 31, 53 / 25 / 22) |
 
-The weekend player's FAIL is recorded as it stands, not tuned: it ends the
-nine weeks with the shelf under the top band bought and 1,725 scrap saved
-toward the Arc at 2,000, the last row. Whether saving for the top row is
-idle scrap is a call still owed.
+The grinder's FAIL is recorded as it stands, not tuned: by day 9 the shelf
+is bought, by the end every look, every row, thirty recruits and three
+bunks, a shield bought back once, and 4,300 scrap sits with nothing left
+to buy. The weekend player, who once ended saving for the Arc, now reaches
+it on day 63. Whether the grinder needs one more sink, and what, is a call
+still owed.
 
-Past the shelf: balls bought 84 for 1,828, 16 for 366 and 199 for 4,390;
-paint 15 for 3,750, none, and 16 for 4,000; recruits 12 for 1,440, 4 for
-480 and 34 for 4,080, the grinder mending for 360. No player bought a shield
-back. The fallen were put down by no player: the players go back for them
+Past the shelf: balls bought 70 for 1,522, 16 for 362 and 199 for 4,396;
+paint 20 for 5,000, none, and 20 for 5,000; recruits 11 for 1,320, 3 for
+360 and 30 for 3,800, bunks for 300, none and 2,400; nobody mended anyone,
+and only the grinder bought a shield back (once, for 250). The fallen were put down by no player: the players go back for them
 and bring them home alive, and a rescue is not a fallen put down. The
 player is the model, not the sim ([what it assumes](../instruments/economy.md)):
 it sends out the least wounded, replaces someone only when the Camp is down

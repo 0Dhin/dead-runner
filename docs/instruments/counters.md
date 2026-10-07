@@ -2,8 +2,8 @@
 kind: instrument
 title: counters — the right ball for the board, and the marks
 status: current
-updated: 2026-09-26
-verified: 10728cf3d2
+updated: 2026-10-07
+verified: f62a5f9322
 command: npm run counters
 source:
   - scripts/counters.ts
@@ -17,9 +17,9 @@ campaign seeds, on each ball row, each against the Standard ON THE SAME
 BOARD so the board's own luck cancels in the pair. Cost per board is
 `5 × lives lost + bodies through + 15 for a board not cleared` (without
 the last, a ball that went down fast measured cheaper than one that held
-on). Grouped by what the preview SHOWS: the node type, the mix, the crowd,
-streaming, the lane, the dark (a blackout or the murk, nothing else), the
-road. Played by [the reference that can miss](../decisions/2026-09-24-a-reference-that-can-miss.md)
+on). Grouped by what the preview SHOWS: the node type, the mix (a wardens'
+board is any with one, the Car Park's own kind), the crowd, streaming, the
+lane, the dark (a blackout or the murk, nothing else), the road. Played by [the reference that can miss](../decisions/2026-09-24-a-reference-that-can-miss.md)
 across worker threads; about a minute.
 
 **How to run it.**
