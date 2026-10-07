@@ -31,6 +31,12 @@ export interface Host {
    *  same thing; `push` answers whether it took */
   pull(path: string): Promise<string | null>;
   push(path: string, text: string): Promise<boolean>;
+  /** a score on one of the host's own boards, the best kept, `extra` riding
+   *  with it (a few flat values); the board is made the first time */
+  score(board: string, value: number, extra: Record<string, string | number | boolean>): Promise<boolean>;
+  /** the player's counters as the host keeps them (`CONFIG.hostStats`);
+   *  the host unlocks a feat from them */
+  stats(values: Record<string, number>): void;
 }
 
 const NONE: Host = {
@@ -41,12 +47,37 @@ const NONE: Host = {
   token: () => Promise.resolve(null),
   pull: () => Promise.resolve(null),
   push: () => Promise.resolve(false),
+  score: () => Promise.resolve(false),
+  stats() {},
 };
 
+/** the host's own numbers for a board: highest first, shown as a number */
+const HIGHEST_FIRST = 1;
+const AS_NUMBER = 0;
+
 function wavedash(sdk: WavedashSDK): Host {
+  /** a board's id by its name, asked once */
+  const boards = new Map<string, Promise<string>>();
+  const boardId = (name: string): Promise<string> => {
+    let p = boards.get(name);
+    if (!p) {
+      p = sdk.getOrCreateLeaderboard(name, HIGHEST_FIRST as Parameters<WavedashSDK['getOrCreateLeaderboard']>[1], AS_NUMBER as Parameters<WavedashSDK['getOrCreateLeaderboard']>[2])
+        .then((r) => {
+          if (!r.success) throw new Error(r.message);
+          return String(r.data.id);
+        });
+      p.catch(() => boards.delete(name));
+      boards.set(name, p);
+    }
+    return p;
+  };
   return {
     on: true,
-    ready() { sdk.init(); },
+    ready() {
+      sdk.init();
+      // the counters as the host last had them, so a set lands on them
+      sdk.requestStats().catch(() => {});
+    },
     fullscreen: () => sdk.requestFullscreen(true).catch(() => false),
     user() {
       try {
@@ -78,6 +109,20 @@ function wavedash(sdk: WavedashSDK): Host {
       } catch {
         return false;
       }
+    },
+    async score(board, value, extra) {
+      try {
+        const id = await boardId(board);
+        await sdk.uploadLeaderboardScore(id as Parameters<WavedashSDK['uploadLeaderboardScore']>[0], value, true, undefined, extra);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    stats(values) {
+      try {
+        for (const [id, n] of Object.entries(values)) sdk.setStat(id, n);
+      } catch { /* a host that will not take them keeps its own */ }
     },
   };
 }

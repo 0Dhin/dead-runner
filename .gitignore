@@ -10,3 +10,6 @@ shots/
 .obsidian/workspace.json
 .obsidian/workspace-mobile.json
 .obsidian/cache
+
+# the store page art, made by `npm run wavedash:art`; uploaded by hand, never shipped
+wavedash/

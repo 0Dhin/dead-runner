@@ -3,10 +3,12 @@ kind: system
 title: The host — Wavedash, or none
 status: current
 updated: 2026-10-06
-verified: 300d17df4f
+verified: bb68adcdb5
 source:
   - src/app/host.ts
   - src/app/cloud.ts
+  - src/config/host.ts
+  - src/meta/hoststats.ts
   - src/app/display.ts#enterDisplayNow
   - api/jwt.ts
   - api/players.ts#who
@@ -82,9 +84,27 @@ the game's own page.
   CLI's sandbox, which needs a signed-in CLI and a network. The harnesses
   never see a host and need none.
 
-What a host could add and does not yet — the Lodge mirrored to its own
-board, its stats and achievements — is the [log](../log/2026-10-06-wavedash-phase-two.md)'s
-to list.
+- **The host's board** (`host.score`; `Identity.mirror` in
+  `app/standings.ts`): the ranked truth stays ours, a replay on the
+  server ([standings](standings.md)). Once the server has ranked a Lodge
+  run, the day's best AS THE REPLAY SCORED IT is said to the host's one
+  board, `lodge`, highest first, the best kept, the day and the wave riding
+  with it. The client's own number is never sent, and a run the server
+  refused reaches no board.
+- **Stats and feats** (`CONFIG.hostStats`, `CONFIG.hostFeats`;
+  `meta/hoststats.ts`, `host.stats`): a stat is a counter the profile
+  already keeps, read the way a contract's is, so a save from before the
+  host is as far along as it says; every one is set on the host as a night
+  is banked. A feat is a stat at a threshold, and the host unlocks it from
+  the stat alone, so the game never says "unlocked". The rows on the host
+  are made from the tables by `npm run wavedash:setup`, which keeps each
+  stat's host id in `wavedash.stats.json` and moves a feat whose threshold
+  moved ([wavedash art and setup](../instruments/wavedash-art-and-setup.md)).
+- **The store page**: its cover and clip are made from the game itself by
+  `npm run wavedash:art` (the same instrument note); the words, the tags
+  and the input methods are the portal's, by hand. Publishing is a hand
+  step and the game is free there
+  ([decision](../decisions/2026-10-06-on-wavedash-the-game-is-all-free-and-the-fund-pays.md)).
 
 ## The rules it keeps
 
@@ -97,6 +117,10 @@ to list.
   row (`players_host`, unique).
 - The newer copy of the save wins and nothing is merged; a host unreached
   at boot is never pushed to.
+- The host's board hears the replay's score after the server ranked it, and
+  never the client's.
+- Every stat reads a count off any profile and every feat names a stat at
+  a threshold the ladder can reach (`test/hoststats.test.ts`).
 - The sim is untouched: a host changes who is playing, never how it plays.
 
 ## See also
@@ -104,4 +128,5 @@ to list.
 - Decisions: [on Wavedash the game is all free, and the Creator Fund pays](../decisions/2026-10-06-on-wavedash-the-game-is-all-free-and-the-fund-pays.md) ·
   [a host's player is its token, and the newer save wins](../decisions/2026-10-06-a-hosts-player-is-its-token-and-the-newer-save-wins.md)
 - Systems: [deploy](deploy.md) · [standings](standings.md) · [profile and save](profile-and-save.md) · [economy](economy-and-contracts.md)
-- Log: [Wavedash, phase one](../log/2026-10-06-wavedash-phase-one.md) · [phase two](../log/2026-10-06-wavedash-phase-two.md)
+- Instruments: [wavedash art and setup](../instruments/wavedash-art-and-setup.md)
+- Log: [Wavedash, phase one](../log/2026-10-06-wavedash-phase-one.md) · [phase two](../log/2026-10-06-wavedash-phase-two.md) · [phase three](../log/2026-10-06-wavedash-phase-three.md)

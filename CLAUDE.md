@@ -42,6 +42,9 @@ and the argument is a [decision](docs/decisions/).
   - `npm run api:dev` / `api:smoke` / `api:deploy` — the standings' Worker.
   - `npm run wavedash:dev` — the built game under Wavedash's sandbox; needs
     the CLI signed in ([host](docs/systems/host-wavedash.md)).
+    `npm run wavedash:setup` — the host's stats and feats from the tables;
+    `npm run wavedash:art` — the store page's cover and clip
+    ([wavedash art and setup](docs/instruments/wavedash-art-and-setup.md)).
 - Under `npm run dev` only: the dev keys and `window.__zb` (`src/app/dev.ts`),
   and the URL switches — `?place`, `?tier`, `?paddle`, `?ball`, `?unlock`,
   `?free`, `?keep` and the rest. Every switch says whether it SHAPES the run
@@ -173,7 +176,9 @@ the reason.
   same breath.
 - The game runs under a host or as its own page, and only `src/app/host.ts`
   knows which; a host's loading screen lifts on `ready`; the standings'
-  server answers a host's build frames ([host](docs/systems/host-wavedash.md)).
+  server answers a host's build frames; the host's board hears the
+  replay's score and never the client's; a stat is derived like a contract
+  and a feat is the host's to unlock ([host](docs/systems/host-wavedash.md)).
 
 ## Style
 

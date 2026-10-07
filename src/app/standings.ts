@@ -33,6 +33,9 @@ export interface Identity {
   name(): string;
   token(): Promise<string | null>;
   platform: Platform;
+  /** a run the server has ranked, said to the host's own board as well:
+   *  the day's best as the replay scored it, never the client's number */
+  mirror(score: number, wave: number, day: number): void;
 }
 
 export interface Standings {
@@ -130,12 +133,13 @@ export function createStandings(base: string | null, sealed: boolean, posting: (
     const r = await call('POST', '/v1/lodge/runs', w);
     if (!r || r.status >= 500 || r.status === 429 || r.status === 401) return false;
     if (r.json.error === 'version') return { kind: 'stale' };
-    const best = r.json.best as { score?: unknown; rank?: unknown } | undefined;
+    const best = r.json.best as { score?: unknown; rank?: unknown; wave?: unknown } | undefined;
     if (r.status !== 200 || typeof best?.rank !== 'number' || typeof best.score !== 'number') return { kind: 'refused' };
     // where the day last said this player stood, so an ending can say the move
     const was = days.get(w.day)?.d.you?.rank ?? null;
     days.delete(w.day);
     savePlaced({ day: w.day, rank: best.rank });
+    identity?.mirror(best.score, Number(best.wave) || 0, w.day);
     return { kind: 'placed', rank: best.rank, best: best.score, total: Number(r.json.total) || 0, improved: r.json.improved === true, was };
   }
 

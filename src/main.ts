@@ -55,6 +55,7 @@ import { createAudio } from './audio/audio.ts';
 import { enterDisplayNow, onHidden } from './app/display.ts';
 import { host } from './app/host.ts';
 import { adoptCloud, watchCloud } from './app/cloud.ts';
+import { hostStats } from './meta/hoststats.ts';
 import { fatal, installErrorTraps } from './app/errors.ts';
 import { installDev } from './app/dev.ts';
 import { $ } from './app/dom.ts';
@@ -123,8 +124,16 @@ const standings = createStandings(
   (import.meta.env.VITE_STANDINGS as string | undefined) || null,
   isSandboxed(),
   () => settings.standings,
-  // a host's player: proved by its token, named by it, the build called its own
-  host.on ? { name: () => host.user()?.name ?? '', token: () => host.token(), platform: 'wavedash' } : null,
+  // a host's player: proved by its token, named by it, the build called its
+  // own, and the day's best said to the host's one Lodge board as well
+  host.on
+    ? {
+      name: () => host.user()?.name ?? '',
+      token: () => host.token(),
+      platform: 'wavedash',
+      mirror: (score, wave, day) => void host.score(LODGE, score, { day, wave }),
+    }
+    : null,
 );
 /** where the last Lodge run is landing on the day's standings */
 let placing: Promise<Placed> | null = null;
@@ -254,6 +263,8 @@ function bankNight(): void {
   reveal = folded.opened.find((o) => o.tier === undefined && o.dread === undefined)?.place ?? reveal;
   save(profile);
   persist();
+  // the counters as they stand, for the host's feats
+  if (host.on) host.stats(hostStats(profile));
   // The Lodge's run goes to the standings as its input log; the server
   // ranks its own replay. After the night is banked, and never able to undo it.
   if (run.place === LODGE && !P.shaped() && run.score > 0 && standings.writes && settings.standings) {

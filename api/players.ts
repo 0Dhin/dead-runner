@@ -56,12 +56,15 @@ export async function who(req: Request, env: Env): Promise<Me | null> {
 export const card = (me: Me): PlayerCard => ({ id: me.id, name: me.name, named: me.named });
 
 /** a host's username as a name of ours: tidied and capped, or where our
- *  rules refuse it, a generated one the player may change */
+ *  rules refuse it, a generated one the player may change. A reserved word
+ *  is allowed: the reservation keeps a stranger from wearing the maker's
+ *  name, and the host has already said whose name this is. */
 function hostedName(raw: unknown): string {
   const s = typeof raw === 'string' ? raw.replace(/\p{C}/gu, ' ').replace(/\s+/g, ' ').trim() : '';
   const capped = [...s].slice(0, NAME_MAX).join('').trim();
+  if ([...capped].length < NAME_MIN) return generatedName(random);
   const c = checkName(capped);
-  return c.ok && [...capped].length >= NAME_MIN ? c.name : generatedName(random);
+  return c.ok ? c.name : c.why === 'reserved' ? capped : generatedName(random);
 }
 
 /** a host's user: made on their first call and found on every one after, the

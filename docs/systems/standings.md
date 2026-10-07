@@ -3,7 +3,7 @@ kind: system
 title: The standings
 status: current
 updated: 2026-10-06
-verified: 14514d2b57
+verified: 0d8f076637
 source:
   - api/jwt.ts
   - src/meta/lodge.ts
@@ -69,7 +69,9 @@ alone), so no harness sees a network.
   seconds; a 401 forgets only the key it was sent with. Under a host an
   `Identity` stands in for the key: every call carries the host's token,
   the join carries the host's name, and nothing is kept on the disk, since
-  the token finds the player again at every boot. An unsent run waits
+  the token finds the player again at every boot; a run the server has
+  ranked is mirrored to the host's board as the replay scored it
+  ([the host](host-wavedash.md)). An unsent run waits
   in the outbox (`zb.outbox`) and goes when it can. `bankNight` sends a
   Lodge run — never a shaped run, never a score of nothing, only with
   `Settings.standings` on, which LEAVING turns off, or the next run would

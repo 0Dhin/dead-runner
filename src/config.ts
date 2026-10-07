@@ -29,8 +29,11 @@ import { ROLES } from './config/roles.ts';
 import { PEOPLE } from './config/people.ts';
 import { TRAITS } from './config/traits.ts';
 import { VFX } from './config/vfx.ts';
+import { HOST_FEATS, HOST_STATS } from './config/host.ts';
 
 export type { Earned } from './config/earned.ts';
+export type { HostFeat, HostFeatDef, HostStat, HostStatDef } from './config/host.ts';
+export { HOST_FEAT_IDS, HOST_STAT_IDS } from './config/host.ts';
 export type { BoneMorph, ClothPiece, Counter, Outfit, Paint, ZombieDef, ZombieType } from './config/zombies.ts';
 export { mergeMorph } from './config/zombies.ts';
 export type { BallDef, BallGood, BallKind } from './config/balls.ts';
@@ -81,6 +84,8 @@ export {
 } from './config/rows.ts';
 
 export const CONFIG = {
+  hostStats: HOST_STATS,
+  hostFeats: HOST_FEATS,
   sim: SIM,
   arena: ARENA,
   spawn: SPAWN,

@@ -12,6 +12,8 @@
     "build": "vite build",
     "preview": "vite build && wrangler dev",
     "wavedash:dev": "vite build && wavedash dev",
+    "wavedash:setup": "node scripts/wavedash-setup.ts",
+    "wavedash:art": "node scripts/wavedash-art.mjs",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.scripts.json && tsc -p tsconfig.api.json",
     "test": "vitest run",
     "check": "npm run typecheck && npm test && npm run build && npm run docs:check",
