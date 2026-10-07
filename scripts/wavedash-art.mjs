@@ -12,9 +12,10 @@
  * switches, which a clip may be. Nothing here ships: the files go to the
  * Developer Portal by hand.
  *
- *     npm run wavedash:art                 # wavedash/cover.png, cover-lodge.png and preview.mp4
+ *     npm run wavedash:art                 # wavedash/cover.png, cover-lodge.png, preview.mp4 and gameplay.mp4
  *     npm run wavedash:art -- --cover      # the stills alone
- *     npm run wavedash:art -- --clip       # the clip alone
+ *     npm run wavedash:art -- --clip       # the ten-second clip alone
+ *     npm run wavedash:art -- --gameplay   # the fifteen-second gameplay reel alone
  *     npm run wavedash:art -- --only blast # one cut, kept as wavedash/cut-blast.mp4
  */
 import { execFileSync } from 'node:child_process';
@@ -40,7 +41,7 @@ const H = 1080;
 const HZ = CONFIG.sim.hz;
 const s = (sec) => Math.round(sec * HZ);
 const ONLY = arg('only', '');
-const both = !has('cover') && !has('clip') && !ONLY;
+const both = !has('cover') && !has('clip') && !has('gameplay') && !ONLY;
 
 // ── the lenses, in sim units: x across the lane (0..9), y up it, height ──
 /** over the survivor's shoulder, low, the lane and the pack ahead; the
@@ -82,6 +83,22 @@ const CUTS = [
   // the title's eye field and the wordmark, with the menu's own buttons and
   // words hidden: a card, not a menu
   { name: 'title', q: 'seed=7&hold=1', sim: 0, rate: 0, real: 1.0, hud: false, hide: '.start .k-btn, .start__tag, .start__where' },
+];
+
+/** a live board with a crowd on it: this many bodies up and the ball in flight */
+const CROWDED = (n) => `__zb.sim.zombies.filter((z) => z.alive).length >= ${n} && __zb.sim.balls.some((b) => b.alive && !b.attached)`;
+
+/** The gameplay reel (`wavedash/gameplay.mp4`, fifteen seconds): the game's
+ *  own camera and the HUD throughout, nothing slowed and nothing held — four
+ *  boards on Hard at the deep end of the night, where the crowd streams, a
+ *  different person, shield and ball on each, the Park and the Street twice
+ *  over, the last under a blood moon. */
+const GAMEPLAY = [
+  // `hour=` is the renderer's clock alone: a lit board so the crowd can be counted
+  { name: 'street-comet', q: 'seed=7&unlock&place=street&tier=hard&node=4&role=sentry&paddle=cordon&ball=comet&hour=5.8&play=1&auto=1&hold=1', sim: 16, until: CROWDED(24), rate: 1, real: 3.8, hud: true },
+  { name: 'street-frost', q: 'seed=11&unlock&place=street&tier=hard&node=5&role=keeper&paddle=gate&ball=frost&play=1&auto=1&hold=1', sim: 12, until: CROWDED(22), rate: 1, real: 3.6, hud: true },
+  { name: 'park-arc', q: 'seed=7&unlock&place=park&tier=hard&node=4&role=brawler&paddle=ram&ball=arc&hour=6&play=1&auto=1&hold=1', sim: 16, until: CROWDED(26), rate: 1, real: 3.8, hud: true },
+  { name: 'park-wildfire', q: 'seed=11&unlock&place=park&tier=hard&node=5&special=blood&role=relief&held&paddle=door&ball=wildfire&play=1&auto=1&hold=1', sim: 16, until: CROWDED(30), rate: 1, real: 3.8, hud: true },
 ];
 
 /** a new game on a fixed seed, on a fixed day — `scripts/shots.mjs`'s rule */
@@ -257,12 +274,12 @@ async function cut(browser, url, c, dir) {
   return out;
 }
 
-async function clip(browser, url) {
+async function clip(browser, url, all = CUTS, name = 'preview') {
   const dir = mkdtempSync(join(tmpdir(), 'zb-clip-'));
-  const cuts = ONLY ? CUTS.filter((c) => c.name === ONLY) : CUTS;
+  const cuts = ONLY ? all.filter((c) => c.name === ONLY) : all;
   const parts = [];
   for (const c of cuts) parts.push(await cut(browser, url, c, dir));
-  const file = ONLY ? `${OUT}/cut-${ONLY}.mp4` : `${OUT}/preview.mp4`;
+  const file = ONLY ? `${OUT}/cut-${ONLY}.mp4` : `${OUT}/${name}.mp4`;
   const list = join(dir, 'cuts.txt');
   writeFileSync(list, parts.map((p) => `file '${p}'`).join('\n'));
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', file]);
@@ -277,7 +294,8 @@ async function main() {
   const browser = await chromium.launch(browserOptions(arg('chrome', undefined), true));
   try {
     if (both || has('cover')) await cover(browser, server.url);
-    if (both || has('clip') || ONLY) await clip(browser, server.url);
+    if (both || has('clip') || (ONLY && CUTS.some((c) => c.name === ONLY))) await clip(browser, server.url);
+    if (both || has('gameplay') || (ONLY && GAMEPLAY.some((c) => c.name === ONLY))) await clip(browser, server.url, GAMEPLAY, 'gameplay');
   } finally {
     await browser.close();
     server.stop();

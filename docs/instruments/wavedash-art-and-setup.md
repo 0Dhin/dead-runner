@@ -3,7 +3,7 @@ kind: instrument
 title: wavedash:art and wavedash:setup — the store page's art, and the host's rows
 status: current
 updated: 2026-10-06
-verified: 3a7b420b9c
+verified: 59fe02c277
 command: npm run wavedash:art
 source:
   - scripts/wavedash-art.mjs
@@ -31,7 +31,13 @@ serve off the shield, the wall, a flaming Wildfire arc into the pack and
 bodies catching; the beat, a Blast bursting in the pack in slow motion
 over the survivor's shoulder, so the ball and the pack share the frame;
 the peak, the siege in rows at the Lodge, three balls off a Multi and the
-rally climbing; the wordmark. A drop a cut needs
+rally climbing; the wordmark. Beside it a GAMEPLAY REEL
+(`wavedash/gameplay.mp4`, fifteen seconds): the game's own camera and the
+HUD throughout, nothing slowed and nothing held, four boards on Hard at
+the deep end of the night where the crowd streams, the Street and the Park
+twice over, a different person, shield and ball on each, two of them lit
+by the renderer's clock so the crowd can be counted and the last under a
+blood moon. A drop a cut needs
 is dealt by the harness over the paddle until it is caught, a cut waits
 for its moment (bodies alight, a ball closing on the pack) before it is
 played, and slow motion is the sim stepped by hand under the recorder. The
