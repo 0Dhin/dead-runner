@@ -3,7 +3,7 @@ kind: system
 title: The standings
 status: current
 updated: 2026-10-07
-verified: 3d59a9b8fa
+verified: 1b3f6dc4df
 source:
   - api/jwt.ts
   - src/meta/lodge.ts
@@ -13,6 +13,7 @@ source:
   - src/app/standings.ts
   - api/worker.ts
   - api/players.ts
+  - api/avatar.ts
   - api/lodge.ts
   - api/http.ts
 ---
@@ -47,7 +48,7 @@ alone), so no harness sees a network.
   starred hostname for the host's build frames ([the host](host-wavedash.md)).
 - **What the database keeps** (`api/migrations/`): `players` (nothing a
   person is), `runs` (every accepted run), `bests` (each player's best on a
-  BOARD in a PERIOD — a place's all-time board later is rows, not a table)
+  BOARD in a PERIOD, so another board would be rows, not a table)
   and `reports`. Moderation is SQL.
 - **A player** (`api/players.ts`): made silently on first need — a public
   id and a secret key the device keeps, compared in constant time against
@@ -65,7 +66,7 @@ alone), so no harness sees a network.
   anyone's. Its `name_key` is `host:subject` until then, so no chosen name
   competes with it. A run from there says `platform: 'wavedash'`. The join
   carries the host's picture too (`avatar`, migration 0004): an https URL on
-  the host's own image hosts and nothing else (`hostedAvatar`,
+  the host's own image hosts and nothing else (`api/avatar.ts`,
   `test/avatar.test.ts`), kept current with every join, shown beside the
   player's place, and hidden with a hidden name.
 - **The day among friends** (`POST /v1/lodge/:day/friends`, `api/lodge.ts#friends`):
@@ -105,7 +106,7 @@ alone), so no harness sees a network.
   another issuer, audience, key, time or payload is no one
   (`test/jwt.test.ts`).
 
-Not yet answered: the reference player ships in the bundle, so a replay
+What it does not do: the reference player ships in the bundle, so a replay
 stops a forged score and not a bot; a key in `localStorage` can be evicted;
 the log is replayed and dropped; a day read is not cached at the edge.
 

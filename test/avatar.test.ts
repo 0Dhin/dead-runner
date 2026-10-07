@@ -1,9 +1,9 @@
-// A host's picture on the standings (`api/players.ts#hostedAvatar`): an
+// A host's picture on the standings (`api/avatar.ts`): an
 // https URL on the host's own image host and nothing else, so a hosted
 // player cannot hang a picture of their own on everyone's standings.
 
 import { describe, expect, it } from 'vitest';
-import { hostedAvatar } from '../api/players.ts';
+import { hostedAvatar } from '../api/avatar.ts';
 
 describe('a host\'s picture', () => {
   it('is kept from the host\'s image hosts', () => {

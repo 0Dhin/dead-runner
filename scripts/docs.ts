@@ -5,7 +5,7 @@
 //                                        re-sign notes after reading them: their
 //                                        fingerprint is taken and `updated` set
 //   node scripts/docs.ts --canvas        redraw docs/canvases/{game,modules}.canvas
-//   node scripts/docs.ts --hook          the Stop hook (.claude/settings.json):
+//   node scripts/docs.ts --hook          a Stop hook for a coding agent's session:
 //                                        silent unless this change broke the docs
 //
 // A system, screen or instrument note carries `verified:`, the fingerprint of

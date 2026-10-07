@@ -16,7 +16,7 @@ source:
 **Decision.** A person on the rig hides the bone table's face — the eyes,
 the maw and the brow the horde is read by — and wears one made of gear on
 the head: brows, eyes as a white and an iris, a nose, a mouth, ears, hair.
-The parts a face moves are named on the gear (`SurvivorGear.face`), and the
+The parts a face moves are named on the gear (`Gear.face`), and the
 rig blinks them, turns the irises and lifts the brows. A machine keeps its
 visor. Lives in [the bearer](../systems/render-bearer.md).
 

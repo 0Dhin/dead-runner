@@ -4,7 +4,7 @@ title: On Wavedash the game is all free, and the Creator Fund pays
 status: accepted
 updated: 2026-10-06
 decided: 2026-10-06
-supersedes:
+supersedes: 2026-09-22-the-game-is-free-with-one-purchase.md
 superseded-by:
 source:
   - src/app/store.ts

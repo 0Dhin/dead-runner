@@ -3,7 +3,7 @@ kind: system
 title: The host — Wavedash, or none
 status: current
 updated: 2026-10-07
-verified: 15456cf745
+verified: b90b9ebbb2
 source:
   - src/app/host.ts
   - src/app/cloud.ts

@@ -21,9 +21,8 @@ source:
 
 The game is static files on Cloudflare Workers at `breakout.dhin.dev`: no
 `main`, no bindings, nothing runs at the edge. Two more Workers stand
-beside it on the same account (`7mears@gmail.com`; GitHub is `0Dhin` —
-they do not match): the OLD HOSTNAME, which redirects, and THE STANDINGS'
-SERVER. Shipping the game never touches the other two.
+beside it on the same Cloudflare account (which is not the GitHub account,
+`0Dhin`): the OLD HOSTNAME, which redirects, and THE STANDINGS' SERVER. Shipping the game never touches the other two.
 
 | Worker | Config | Hostname | What runs | Shipped by |
 |---|---|---|---|---|
@@ -81,9 +80,9 @@ Between checks 3 and 4, THE WAVEDASH BUILD: the same `dist/` is pushed to
 Wavedash as a numbered, immutable build, in two steps as Wavedash's own
 CI guide has them (the CLI's installer, then `wavedash build push`).
 Publishing one is a hand step, `wavedash publish <id> --yes`, so a push
-never changes what players there see. Until `WAVEDASH_TOKEN` and
-`wavedash.toml` exist the step WARNS and skips, since a red mark means
-the site; once they do, a failed push is a red mark like any other
+never changes what players there see. The step WARNS and skips where
+`WAVEDASH_TOKEN` or `wavedash.toml` is missing, since a red mark means the
+site; with both there, a failed push is a red mark like any other
 ([the host](host-wavedash.md)).
 
 ## `SIM_VERSION` and the server

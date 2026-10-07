@@ -1,22 +1,24 @@
 # Bundled assets — rights record
 
-Release gate (plan §4): every non-original binary in this repo needs a row
+The release gate: every non-original binary in this repo needs a row
 here with source, license, permitted use, modification rights, attribution
 requirement, and checksum, *before* it is copied in.
 
 ## Current state
 
 Every visual in the build is procedural: primitive geometry, colours from
-`src/config.ts`. So is every SOUND (2026-09-21): nothing recorded, nothing
-shipped — `src/audio/` synthesizes each row of `CONFIG.audio` on the game's
+the tables in `src/config/`. So is every SOUND EFFECT: nothing recorded —
+`src/audio/` synthesizes each row of `CONFIG.audio` on the game's
 own Web Audio graph the moment it is needed, the noise and the rooms' impulse
 responses baked at boot from a seed (`audio/bake.ts`), the way the particle
 atlas is drawn. `npm run sounds` renders every row to `shots/sounds/` for
 listening; those files are measurements, not assets, and are not committed.
 
-The one exception, and the only binaries in the repo, are the collection's
-PORTRAITS — and they are procedural too, one step removed: renders of this
-repo's own geometry, taken by this repo's own renderer.
+The binaries in the repo are three kinds, each with a row below: the
+collection's PORTRAITS and the places' posters, procedural one step
+removed (renders of this repo's own geometry by this repo's own renderer);
+the icons and the social card, drawn the same way; and the three MUSIC
+tracks, the one thing here that is not the repo's own.
 
 | Group | Where it lives | Source | License | Rights |
 |---|---|---|---|---|

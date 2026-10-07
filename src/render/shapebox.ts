@@ -152,11 +152,6 @@ export function setShapeLook(weld: number, cloth: number, skin: number): void {
   SHAPE_K.value.set(weld, cloth, skin);
 }
 
-export function shapeLook(): { weld: number; cloth: number; skin: number } {
-  const v = SHAPE_K.value;
-  return { weld: v.x, cloth: v.y, skin: v.z };
-}
-
 /** the dev server's comparison: the table's joined bodies, or the rigid flat
  *  boxes; says which it is now */
 export function toggleJoints(): boolean {

@@ -3,7 +3,7 @@ kind: screen
 title: Account — W21b
 status: current
 updated: 2026-10-07
-verified: 5d8dabe5fe
+verified: 73b1fa74cc
 figma: W21b
 source:
   - src/ui/screens/between.ts#accountPage
@@ -21,7 +21,9 @@ to; the word means the save.
   ([the host](../systems/host-wavedash.md)).
 - *What you have*: four tiles — nights, collected (balls and shields),
   survivors (at the Camp, and how many remembered), beaten.
-- *The full game*: *Yours*, or *Not yet* as a row to [the unlock sheet](full-game.md).
+- *The full game*: *Not yet*, a row to [the unlock sheet](full-game.md), only
+  while there is a full game to buy — everyone is full today and the seam
+  sleeps, so the row is not drawn ([economy](../systems/economy-and-contracts.md)).
 - *Your progress lives in this browser, and nowhere else.* — or under a
   host, *Your progress is saved to your Wavedash account.*
   ([the host](../systems/host-wavedash.md)).

@@ -11,6 +11,7 @@ import type { Env } from './env.ts';
 import { random, sha256, token } from './crypto.ts';
 import { address, body, fail, ok } from './http.ts';
 import { wavedash } from './jwt.ts';
+import { hostedAvatar } from './avatar.ts';
 
 /** the one host there is */
 const HOST = 'wavedash';
@@ -54,24 +55,6 @@ export async function who(req: Request, env: Env): Promise<Me | null> {
 
 /** what anyone may be shown of a player */
 export const card = (me: Me): PlayerCard => ({ id: me.id, name: me.name, named: me.named, avatar: me.avatar ?? null });
-
-/** the hosts' image hosts: a picture is shown from nowhere else, so a hosted
- *  player cannot hang a picture of their own on everyone's standings */
-const IMAGE_HOSTS = /(^|\.)(wavedash\.com|wavedashcdn\.com)$/i;
-/** the longest URL kept */
-const AVATAR_MAX = 512;
-
-/** a host's picture as the join states it: an https URL on the host's own
- *  image host, or nothing */
-export function hostedAvatar(raw: unknown): string | null {
-  if (typeof raw !== 'string' || raw.length > AVATAR_MAX || /[\s\p{C}]/u.test(raw)) return null;
-  try {
-    const u = new URL(raw);
-    return u.protocol === 'https:' && IMAGE_HOSTS.test(u.hostname) ? raw : null;
-  } catch {
-    return null;
-  }
-}
 
 /** a host's username as a name of ours: tidied and capped, or where our
  *  rules refuse it, a generated one the player may change. A reserved word

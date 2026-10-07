@@ -9,51 +9,50 @@ lethal ball in play, and turn its rebounds against a horde of boxy prim
 zombies that lurch toward a breach line. Three.js on WebGL 2, TypeScript,
 Vite. No framework.
 
-**Status: milestone M1, portrait, with the prim horde.** The prim zombies
-from the dead kit — 32 shaped boxes each since the character pass, a body
-plan per kind and an outfit per body — each walking its own walk: they
-shamble in out of the dark beyond the top of the arena, gather into a loose mass partway down,
-peel off it one at a time, arc or march according to what they are, shoulder
-each other aside by weight, flinch from a ball that passes too close, and
-commit to the breach line individually. Three boards, the full loop (launch / rebound
-/ stagger / kill / breach / drops / lives / score / stars), touch + mouse +
-keyboard, pause, result screens, and a headless simulation with a test suite.
-The boards are set on **Halloway Street** — an evacuation corridor that was
-cordoned down the middle of the road: barriers of concrete, sandbags and
-abandoned cars line the route, a dead patrol car sits where it stopped, and
-the sandbag checkpoint below the line is what is left of the cordon. Sodium
+**Four places, all free.** The horde is boxy prim zombies, 32 shaped
+boxes each, a body plan per kind and a look per body, every one walking its
+own walk: they shamble in out of the dark beyond the top of the arena,
+gather into a loose mass partway down, peel off it one at a time, arc or
+march according to what they are, shoulder each other aside by weight,
+flinch from a ball that passes too close, and commit to the breach line
+individually. A night is a place at a difficulty, played as a branching
+route of boards from dusk to dawn, with a map between them.
+
+**Halloway Street** is where you start — an evacuation corridor cordoned
+down the middle of the road: barriers of concrete, sandbags and abandoned
+cars line the route, a dead patrol car sits where it stopped, and the
+sandbag checkpoint below the line is what is left of the cordon. Sodium
 lamps overhead, a dead signal blinking at the far corner, litter on the
-wind, clouds drifting over the road, long blue shadows raking from
-wherever the moon or the sun is and swinging as the horde walks under each
-lamp, something burning further up the street that you never see but that
-the horde walks out of, blood where the bodies fall, and a different dressing
-of the same street per board. The run is played through a night: the first board by moonlight
-and sodium, the second in the grey before dawn with the sun coming up across
-the lane before it is over, the third by daylight. The street is the first
-row of a scene table; THE PARK is the second (beat the street to unlock it) — a
-promenade along a terrace with the sunken garden on one side, where a ball
-down the steps costs the rally and not a life, a body shoved into the edging
-goes over, the horde comes as a crowd and a round can run past four
-minutes, and the tide streams more bodies than can stand on the board at
-once. **THE ILLUMINATI** is the third row and the first on the shelf, and
-it is the free game (2026-09-22): a temple floating in space — a checkered
-floor between two balustrades over nothing, two fluted pillars at the porch
-carrying the sun and the moon, torchères burning down both rails, a
-colonnade running into the dark, and a sky all round — a band of stars,
-nebulae, a ringed planet, the odd meteor — and ONE board that never ends, the waves climbing until
-you are put down, the day's score the score, the role, ball and shield
-the day's kit, the same for everyone. **THE CAR PARK** is the fourth row
-(beat the Park): the top deck of a multi-storey — rows of cars nosed in to
-the aisle are the walls, two lamp masts stand in the lane so a straight shot
-up either side comes back off one, the city four storeys down past the
-parapet, the horde coming up the ramp at the far end — and it brings the
-fourth body, the **Warden**, the cordon that fell, behind a riot shield: a
-ball off its face rings and chips it, and from the side or behind it lands.
-The Street, the Park, the Car Park, the Camp
-and the contracts are the full game, one purchase, not built yet
-(`app/store.ts` is the seam; on the web the whole game stays open). Some levels are SPECIAL and look like nothing else — a blood moon, a blackout with the lamps out, the murk down the lane. The day is a table too. The docs are a vault: start at
-[`docs/Home.md`](docs/Home.md) — what each system IS, why it is that way,
-what each screen shows, how each harness measures, and the log of the passes.
+wind, long blue shadows that swing as the horde walks under each lamp,
+something burning further up the street that you never see but that the
+horde walks out of, blood where the bodies fall, and the clock turning
+from moonlight through the grey before dawn to daylight as the night goes.
+**The Park** opens when you beat the Street: a promenade along a terrace
+with the sunken garden on one side, where a ball down the steps costs the
+rally and not a life, a body shoved into the edging goes over, the horde
+comes as a crowd, and the tide streams more bodies than can stand on the
+board at once. **The Car Park** opens when you beat the Park: the top deck
+of a multi-storey — rows of cars nosed in to the aisle are the walls, two
+lamp masts stand in the lane so a straight shot up either side comes back
+off one, the city four storeys down past the parapet, the horde coming up
+the ramp at the far end — and it brings the fourth body, the **Warden**,
+the cordon that fell, behind a riot shield: a ball off its face rings and
+chips it, and from the side or behind it lands. **The Last Lodge** is open
+from the start and never ends: a temple floating in space — a checkered
+floor between two balustrades over nothing, two fluted pillars at the
+porch carrying the sun and the moon, torchères burning down both rails, a
+colonnade running into the dark, and a sky all round — one board whose
+waves climb until you are put down, the day's score the score, the role,
+ball and shield the day's kit, the same for everyone. Some levels are
+SPECIAL and look like nothing else — a blood moon, a blackout with the
+lamps out, the murk down the lane. The day is a table too.
+
+The game is one static build that runs on its own page and inside
+[Wavedash](https://wavedash.com)'s frame, where the save lives in the
+player's account and the Lodge's best is mirrored to the store page. The
+docs are a vault: start at [`docs/Home.md`](docs/Home.md) — what each
+system IS, why it is that way, what each screen shows, how each harness
+measures, and the log of the passes.
 
 ## Play
 
@@ -66,8 +65,8 @@ The app opens on the start menu — the horde already watching out of the
 murk, turning to follow your finger, creeping closer the longer you wait. On a
 first launch it says how to play in a line and *Play* drops you straight onto
 Halloway Street's first board; after that *Play* opens **Tonight**, and a
-night you left waiting comes back with *Continue*. *How to play* has the three
-gestures on a sheet.
+night you left waiting comes back with *Continue*. *How to play* is five
+plain rows on a sheet.
 
 - **Touch (portrait):** drag anywhere to move the shield (it follows your
   thumb's motion, never jumps under it). Tap to launch — on The Net, to serve
@@ -139,9 +138,9 @@ gestures on a sheet.
   only when you choose to go home, and on your fallen if you do not get
   there. Each place further pays more. Past Hard, a place opens **Dread**: a
   ladder of five rungs, each one more thing the horde does, each paying more
-  — chosen on Tonight under Hard. A **Trader** stands on the road before
-  the Street's dawn and halfway down the Park, selling balls for the bag,
-  pips and a drop for what the night has earned so far. Some perks are for
+  — chosen on Tonight under Hard. A **Trader** stands on every place's
+  road, selling balls for the bag, pips and a drop for what the night has
+  earned so far. Some perks are for
   one ball (the Wildfire's fire, the Frost's chill) and turn up only while
   your bag holds it. And the Camp sells **paint** for a shield that is
   only ever a look; your survivors wear their own clothes.
@@ -220,8 +219,9 @@ gestures on a sheet.
   line under the hour says who holds it, and a board the unit holds plays
   on when the window loses focus. The map's preview says who will hold
   each road.
-- **Sound** is synthesized on the spot — nothing recorded, nothing to
-  download — and Settings → Sound has a level for each of it: the music,
+- **Sound** is synthesized on the spot — every effect, the air and the
+  score, nothing recorded — and the music is three tracks streamed as they
+  play ([`ASSETS.md`](ASSETS.md)). Settings → Sound has a level for each of it: the music,
   the effects (the shield, the ball, the horde), the street's air (the
   wind, the horde moaning far off, and the music box and theremin that
   come and go over a board), and the interface, each *Off* · *Quiet* ·
@@ -267,7 +267,7 @@ slow and leaving nothing behind; **Comet**, which hits harder the further it
 has flown since the last body; **Rift**, which leaves through one side wall
 and comes back through the other; and three revealed by feats — one by
 reaching dawn three times, one by putting four hundred down, and one by
-being overrun. A ball is bought with scrap, found on the road, or earned by
+being overrun ten times. A ball is bought with scrap, found on the road, or earned by
 a feat — never a stronger player. The bearer holds the waiting ball up in
 one hand; a tap throws it.
 
@@ -289,13 +289,14 @@ route gives them back.
 
 **A PLACE IS A SET OF LEVELS.** Halloway Street is six boards between
 22:00 and dawn, on a branching route — the same six every time, so they
-are levels you can learn. The Park is eight, and its route is its own. Beat them and the Park opens, and the Street's
-*Medium* with it; beat Medium and *Hard* opens. Three difficulties, and
+are levels you can learn. The Park is eight and the Car Park seven, each
+route its own. Beat a place on Easy and the next place opens, and that
+place's *Medium* with it; beat Medium and *Hard* opens. Three difficulties, and
 every one of them is ZOMBIES: more of them, heavier, arriving closer
 together. Hard is a crowd that does not stop.
 
-**THE ILLUMINATI IS ENDLESS, AND IT IS FREE (2026-09-22).** The first
-place, and where every new player lands: one board that never ends. The
+**THE LAST LODGE IS ENDLESS.** The first card of the deck, open from the
+start: one board that never ends. The
 horde comes in waves that never stop — every wave heavier than the last,
 every fifth a surge, and a rest after each surge that relights your shield —
 and the score climbs with the wave you are on. It ends when you are put
@@ -303,15 +304,13 @@ down, and what it leaves is a record: your best today, your best ever, the
 wave you reached. You do not choose what you take in: the role, the ball
 and the shield are the DAY'S KIT, drawn by the calendar — the same three for
 everyone, a new three at midnight, played by someone of the day with no
-traits — so a free player tries, over the weeks, every shield, every ball
+traits — so a player tries, over the weeks, every shield, every ball
 but the hidden ones, and every role that can hold the endless board (the
 Relief and the Scout cannot);
 and the waves are the day's too, the
 same board for everyone today, so the day's best is a fair contest. Its one rule is the void: the balustrade keeps the ball on both
 sides, and a body shoved against it goes over. No perks, no draft, no
-dawn. The Street, the Park, the Camp and the contracts are the full
-game — one purchase, coming with the app stores; on the web all of it is
-open.
+dawn.
 
 Where you play and how hard is chosen on **Tonight**: swipe the places —
 each card a picture of that place in play — and the one that comes to rest
@@ -341,8 +340,8 @@ board), `?seed=N` (a different arrangement of the same levels), `?node=N`
 (open the night at that board), `?cal=0..2` (pin one of the three calibration
 boards at every node — what the shots harness photographs), `?play=1` (skip
 the title), `?auto=1` (the autopilot plays), `?hold=1` (boot with the clock
-frozen, so a harness owns every tick), `?free` (dev only: boot as a free
-player, with the full game locked and the unlock sheet where it would be —
+frozen, so a harness owns every tick), `?free` (dev only: boot on the sleeping
+one-purchase seam's free side, with the unlock sheet where it would be —
 the profile sealed like `?unlock`'s, so it writes nothing).
 
 ## Verify
@@ -415,9 +414,22 @@ goes with the push.
 
 Every push to `main` deploys automatically through
 `.github/workflows/deploy.yml`: it runs `npm run check` — typecheck, the full
-test suite, and the production build — and ships only if that passes, then
-asserts that the live site is serving the bundle it just built. `npm run
-deploy` remains the manual path and uses the same wrangler version.
+test suite, the production build and the docs' checker — and ships only if
+that passes, then asserts that the live site is serving the bundle it just
+built, that the standings' server replays the same sim version, and pushes
+the same `dist/` to Wavedash as a numbered build. Publishing a build there
+is a hand step (`wavedash publish <id> --yes`), so a push never changes
+what players there see. `npm run deploy` remains the manual path and uses
+the same wrangler version.
+
+**Wavedash** is the one host the build knows (`src/app/host.ts`, and
+nothing else imports its SDK): the host lifts its loading screen when the
+title is up, says who is playing with a signed token the standings' server
+verifies, keeps the save in its cloud, hears the day's best as the server
+scored it, and keeps the player's stats and feats. `npm run wavedash:dev`
+serves the build under the CLI's sandbox; `npm run wavedash:setup` makes the
+stats and feats on the host from the tables; `npm run wavedash:art` renders
+the store page's cover and clip from the game itself.
 
 Every run also posts to Discord as **Zombie Breakout** — what landed on main,
 who pushed it, and whether it deployed — in the channel the `DISCORD_WEBHOOK`
@@ -429,8 +441,9 @@ worth hearing about; it stays quiet when a push is superseded by a newer one.
 If the secret is absent the step warns and the deploy carries on: a red mark
 on a commit should mean the site is broken, not that a chat message missed.
 
-The workflow needs three repository secrets, all of them already set.
-`CLOUDFLARE_ACCOUNT_ID` is set.
+The workflow needs four repository secrets, all of them already set.
+`CLOUDFLARE_ACCOUNT_ID` is set. `WAVEDASH_TOKEN` is an API key from the
+Wavedash Developer Portal; without it the Wavedash step warns and skips.
 `CLOUDFLARE_API_TOKEN` must be an "Edit Cloudflare Workers" token, created at
 <https://dash.cloudflare.com/profile/api-tokens> — the dashboard is the only
 place that can mint one, because the wrangler OAuth token this account uses
@@ -484,29 +497,47 @@ src/config.ts     the one tuning surface, as a barrel: every number lives
 src/math.ts       clamp / smoothstep / approach, shared by sim and render
 src/sim/          headless game: fixed 120 Hz step, swept collision, grid,
                   the horde (entry waves, per-body walking, separation,
-                  per-body breach commits), drops, corpses, seeded PRNG, replay
-src/render/       Three.js: stage (camera/lights/arena furniture), ball (the rig), view (drops,
-                  drops, floor marks), paddle + bearer (the shield-bearer the
-                  paddle is drawn as), body (the 32-bone prim table), shapebox
-                  (the shaped box), gait (pose generators), puppet (posed bodies + corpses, two
-                  draw calls), cel (the toon ramp), fx (debris + rings),
-                  instanced (the one way an InstancedMesh is set up),
-                  glow (the soft sprite every glowing thing shares),
-                  set/ (the place a board is played in: prop table, dresser,
-                  ground textures, the pooled scenery meshes)
-src/studio/       dev only: the room a row is photographed in for the
-                  rows' art (one frame, one light, one camera), and
-                  the table of what can sit for one
-src/ui/art/       what it shot — the only binaries in the repo (`ASSETS.md`)
+                  per-body breach commits), drops, corpses, seeded PRNG,
+                  replay, the two reference players, the sim's version
+src/meta/         the game around a board: the night's route, the run's
+                  ledger, the profile and its salvage, people and roles,
+                  the stash, contracts and dailies, the Lodge's rules the
+                  server shares, the wire protocol, names
+src/render/       Three.js: stage (camera/lights/arena furniture), ball (the
+                  rig), view (drops, floor marks), paddle + bearer (the
+                  shield-bearer the paddle is drawn as), body (the prim
+                  table), shapebox (the shaped box), gait (pose generators),
+                  puppet (posed bodies + corpses, two draw calls), cel (the
+                  toon ramp), fx (debris + rings), instanced, glow, hero (the
+                  live survivor in the shell), set/ (the place a board is
+                  played in: prop table, dresser, ground textures, the
+                  pooled scenery meshes)
+src/audio/        synthesized on the game's own Web Audio graph: the synth,
+                  the rows, the beds, the score, the endings, the key, and
+                  the music player that streams the three tracks
+src/ui/           the shell (layers, sheets, the tab bar), the kit (one
+                  component a file, the tokens), the screens, the faces the
+                  roster draws at runtime, and art/ — the rows' portraits
+                  and the places' posters (`ASSETS.md`)
+src/studio/       dev only: the room a row is photographed in, the sound
+                  sheet, and the line-up of everyone (/studio.html,
+                  /sounds.html, /people.html on the dev server)
 src/input/        pointer/keyboard → SimInput
-src/app/          HUD, display niceties, error traps
+src/app/          the host adapter, the cloud save, the disk, the standings
+                  client, the HUD, the URL switches, display niceties, the
+                  dev handle, error traps
 src/main.ts       boot + the accumulator loop
+api/              the standings' server: a Worker on D1 that replays every
+                  run, the players, the host's tokens, the migrations
+redirect/         the old hostname's Worker, a 301 to the new one
 test/             vitest: the sim, the meta, the audio's pure parts, the
-                  kit, the params, the tables' shapes
+                  kit, the params, the tables' shapes, the host adapter
 scripts/          the instruments: shots.mjs (stills), smoke.mjs (real time),
                   studio.mjs (the rows' art), levels.ts, counters.ts,
-                  economy.ts, engines.mjs, sounds.mjs, kit.mjs, lift.mjs,
-                  icons.mjs, logo.mjs, api-smoke.ts, docs.ts (the vault)
+                  economy.ts, engines.mjs (+ engines-probe.ts), sounds.mjs,
+                  kit.mjs, lift.mjs, icons.mjs, logo.mjs, api-smoke.ts,
+                  wavedash-setup.ts, wavedash-art.mjs, docs.ts (the vault;
+                  overview.ts and fingerprint.ts are its halves)
 docs/             the vault — Home.md, then systems/, decisions/, screens/,
                   instruments/, measurements/, log/, canvases/
 ```

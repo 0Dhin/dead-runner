@@ -167,8 +167,7 @@ export function overview(): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
     }
     lines.push('', scene.rule);
     const after = C.unlocks[k as keyof typeof C.unlocks]?.after;
-    const free = C.economy.free.includes(k);
-    lines.push('', after ? `*Opens when you beat ${C.scenes[after].name} on Easy.*` : free ? '*Free, and open from the start.*' : '*Open from the start.*');
+    lines.push('', after ? `*Opens when you beat ${C.scenes[after].name} on Easy.*` : '*Open from the start.*');
     const card = text(`place-${k}`, x, y + posterH + 8, posterW, lines.join('\n'));
     placesBottom = Math.max(placesBottom, card.y + card.height);
   });
@@ -333,11 +332,11 @@ export function overview(): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
   const groupsOf: Record<string, number> = {};
   for (const c of contracts) groupsOf[c.group] = (groupsOf[c.group] ?? 0) + 1;
   const growth: [string, string][] = [
-    ['unlocks', ['### What opens what', `**${C.scenes.street.name}** is open from the start, and **${C.scenes.illuminati.name}** is free.`, `Beating a place on Easy opens the next place and that place's Medium; Medium opens Hard; Hard opens Dread. Never bought with scrap.`, '', `A row is earned three ways: a **feat** (a count the game already keeps), a **find** on the road, or a **price**.`].join('\n')],
+    ['unlocks', ['### What opens what', `**${C.scenes.street.name}** and **${C.scenes.illuminati.name}** are open from the start.`, `Beating a place on Easy opens the next place and that place's Medium; Medium opens Hard; Hard opens Dread. Never bought with scrap.`, '', `A row is earned three ways: a **feat** (a count the game already keeps), a **find** on the road, or a **price**.`].join('\n')],
     ['perks', ['### Perks — for one night', `A board that pays a perk offers ${C.night.draft} to take one; they last until dawn.`, '', `**Common:** ${perksBy('common')}`, '', `**Scarce:** ${perksBy('scarce')}`, '', `**Prized:** ${perksBy('prized')}`, '', 'A perk for one ball is dealt only while that ball is carried.'].join('\n')],
     ['marks', ['### Marks — for good', 'Two upgrades on every ball and shield, bought in order once the row has cleared enough boards on it. Each deepens what the row is for (the Frost chills longer, the Arc hops further) and never adds a flat stat.'].join('\n')],
     ['contracts', ['### Contracts and dailies', `${contracts.length} contracts in ${Object.keys(groupsOf).length} groups — ${Object.entries(groupsOf).map(([g, n]) => `${g} ${n}`).join(', ')} — each shown once the one before it is paid.`, '', `${C.daily.pick} dailies a day, the same three for everyone, gone at midnight.`].join('\n')],
-    ['free', ['### Free, with one purchase', `The free game is ${C.economy.free.map((k) => C.scenes[k].name).join(' and ')}. The full game is the other places at every difficulty, the Camp's buying, the contracts and the dailies. On the web, everything is open.`].join('\n')],
+    ['free', ['### All free', `Everything is open to everyone: every place at every difficulty, the Camp's buying, the contracts and the dailies. A one-purchase seam sleeps in the code for a store build; ${C.economy.free.map((k) => C.scenes[k].name).join(' and ')} would be its free side.`].join('\n')],
   ];
   const gw = (WIDTH - 2 * PAD - 4 * GAP * 2) / 5;
   const gh = Math.max(...growth.map(([, md]) => fit(md, gw)));

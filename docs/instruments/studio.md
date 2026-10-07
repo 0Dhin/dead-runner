@@ -2,7 +2,7 @@
 kind: instrument
 title: studio — the rows' art and the places' posters, photographed
 status: current
-updated: 2026-09-25
+updated: 2026-10-07
 verified: 82a1cd5037
 command: npm run studio
 source:
@@ -24,7 +24,7 @@ is drawn from a seed, so their portrait is rendered in the app
 is looked at in the same room by [the line-up](lineup.md).
 
 **How to run it.** `npm run studio`; `--only walker,brute` or `--only
-street,park,illuminati` picks sitters or posters; `--dry` writes nothing;
+street,park,illuminati,carpark` picks sitters or posters; `--dry` writes nothing;
 `--dry --q "yaw=34&frames=140"` sweeps the framing; `--out`, `--sheet`,
 `--url`, `--chrome`, `--headless`. The weather rows are `Math.random` and
 re-shoot differently every run: shoot `--only` what changed and

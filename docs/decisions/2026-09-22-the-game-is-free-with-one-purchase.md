@@ -1,11 +1,11 @@
 ---
 kind: decision
 title: The game is free with one purchase, and the purchase is a seam
-status: accepted
+status: superseded
 updated: 2026-09-24
 decided: 2026-09-22
 supersedes:
-superseded-by:
+superseded-by: 2026-10-06-on-wavedash-the-game-is-all-free-and-the-fund-pays.md
 source:
   - src/config/economy.ts
   - src/app/store.ts

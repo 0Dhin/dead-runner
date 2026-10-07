@@ -215,15 +215,15 @@ const accountPage: Page = (c, here) => betweenPage(c, { id: 'account', title: 'A
   }))] : []),
   sectionHeader({ title: 'What you have' }),
   accountTiles(c),
-  // the full game: whether this player has it, and the way to the sheet
-  group(row({
-    kind: c.profile.full ? 'value' : 'navigation',
+  // the full game, only while there is one to buy: everyone is full and the
+  // seam sleeps for a store build (docs/systems/economy-and-contracts.md)
+  ...(c.profile.full ? [] : [group(row({
+    kind: 'navigation',
     title: 'The full game',
     subtitle: 'Every place, the Camp and the contracts',
-    detail: c.profile.full ? 'Yours' : 'Not yet',
-    detailTone: c.profile.full ? 'gold' : undefined,
-    onTap: c.profile.full ? undefined : () => c.shell.push(() => unlockSheet(c)),
-  })),
+    detail: 'Not yet',
+    onTap: () => c.shell.push(() => unlockSheet(c)),
+  }))]),
   footnote(c.hosted ? 'Your progress is saved to your Wavedash account.' : 'Your progress lives in this browser, and nowhere else.'),
   // You on the standings: not progress (Start over keeps it). Leaving turns
   // posting off with it, or the next run would make the player again.

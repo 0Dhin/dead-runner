@@ -2,7 +2,7 @@
 kind: system
 title: The economy, the contracts and the dailies
 status: current
-updated: 2026-10-06
+updated: 2026-10-07
 verified: 9023490acf
 source:
   - src/config/economy.ts
@@ -25,7 +25,8 @@ a shield's paint, a lost shield's replacement, a mark, and the people:
 recruits, bunks, mending, a machine's core rebuilt —
 [the survivors](survivors.md)). It buys progression in the
 story and never anything on a ranked board — the Lodge is played on the
-day's kit. The game is free with one purchase, and the purchase is a seam.
+day's kit. The game is all free, and the one purchase is a seam that
+sleeps ([decision](../decisions/2026-10-06-on-wavedash-the-game-is-all-free-and-the-fund-pays.md)).
 
 ## The shape
 
@@ -67,8 +68,9 @@ day's kit. The game is free with one purchase, and the purchase is a seam.
   `Store` is status · price · purchase · restore, `webStore` the one
   backend — full on the web, free under the dev `?free` — and `grant` in
   `main.ts` is `full`'s only writer. Four gates and nothing else:
-  `placeOpen`, `tierOpen`, `contractShown`, `dailiesReady`. Not built: the
-  purchase itself, contracts for the free place, money for scrap or balls.
+  `placeOpen`, `tierOpen`, `contractShown`, `dailiesReady`. The purchase
+  itself was never built, and money for scrap or balls was declined for
+  good: the seam sleeps for a store build and nothing else.
 
 ## The rules it keeps
 

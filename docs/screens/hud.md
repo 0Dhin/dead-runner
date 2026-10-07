@@ -2,7 +2,7 @@
 kind: screen
 title: The HUD — the margin, the rail and the tray
 status: current
-updated: 2026-09-25
+updated: 2026-10-07
 verified: 9eb664a4d8
 figma: HUD page 29:2
 source:
@@ -32,7 +32,8 @@ when a value changed.
   Dims to 30 % while a ball is in flight (`Sim.inFlight`).
 - THE RALLY (`Sim.streak`, `SCORE.rally`): the count of clean catches,
   centred, from three, popping on each, `--state` and then `--gold` at the
-  tiers the music climbs at, red and falling on a loss. It pays nothing yet.
+  tiers the music climbs at, red and falling on a loss. It pays nothing
+  ([decision](../decisions/2026-09-22-the-rally-is-the-combo-and-pays-nothing-yet.md)).
 - THE RAIL: small cards three deep, a 4 px dot for the kind; a repeat bumps
   a count; the lowest rank goes when a fourth arrives, never the newest; a
   caught drop leads with its own silhouette; the board's name is the WIDE

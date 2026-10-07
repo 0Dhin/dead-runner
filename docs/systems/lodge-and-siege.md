@@ -2,7 +2,7 @@
 kind: system
 title: The Lodge and the siege
 status: current
-updated: 2026-09-26
+updated: 2026-10-07
 verified: 3b2b2e9fa4
 source:
   - src/meta/board.ts#siegeBoard
@@ -19,7 +19,7 @@ source:
 A siege is a campaign of ONE board that never ends: waves fed one at a
 time, each heavier than the last, until the bearer is put down, and the
 score is the point. The Last Lodge (`illuminati` in the code) is the first
-and the free game. The board and the kit are the DAY's, the same for
+place of the deck, open from the start. The board and the kit are the DAY's, the same for
 everyone, so a day's runs are a fair contest for [the standings](standings.md);
 a siege is a SITTING, never a night to come back to. The temple itself is
 [the set's](render-set.md).

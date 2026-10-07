@@ -386,7 +386,7 @@ if (siegeMode) {
     }
     allOk = ok && allOk;
   }
-  console.log(`\n\x1b[1mBoth places\x1b[0m   ${pad('rung', 6)}${num('cost', 6)}  claim`);
+  console.log(`\n\x1b[1mAll places\x1b[0m   ${pad('rung', 6)}${num('cost', 6)}  claim`);
   for (let rung = 0; rung < combined.length; rung++) {
     const up = rung === 0 || combined[rung] > combined[rung - 1];
     if (!up) allOk = false;
