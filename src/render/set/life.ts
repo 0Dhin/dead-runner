@@ -25,13 +25,15 @@ const MAX_BATS = 5;
 const MAX_CROWS = 6;
 const MAX_FLEE = 3;
 const MAX_RUSH = 36;
-/** box slots: three per rat, three per bat, four per crow, three per fleeing
- *  or rushing rat */
-const BAT0 = MAX_RATS * 3;
+/** a rat is seven boxes: rump, chest, head, snout, ears, and a tail in two */
+const RAT_PARTS = 7;
+/** box slots: a rat's per rat, three per bat, four per crow, a rat's per
+ *  fleeing or rushing rat */
+const BAT0 = MAX_RATS * RAT_PARTS;
 const CROW0 = BAT0 + MAX_BATS * 3;
 const FLEE0 = CROW0 + MAX_CROWS * 4;
-const RUSH0 = FLEE0 + MAX_FLEE * 3;
-const CAP = RUSH0 + MAX_RUSH * 3;
+const RUSH0 = FLEE0 + MAX_FLEE * RAT_PARTS;
+const CAP = RUSH0 + MAX_RUSH * RAT_PARTS;
 const N_STEAM = 6;
 
 export interface Life {
@@ -44,8 +46,8 @@ export interface Life {
   flushCrows(x: number, y: number, h: number, n: number): void;
   /** up to `n` rats out from under something at (x, y) */
   flushRats(x: number, y: number, n: number): void;
-  /** the place's rats pour down the lane from x, where the horde's first
-   *  body walks on */
+  /** the place's rats boil out of the far gutters and stream down them,
+   *  away from x, where the horde's first body walks on */
   rush(x: number): void;
 }
 
@@ -190,7 +192,15 @@ export function createLife(stage: Stage): Life {
     x: new Float32Array(MAX_RUSH), y: new Float32Array(MAX_RUSH),
     /** seconds until it sets off; its heading, 0 straight down the lane */
     wait: new Float32Array(MAX_RUSH), head: new Float32Array(MAX_RUSH),
-    speed: new Float32Array(MAX_RUSH), peel: new Float32Array(MAX_RUSH),
+    speed: new Float32Array(MAX_RUSH),
+    /** where it dives under something and is gone (below the shield for
+     *  the ones that run on past it) */
+    exit: new Float32Array(MAX_RUSH),
+    /** a crosser cuts to the other gutter below this y: 0 never, 1 not
+     *  yet, 2 crossing, 3 done */
+    cross: new Uint8Array(MAX_RUSH), crossAt: new Float32Array(MAX_RUSH),
+    /** the scurry: running or frozen, and seconds left of it */
+    going: new Uint8Array(MAX_RUSH), go: new Float32Array(MAX_RUSH),
     phase: new Float32Array(MAX_RUSH), stride: new Float32Array(MAX_RUSH),
     on: new Uint8Array(MAX_RUSH),
   };
@@ -263,22 +273,43 @@ export function createLife(stage: Stage): Life {
     boxes.setColorAt(slot, color);
   }
 
+  /** A rat, low and long, facing −z: a rump, a narrower chest, a wedge of a
+   *  head with a snout and a bar of ears, and a tail in two that whips. The
+   *  scurry is a short quick bob and a zigzag of the body against the head,
+   *  which holds its line; sat up (`sit`) the front lifts and the head comes
+   *  up. At this camera a rat is a few pixels, so the silhouette and the
+   *  motion carry it and no part is finer than its own tail. */
   function drawRat(at: number, x: number, y: number, ground: number, yaw: number, running: number, sit: number, stride: number, light: SceneLight, la: Float32Array, ld: Float32Array, big = 1, tint = L.rats.color): void {
     const s = vRat.set(L.rats.size[0] * big, L.rats.size[1] * big, L.rats.size[2] * big);
-    const bob = Math.abs(Math.sin(stride)) * 0.025 * running * big;
+    const bob = Math.abs(Math.sin(stride)) * 0.02 * running * big;
+    // the body zigzags as it scurries; the head leans the other way and keeps its line
+    const wig = Math.sin(stride) * 0.14 * running;
+    const body = yaw + wig * 0.6;
+    const head = yaw - wig * 0.35;
+    const reach = running * 0.06;
     v.set(wx(x), ground + bob, wz(y));
-    color.set(tint);
     const vy = v.y;
-    v.y = vy + s.y * 0.5 + sit * 0.015;
-    part(at, yaw, pSize.set(s.x, s.y * (1 + sit * 0.25), s.z * (1 + 0.4 * running)), pOff.set(0, 0, 0));
-    v.y = vy + s.y * (0.55 + sit * 0.45);
-    part(at + 1, yaw, pSize.set(s.x * 0.7, s.y * 0.75, s.z * 0.45), pOff.set(0, 0, -s.z * (0.62 + 0.25 * running)));
-    const swish = Math.sin(stride * 0.5) * 0.35 * (0.3 + running);
+    color.set(tint);
+    v.y = vy + s.y * 0.5;
+    part(at, body, pSize.set(s.x, s.y, s.z * 0.5), pOff.set(0, 0, s.z * 0.15));
+    v.y = vy + s.y * (0.44 + sit * 0.2);
+    part(at + 1, body, pSize.set(s.x * 0.82, s.y * (0.8 + sit * 0.3), s.z * 0.42), pOff.set(0, 0, -s.z * 0.28));
+    v.y = vy + s.y * (0.42 + sit * 0.36);
+    part(at + 2, head, pSize.set(s.x * 0.6, s.y * 0.55, s.z * 0.32), pOff.set(0, 0, -s.z * (0.6 + reach)));
+    v.y = vy + s.y * (0.7 + sit * 0.36);
+    part(at + 3, head, pSize.set(s.x * 0.78, s.y * 0.22, s.z * 0.1), pOff.set(0, 0, -s.z * (0.5 + reach)));
+    color.set(L.rats.snout);
+    v.y = vy + s.y * (0.33 + sit * 0.3);
+    part(at + 4, head, pSize.set(s.x * 0.32, s.y * 0.3, s.z * 0.22), pOff.set(0, 0, -s.z * (0.84 + reach)));
+    color.set(tint);
+    const swish = Math.sin(stride * 0.5) * (0.12 + running * 0.3);
     v.y = vy + s.y * 0.3;
-    part(at + 2, yaw + swish, pSize.set(s.x * 0.22, s.y * 0.22, s.z * 0.85), pOff.set(0, 0, s.z * 0.85));
+    part(at + 5, yaw + swish * 0.6, pSize.set(s.x * 0.2, s.y * 0.2, s.z * 0.5), pOff.set(0, 0, s.z * 0.62));
+    v.y = vy + s.y * 0.24;
+    part(at + 6, yaw + swish * 1.5, pSize.set(s.x * 0.13, s.y * 0.13, s.z * 0.5), pOff.set(0, 0, s.z * 1.1));
     lampAt(light.casters, x, y, lamp);
     const lit = lamp.steady * light.steady + lamp.flicker * light.flicker;
-    for (let b = 0; b < 3; b++) {
+    for (let b = 0; b < RAT_PARTS; b++) {
       la[at + b] = lit;
       ld[(at + b) * 3] = lamp.dx; ld[(at + b) * 3 + 1] = lamp.dh; ld[(at + b) * 3 + 2] = -lamp.dy;
     }
@@ -362,14 +393,23 @@ export function createLife(stage: Stage): Life {
     run.n = Math.min(MAX_RUSH, here.life.rush);
     for (let i = 0; i < run.n; i++) {
       run.on[i] = 1;
-      run.x[i] = clamp(x + (r.next() - 0.5) * 2 * RU.spread, 0.3, W - 0.3);
+      // more of them down the kerb the body is nearer: that is the side it
+      // drove them from. On the asphalt against the kerb, where the lamps
+      // reach: under the barricade nothing is seen
+      const left = r.next() < (x < W / 2 ? 0.62 : 0.38);
+      const out = r.range(RU.kerb[0], RU.kerb[1]);
+      run.x[i] = left ? out : W - out;
       run.y[i] = r.range(RU.from[0], RU.from[1]);
       // a scout first, then the pack in a bunch, then the stragglers
       const u = r.next();
-      run.wait[i] = i === 0 ? 0 : RU.over * (0.2 + 0.8 * u * u);
+      run.wait[i] = i === 0 ? 0 : RU.over * (0.15 + 0.85 * u * u);
       run.head[i] = 0;
       run.speed[i] = r.range(RU.speed[0], RU.speed[1]);
-      run.peel[i] = r.range(RU.peel[0], RU.peel[1]);
+      run.exit[i] = r.next() < RU.past ? -1.5 : r.range(RU.exit[0], RU.exit[1]);
+      run.cross[i] = r.next() < RU.cross ? 1 : 0;
+      run.crossAt[i] = r.range(RU.crossAt[0], RU.crossAt[1]);
+      run.going[i] = 1;
+      run.go[i] = r.range(RU.run[0], RU.run[1]);
       run.phase[i] = r.next() * Math.PI * 2;
       run.stride[i] = r.next() * 6;
     }
@@ -420,40 +460,56 @@ export function createLife(stage: Stage): Life {
       const yaw = rat.mode[i] === RatMode.Run ? (toward > 0 ? Math.PI : 0) + wob * 2 : rat.phase[i];
       // at rest it sits up; running it stretches
       const sit = rat.mode[i] === RatMode.Wait ? 1 : 1 - running;
-      drawRat(i * 3, rat.x[i], rat.y[i], groundHeightAt(here, rat.home[i]), yaw, running, sit, stride, light, la, ld);
+      drawRat(i * RAT_PARTS, rat.x[i], rat.y[i], groundHeightAt(here, rat.home[i]), yaw, running, sit, stride, light, la, ld);
     }
 
     // ── rats put out of something, flat out for the nearer gutter ──────
     for (let i = 0; i < MAX_FLEE; i++) {
-      const at = FLEE0 + i * 3;
-      if (!flee.on[i]) { hide(at, 3); continue; }
+      const at = FLEE0 + i * RAT_PARTS;
+      if (!flee.on[i]) { hide(at, RAT_PARTS); continue; }
       flee.t[i] += dt;
       const u = Math.min(1, flee.t[i] / flee.span[i]);
-      if (u >= 1) { flee.on[i] = 0; hide(at, 3); continue; }
+      if (u >= 1) { flee.on[i] = 0; hide(at, RAT_PARTS); continue; }
       const x = flee.fx[i] + (flee.tx[i] - flee.fx[i]) * u;
       const y = flee.fy[i] + (flee.ty[i] - flee.fy[i]) * u;
       const yaw = Math.atan2(flee.tx[i] - flee.fx[i], flee.fy[i] - flee.ty[i]) + Math.PI;
       drawRat(at, x, y, 0, yaw, 1, 0, (flee.t[i] * 26) + flee.phase[i], light, la, ld);
     }
 
-    // ── the rush: down the lane weaving, then off for the nearer gutter ──
+    // ── the rush: down the kerbs in bursts, a few cutting across ────────
     for (let i = 0; i < MAX_RUSH; i++) {
-      const at = RUSH0 + i * 3;
+      const at = RUSH0 + i * RAT_PARTS;
       if (!run.on[i] || run.wait[i] > 0) {
         if (run.on[i]) run.wait[i] -= dt;
-        hide(at, 3);
+        hide(at, RAT_PARTS);
         continue;
       }
-      const side = run.x[i] < W / 2 ? -1 : 1;
-      const want = run.y[i] > run.peel[i] ? RU.weave * Math.sin(time * 5 + run.phase[i]) : side * 1.15;
+      const left = run.x[i] < W / 2;
+      // a crosser cuts for the other gutter once it is low enough, and is
+      // never caught frozen mid-lane
+      if (run.cross[i] === 1 && run.y[i] < run.crossAt[i]) { run.cross[i] = 2; run.going[i] = 1; run.go[i] = Math.max(run.go[i], 1.5); }
+      const crossing = run.cross[i] === 2;
+      if (crossing && (left ? run.x[i] >= W - RU.kerb[1] : run.x[i] <= RU.kerb[1])) run.cross[i] = 3;
+      // the scurry: a burst, a freeze with the head up, a burst
+      run.go[i] -= dt;
+      if (run.go[i] <= 0) {
+        run.going[i] = run.going[i] ? 0 : 1;
+        run.go[i] = run.going[i] ? r.range(RU.run[0], RU.run[1]) : r.range(RU.freeze[0], RU.freeze[1]);
+      }
+      const going = run.going[i] === 1;
+      // the heading: across for the far kerb, else down the lane with a
+      // weave; the kerb itself turns a rat that reaches it
+      const want = crossing ? (left ? 1.25 : -1.25) : RU.weave * Math.sin(time * 6 + run.phase[i]);
       const turn = RU.turn * dt;
       run.head[i] += clamp(want - run.head[i], -turn, turn);
-      const step = run.speed[i] * dt;
-      run.x[i] += Math.sin(run.head[i]) * step;
-      run.y[i] -= Math.cos(run.head[i]) * step;
-      run.stride[i] += step * 10;
-      if (run.x[i] < -0.5 || run.x[i] > W + 0.5 || run.y[i] < -1) { run.on[i] = 0; hide(at, 3); continue; }
-      drawRat(at, run.x[i], run.y[i], groundHeightAt(here, run.x[i]), run.head[i] + Math.PI, 1, 0, run.stride[i] / RU.big, light, la, ld, RU.big, RU.color);
+      if (going) {
+        const step = run.speed[i] * dt;
+        run.x[i] = clamp(run.x[i] + Math.sin(run.head[i]) * step, RU.kerb[0], W - RU.kerb[0]);
+        run.y[i] -= Math.cos(run.head[i]) * step;
+        run.stride[i] += step * 14;
+      }
+      if (run.y[i] < run.exit[i]) { run.on[i] = 0; hide(at, RAT_PARTS); continue; }
+      drawRat(at, run.x[i], run.y[i], groundHeightAt(here, run.x[i]), run.head[i] + Math.PI, going ? 1 : 0, going ? 0 : 0.7, run.stride[i] / RU.big, light, la, ld, RU.big, RU.color);
     }
 
     // ── crows ───────────────────────────────────────────────────────────

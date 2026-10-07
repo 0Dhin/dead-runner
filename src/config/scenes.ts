@@ -186,7 +186,7 @@ export const SCENES: Record<SceneKind, SceneDef> = {
     lamp: { color: 0xffa040, gain: 1.0 },
     // tracks are in the road macro; decals would double-darken them
     stains: { count: 14, size: [1.0, 2.4], opacity: 0.55, tracks: 0 },
-    life: { rats: 5, bats: true, steam: [[-0.55, 8.0], [9.55, 19.5]], crows: 5, rush: 32 },
+    life: { rats: 5, bats: true, steam: [[-0.55, 8.0], [9.55, 19.5]], crows: 5, rush: 22 },
     litter: { count: 14, color: 0x8f8a7a, speed: [0.35, 0.9] },
     mist: { count: 9, color: 0x6a5238, size: [4, 8], from: ARENA_H - 8, to: ARENA_H + 8 },
     // behind the junction, so only its skirt reaches the frame and the far
@@ -274,7 +274,7 @@ export const SCENES: Record<SceneKind, SceneDef> = {
     // mercury globes, cold green-white against the street's sodium and the fire
     lamp: { color: 0xcfe9c4, gain: 0.85 },
     stains: { count: 6, size: [1.0, 2.0], opacity: 0.4, tracks: 0 },
-    life: { rats: 2, bats: true, steam: [], crows: 4, rush: 28 },
+    life: { rats: 2, bats: true, steam: [], crows: 4, rush: 18 },
     // leaves on the wind, not scraps
     litter: { count: 22, color: 0x7a5828, speed: [0.25, 0.7] },
     mist: { count: 10, color: 0x4a5a48, size: [4, 8], from: ARENA_H - 8, to: ARENA_H + 8 },
@@ -469,7 +469,7 @@ export const SCENES: Record<SceneKind, SceneDef> = {
     lamp: { color: 0xd8e4ff, gain: 0.9 },
     // oil, and the tyre arcs of a deck driven every day
     stains: { count: 18, size: [0.6, 1.6], opacity: 0.5, tracks: 0.3 },
-    life: { rats: 2, bats: true, steam: [], crows: 5, rush: 26 },
+    life: { rats: 2, bats: true, steam: [], crows: 5, rush: 20 },
     // receipts and bags, quick on an open deck
     litter: { count: 16, color: 0xb8b4a6, speed: [0.45, 1.1] },
     mist: { count: 5, color: 0x3a4250, size: [4, 7], from: ARENA_H - 6, to: ARENA_H + 8 },
@@ -596,6 +596,8 @@ export const SET = {
     /** the rat: size, color, dash speed u/s, dash length, wait s, wobble */
     rats: {
       size: [0.13, 0.09, 0.3], color: 0x1d1c20,
+      /** the nose, the one part not the coat's colour */
+      snout: 0x9c7d76,
       speed: [2.4, 3.4], run: [2.5, 6.5], wait: [1.5, 7], wobble: 0.09,
       /** a ball's glow this close bolts it — read from the light, never the sim */
       fear: 2.4,
@@ -615,12 +617,15 @@ export const SET = {
     },
     /** a rat put out of a dumpster or a bin: a dash to the nearer gutter */
     flee: { speed: [3.4, 4.6] },
-    /** the rush ahead of the horde: let out over `over` s within `spread` of
-     *  where the first body walks on, from `from` up the lane, flat out at
-     *  `speed` u/s, peeling for the nearer gutter below `peel`, `turn` rad/s.
-     *  `big` and a paler coat than the pavement's rats: at this camera a
-     *  true-size dark rat is a speck on the road */
-    rush: { over: 4, spread: 1.6, from: [24.5, 27], speed: [4.2, 6.4], peel: [4, 8], turn: 4.5, weave: 0.28, big: 1.9, color: 0x8a7462 },
+    /** the rush ahead of the horde: let out over `over` s from `from` up the
+     *  lane, `kerb` in from the lane's edge (on the asphalt, where the lamps
+     *  reach), and down the kerbs in bursts of `run` s at `speed` u/s between
+     *  freezes of `freeze` s, `turn` rad/s; `cross` of them cut to the other
+     *  kerb below `crossAt`; each dives under something at `exit` down the
+     *  lane, but `past` of them run on past the shield. `big` over the
+     *  pavement's rat and a warmer coat, so the phone sees them on the
+     *  asphalt without their reading as anything but rats */
+    rush: { over: 5, from: [24.5, 27], kerb: [0.15, 0.95], speed: [4.2, 6.2], run: [0.45, 1.2], freeze: [0.08, 0.3], cross: 0.3, crossAt: [8, 18], exit: [2.5, 9], past: 0.25, turn: 6, weave: 0.1, big: 1.4, color: 0x6a5a4e },
   },
   /** how much of a painted fire survives daylight */
   fireByDay: 0.3,
