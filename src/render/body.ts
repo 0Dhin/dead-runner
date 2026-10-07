@@ -168,6 +168,24 @@ export const B: Record<string, number> = Object.fromEntries(BONE_NAMES.map((n, i
  *  own end turns (`both`, `self`) has no base turn, or its half would twist it. */
 export interface Weld { parent: number; child: number; kind: 'both' | 'parent' | 'self'; parentUp: boolean; childUp: boolean }
 
+/** the share of its arm's turn a cap takes (`joints.follow`, `joints.raise`),
+ *  from the turn's quaternion `w` (the cosine of half its angle): `follow`
+ *  while the arm swings low, all of it once the arm is raised, so a deltoid
+ *  rides a raised arm rather than jutting out beside the chest */
+export function capShare(w: number): number {
+  const J = CONFIG.render.character.joints;
+  const angle = 2 * Math.acos(Math.min(1, Math.abs(w)));
+  const t = Math.min(1, Math.max(0, (angle - J.raise.from) / (J.raise.to - J.raise.from)));
+  return J.follow + (1 - J.follow) * t * t * (3 - 2 * t);
+}
+
+/** 1 where a cap follows the bone (`FOLLOWS`), read as its self weld is written */
+const CAPPED: Uint8Array = (() => {
+  const a = new Uint8Array(BONE_NAMES.length);
+  for (const name of BONE_NAMES) { const of = BONES[name].follow; if (of !== undefined) a[BONE_NAMES.indexOf(of)] = 1; }
+  return a;
+})();
+
 export const WELDS: readonly Weld[] = BONE_NAMES.flatMap((name, child) => {
   const d = BONES[name];
   if (!d.weld || d.parent === undefined) return [];
@@ -198,6 +216,16 @@ export function weldInto(local: Float32Array, up: Float32Array, down: Float32Arr
     let x = local[o], y = local[o + 1], z = local[o + 2], s = local[o + 3];
     // the short way round, then halfway to none: H = normalize(q + 1)
     if (s < 0) { x = -x; y = -y; z = -z; s = -s; }
+    // a self-welded bone with a cap over it turns its end back only as far
+    // as the cap did not follow: the cap covers the rest, and an arm raised
+    // over the head would otherwise fold its top out from under the cap
+    if (w.kind === 'self' && CAPPED[w.child]) {
+      const left = 1 - capShare(s);
+      const half = Math.acos(Math.min(1, s)) * left;
+      const sin0 = Math.sqrt(Math.max(0, 1 - s * s));
+      const k2 = sin0 > 1e-9 ? Math.sin(half) / sin0 : 0;
+      x *= k2; y *= k2; z *= k2; s = Math.cos(half);
+    }
     s += 1;
     const n = 1 / Math.sqrt(x * x + y * y + z * z + s * s);
     x *= n; y *= n; z *= n; s *= n;

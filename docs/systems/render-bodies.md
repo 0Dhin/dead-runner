@@ -3,7 +3,7 @@ kind: system
 title: Bodies — the puppets
 status: current
 updated: 2026-10-07
-verified: 75df632b70
+verified: f06df7a209
 source:
   - src/render/body.ts
   - src/render/puppet.ts
@@ -69,7 +69,9 @@ that limbs, looks or sprawls exist; nothing here writes back.
   mitre. `parent` — the ankles and wrists — turns only the limb's end,
   halfway after the foot or hand, which keep their shapes (a foot's top is
   not centred on its ankle; a hand's base turn would twist the forearm).
-  `self` — the arms — turns the arm's top end halfway back under its cap. A
+  `self` — the arms — turns the arm's top end halfway back under its cap, of
+  the turn the cap did not follow (`capShare`), so a raised arm's top stays
+  under the cap rather than folding out from it. A
   turn is taken OFF REST (a base turn out), and the CPU writes two
   quaternions an instance (`weldUp`, `weldDown`), NEGATED where an end is
   welded, which is the shader's mark; a welded end is square (its sides run
@@ -82,9 +84,12 @@ that limbs, looks or sprawls exist; nothing here writes back.
   and a `both` weld's two ends take one cross-section, the mean of theirs —
   the drawn box resized across and its taper refitted — so a chest runs
   into its belly with no ledge. A bone no weld touches is drawn as laid.
-- **The caps follow** (`BoneDef.follow`, `FOLLOWS`): a shoulder cap takes
-  `joints.follow` of its arm's turn about the shared pivot, after FK, so a
-  reach lifts the shoulder with the arm; a lost arm's stump keeps still.
+- **The caps follow** (`BoneDef.follow`, `FOLLOWS`, `capShare`): a shoulder
+  cap takes `joints.follow` of its arm's turn about the shared pivot, after
+  FK, so a reach lifts the shoulder with the arm — and all of it once the
+  arm is raised past `joints.raise`, so a deltoid rides an arm held over
+  the head rather than jutting out beside the chest as a second arm; a lost
+  arm's stump keeps still.
   The welds ride the packed block and a thrown part keeps the ones it had.
 - **The round** (`render.character.joints.round`): a cloth or skin box
   shades as the ellipsoid inside it — its normals leaned toward that

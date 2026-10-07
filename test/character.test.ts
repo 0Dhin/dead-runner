@@ -16,7 +16,7 @@ import { featuresOf, lookOf } from '../src/meta/look.ts';
 import { mix, person, type Person } from '../src/meta/people.ts';
 import { SAMPLE_PEOPLE } from './helpers.ts';
 import {
-  B, BONES, BONE_COUNT, BONE_NAMES, FOLLOWS, SLOT, SLOTS, WELDS, bearerSkeleton, bearerSlots, bearerSurface, clothesOf, compileSkeleton, kindSkeleton, onBox, weldInto, type Skeleton, type V3,
+  B, BONES, BONE_COUNT, BONE_NAMES, FOLLOWS, SLOT, SLOTS, WELDS, bearerSkeleton, bearerSlots, bearerSurface, capShare, clothesOf, compileSkeleton, kindSkeleton, onBox, weldInto, type Skeleton, type V3,
 } from '../src/render/body.ts';
 import { restPose, showPose } from '../src/render/bearer.ts';
 import { looksOf, rolledHair, rolledLook, rolledWear, wornSkin, wornWrap } from '../src/render/puppet.ts';
@@ -170,9 +170,12 @@ describe('the welds', () => {
             expect((w.childUp ? up : down)[w.child * 4 + 3], `${at}, the child's end kept`).toBe(0);
           } else {
             // halfway back: the child's end, carried out by q, is half its turn
+            // — of what its cap did not follow, where a cap covers it
+            const capped = FOLLOWS.some((f) => f.of === w.child);
+            const qs = capped ? new Quaternion().slerp(q, 1 - capShare(q.w)) : q;
             const Hc = stored(w.childUp ? up : down, w.child);
-            const half = turn(q, turn(Hc, ring));
-            expect(turn(q, turn(Hc, half)).distanceTo(onChild), at).toBeLessThan(1e-5);
+            const half = turn(qs, turn(Hc, ring));
+            expect(turn(qs, turn(Hc, half)).distanceTo(turn(qs, ring)), at).toBeLessThan(1e-5);
             expect((w.parentUp ? up : down)[w.parent * 4 + 3], `${at}, the parent's end kept`).toBe(0);
           }
         }
@@ -622,5 +625,19 @@ describe('the horde\'s faces and wear', () => {
       expect(shins / n, `${t}: shins`).toBeCloseTo(W.shin, 1);
       expect(wraps / n, `${t}: wraps`).toBeCloseTo(W.wrap, 1);
     }
+  });
+
+  it('a shoulder cap takes its share of a low swing and all of a raise', () => {
+    const J = CONFIG.render.character.joints;
+    const w = (angle: number): number => Math.cos(angle / 2);
+    expect(capShare(w(0))).toBeCloseTo(J.follow, 9);
+    expect(capShare(w(J.raise.from))).toBeCloseTo(J.follow, 9);
+    expect(capShare(w(J.raise.to))).toBeCloseTo(1, 9);
+    expect(capShare(w(Math.PI * 0.9))).toBeCloseTo(1, 9);
+    const mid = capShare(w((J.raise.from + J.raise.to) / 2));
+    expect(mid).toBeGreaterThan(J.follow);
+    expect(mid).toBeLessThan(1);
+    // the sign of w says nothing about the angle
+    expect(capShare(-w(J.raise.to))).toBeCloseTo(1, 9);
   });
 });

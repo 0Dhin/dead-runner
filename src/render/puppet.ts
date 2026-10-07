@@ -14,7 +14,7 @@ import type { Sim } from '../sim/sim.ts';
 import { f32, instanced, uploadFirst } from './instanced.ts';
 import type { Stage } from './stage.ts';
 import {
-  B, BONE_COUNT, FOLLOWS, LIT_GLOW, LIT_N, PARTS, PART_BONES_MAX, SLOT, SLOTS, boxMatrix, clothesOf, kindSkeleton, shapeInto, surfaceOf, weldInto, type Skeleton, type Slot, type Worn,
+  B, BONE_COUNT, FOLLOWS, LIT_GLOW, LIT_N, PARTS, PART_BONES_MAX, SLOT, SLOTS, boxMatrix, capShare, clothesOf, kindSkeleton, shapeInto, surfaceOf, weldInto, type Skeleton, type Slot, type Worn,
 } from './body.ts';
 import { type LightAttributes, glowAttribute, lampAttribute, makeCelMaterial } from './cel.ts';
 import { type WeldAttributes, shapeAttribute, shapedBoxGeometry, shapedDepthMaterial, shareWelds, weldAttributes } from './shapebox.ts';
@@ -34,7 +34,6 @@ const CORPSES = CONFIG.pools.corpses;
 const N = BONE_COUNT;
 const DISMEMBER = CONFIG.render.dismember;
 /** the share of an arm's turn its shoulder cap takes (`BoneDef.follow`) */
-const FOLLOW = CONFIG.render.character.joints.follow;
 const FACE = CONFIG.render.character.face;
 /** the thrown parts' pool leads the mesh; the packed bodies follow it */
 const PARTS_N = DISMEMBER.pool * PART_BONES_MAX;
@@ -1242,7 +1241,7 @@ export class Puppets {
       if (lost & (1 << f.of)) continue;
       const i = f.bone;
       this.qTurn.fromArray(this.localQ, f.of * 4);
-      this.q.fromArray(this.localQ, i * 4).premultiply(this.qBase.identity().slerp(this.qTurn, FOLLOW));
+      this.q.fromArray(this.localQ, i * 4).premultiply(this.qBase.identity().slerp(this.qTurn, capShare(this.qTurn.w)));
       this.q.toArray(this.localQ, i * 4);
       this.v.set(sk.pivot[i * 3], sk.pivot[i * 3 + 1], sk.pivot[i * 3 + 2]);
       this.mLocal.compose(this.v, this.q, this.vScale.set(1, 1, 1));

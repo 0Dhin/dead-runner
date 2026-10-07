@@ -13,7 +13,7 @@ import { CONFIG, PLAIN_MANNER, type Look, type Manner, type Motion, type PaddleD
 import type { Sim } from '../sim/sim.ts';
 import { approach, clamp, lerp, smoothstep } from '../math.ts';
 import {
-  B, BONES, BONE_COUNT, BONE_NAMES, FOLLOWS, SLOT, SLOTS, bearerSkeleton, bearerSlots, bearerSurface, boxMatrix, gearOn, onBox, shapeInto, weldInto, type Skeleton, type V3,
+  B, BONES, BONE_COUNT, BONE_NAMES, FOLLOWS, SLOT, SLOTS, bearerSkeleton, bearerSlots, bearerSurface, boxMatrix, capShare, gearOn, onBox, shapeInto, weldInto, type Skeleton, type V3,
 } from './body.ts';
 import { bodyLight } from './bodylight.ts';
 import {
@@ -50,7 +50,6 @@ const FINISH = CONFIG.set.finish;
 /** a scissor link's thickness across its slope, units (`ShieldPart.cross`) */
 const CROSS = 0.026;
 /** the share of an arm's turn its shoulder cap takes (`BoneDef.follow`) */
-const FOLLOW = CONFIG.render.character.joints.follow;
 /** the kit's capacity: every look's gear fits it, the rest zeroed, so the draw
  *  count never changes with who wears it */
 const N_GEAR = CONFIG.people.gearMax;
@@ -564,7 +563,7 @@ export function createPaddleRig(stage: Stage): PaddleRig {
     for (let k = 0; k < FOLLOWS.length; k++) {
       const i = FOLLOWS[k].bone;
       qTurn.fromArray(localQ, FOLLOWS[k].of * 4);
-      q.fromArray(localQ, i * 4).premultiply(qBase.identity().slerp(qTurn, FOLLOW));
+      q.fromArray(localQ, i * 4).premultiply(qBase.identity().slerp(qTurn, capShare(qTurn.w)));
       q.toArray(localQ, i * 4);
       v.set(sk.pivot[i * 3], sk.pivot[i * 3 + 1], sk.pivot[i * 3 + 2]);
       mLocal.compose(v, q, vScale.set(1, 1, 1));

@@ -425,8 +425,11 @@ export const RENDER = {
      *  the ellipsoid inside it (0 flat faces, 1 a pebble), objects staying
      *  square; `overlap` how far past an ankle or a wrist the foot and hand
      *  reach into the limb, metres at scale 1; `follow` the share of an arm's
-     *  turn its shoulder cap takes. */
-    joints: { weld: 1, round: { cloth: 0.45, skin: 0.6 }, overlap: 0.012, follow: 0.45 },
+     *  turn its shoulder cap takes while the arm swings low, rising to all of
+     *  it between `raise.from` and `raise.to` (radians of the arm's turn off
+     *  rest) — a cap left at half the turn of an arm raised over the head
+     *  juts out beside the chest and reads as a second arm. */
+    joints: { weld: 1, round: { cloth: 0.45, skin: 0.6 }, overlap: 0.012, follow: 0.45, raise: { from: 70 * DEG, to: 130 * DEG } },
     /** The horde's face (`render/puppet.ts`): the mouth glows `mouth` of the
      *  eyes' colour; a body's eyes are mismatched by up to `mismatch` (one
      *  bigger, one smaller) and pop by `pop` as it lunges; the jaw hangs open
