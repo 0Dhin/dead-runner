@@ -2,8 +2,8 @@
 kind: instrument
 title: api:smoke — the standings' server, end to end, against a local database
 status: current
-updated: 2026-10-07
-verified: 3bd712cc03
+updated: 2026-10-09
+verified: 7c7a69ebe2
 command: npm run api:smoke
 source:
   - scripts/api-smoke.ts
@@ -21,7 +21,11 @@ refused a bad name; a run ranked by the server's replay; a forged run, a
 run from another `SIM_VERSION`, a run of nothing and a shut day refused;
 the day read; a name reported until it hides and kept hidden through a
 rename to itself; a ban; a player deleted with every run; a run sent twice
-is one run; CORS and the limit on making players as a browser meets them.
+is one run; CORS and the limit on making players as a browser meets them;
+an anonymous event taken from the game's origin and refused with no Origin,
+from another site, or as a kind the game would not send
+([analytics](../systems/analytics.md)) — whether it reached Analytics
+Engine is the live dataset's to say, since a local one keeps nothing.
 The day among friends is walked for its refusals and for an empty list
 only: a friend is a host's subject, and a host's token is the host's to
 sign ([the host](../systems/host-wavedash.md)).

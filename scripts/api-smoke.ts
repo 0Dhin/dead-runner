@@ -6,7 +6,7 @@
 // be refused a forged run, another sim's, a run of nothing and a shut day;
 // read the day; report a name until it hides; be banned (`BAN`) and deleted
 // with every run. CORS and the limit on making players are checked as the
-// browser meets them.
+// browser meets them, and an anonymous event taken or refused.
 
 import { execFileSync } from 'node:child_process';
 import { CONFIG } from '../src/config.ts';
@@ -146,6 +146,14 @@ check(evil.headers.get('Access-Control-Allow-Origin') === null, 'another site ma
 let limited = false;
 for (let i = 0; i < 6 && !limited; i++) limited = (await call('POST', '/v1/players')).status === 429;
 check(limited, 'making players is limited per address');
+
+// ── the anonymous events (docs/systems/analytics.md) ──
+const event = { kind: 'end', platform: 'web', sim: 1, nights: 1, away: 0, place: 'street', tier: 'easy', outcome: 'dawn', boards: 4, wave: 0, seconds: 300 };
+const told = await call('POST', '/v1/events', null, event, 'http://localhost:5173');
+check(told.status === 200 && told.headers.get('Access-Control-Allow-Origin') === 'http://localhost:5173', 'an event from the game is taken', told.json);
+check((await call('POST', '/v1/events', null, event)).status === 403, '…one with no Origin, a script\'s, is refused');
+check((await call('POST', '/v1/events', null, event, 'https://elsewhere.example')).status === 403, '…and one from another site');
+check((await call('POST', '/v1/events', null, { ...event, kind: 'click' }, 'http://localhost:5173')).status === 400, '…and one the game would not send');
 
 console.log(failed ? `\n${failed} FAILED` : '\nall clean');
 process.exit(failed ? 1 : 0);

@@ -10,12 +10,14 @@
 //   POST   /v1/lodge/runs         a LodgeWire                    → Placement
 //   GET    /v1/lodge/:day         the day (yours in it, with a key) → DayStandings
 //   POST   /v1/reports            { player }                     a name reported
+//   POST   /v1/events             an EventWire, anonymous        → {} (api/events.ts)
 //   GET    /v1/health             { ok, sim } — the SIM_VERSION it replays on,
 //                                 which CI holds to the game it just shipped
 
 import { FRIENDS_MAX, TOP, TOP_MAX } from '../src/meta/protocol.ts';
 import { SIM_VERSION } from '../src/sim/version.ts';
 import type { Env } from './env.ts';
+import { record } from './events.ts';
 import { CORP, address, body, corsFor, fail, ok, withCors } from './http.ts';
 import { friends, send, standings } from './lodge.ts';
 import { card, join, leave, rename, report, who } from './players.ts';
@@ -43,6 +45,8 @@ async function route(req: Request, env: Env): Promise<Response> {
   const m = req.method;
   if (m === 'GET' && path === '/v1/health') return ok({ ok: true, sim: SIM_VERSION });
   if (m === 'POST' && path === '/v1/players') return join(req, env);
+  // nobody's: an event names no player, so it is read before anyone is asked for
+  if (m === 'POST' && path === '/v1/events') return record(req, env);
   const day = /^\/v1\/lodge\/(\d{1,7})$/.exec(path);
   if (m === 'GET' && day) {
     if (!(await env.READ.limit({ key: address(req) })).success) return fail(429, 'limit');

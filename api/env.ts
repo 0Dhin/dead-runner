@@ -11,6 +11,10 @@ export interface Env {
   RUNS: RateLimit;
   /** per IP, on a day's standings read */
   READ: RateLimit;
+  /** per IP, on the game's anonymous events */
+  EVENTS: RateLimit;
+  /** where those events are written (docs/systems/analytics.md) */
+  ANALYTICS: AnalyticsEngineDataset;
   /** who may call from a browser, comma-separated; `http://localhost:*`
    *  is any port on that host */
   ORIGINS: string;

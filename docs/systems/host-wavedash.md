@@ -2,7 +2,7 @@
 kind: system
 title: The host — Wavedash, or none
 status: current
-updated: 2026-10-07
+updated: 2026-10-09
 verified: b90b9ebbb2
 source:
   - src/app/host.ts
@@ -153,6 +153,6 @@ the game's own page.
 
 - Decisions: [on Wavedash the game is all free, and the Creator Fund pays](../decisions/2026-10-06-on-wavedash-the-game-is-all-free-and-the-fund-pays.md) ·
   [a host's player is its token, and the newer save wins](../decisions/2026-10-06-a-hosts-player-is-its-token-and-the-newer-save-wins.md)
-- Systems: [deploy](deploy.md) · [standings](standings.md) · [profile and save](profile-and-save.md) · [economy](economy-and-contracts.md)
+- Systems: [deploy](deploy.md) · [standings](standings.md) · [profile and save](profile-and-save.md) · [economy](economy-and-contracts.md) · [analytics](analytics.md)
 - Instruments: [wavedash art and setup](../instruments/wavedash-art-and-setup.md)
 - Log: [Wavedash, phase one](../log/2026-10-06-wavedash-phase-one.md) · [phase two](../log/2026-10-06-wavedash-phase-two.md) · [phase three](../log/2026-10-06-wavedash-phase-three.md)

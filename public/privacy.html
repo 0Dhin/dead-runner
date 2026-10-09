@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Zombie Breakout — privacy</title>
+    <meta name="description" content="What Zombie Breakout keeps about you, and what it never does." />
+    <link rel="canonical" href="https://breakout.dhin.dev/privacy" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      :root { --bg: #000; --ink: #e8e6e1; --dim: #a19d95; --rule: #2a2826; --link: #f0b45a; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+      main { max-width: 40rem; margin: 0 auto; padding: 2.5rem 16px 4rem; }
+      h1 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 0.25rem; }
+      h2 { font-size: 1.1rem; margin: 2.25rem 0 0.5rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
+      p, li { color: var(--ink); }
+      .lede { color: var(--dim); margin: 0 0 1.5rem; }
+      ul { padding-left: 1.25rem; }
+      li { margin: 0.3rem 0; }
+      a { color: var(--link); }
+      code { font-size: 0.9em; color: var(--dim); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Privacy</h1>
+      <p class="lede">Zombie Breakout is free, with no ads, no cookies and no third-party trackers. This page says everything the game keeps, and where.</p>
+
+      <h2>Your save</h2>
+      <p>Your progress lives in your browser's own storage on your device. On Wavedash it is also kept in Wavedash's cloud, so it follows your Wavedash account between devices. Nobody else can read it, and <em>Start over</em> (Settings, then Account) erases it.</p>
+
+      <h2>The standings</h2>
+      <p>If you play the Last Lodge with <em>Post my Lodge runs</em> on, your best run each day goes on the public standings. For that our server keeps:</p>
+      <ul>
+        <li>a player id, a name (two generated words until you choose one), a secret key, of which the server keeps only a hash, and when the player was made and last posted;</li>
+        <li>each run you post: the day, the score and wave the server's replay of it reached, how long it ran, which version of the game played it, and whether it came from the web or Wavedash;</li>
+        <li>on Wavedash instead of a key: your Wavedash user id, your Wavedash username until you choose a name, and the address of your Wavedash picture, shown beside your place. Your Wavedash friends list is read to show the day among friends, and is not stored.</li>
+        <li>if you report a name, that you reported it.</li>
+      </ul>
+      <p>The run you send is replayed to check its score and then dropped. Turn <em>Post my Lodge runs</em> off and nothing more is sent. <em>Leave the standings</em> deletes your player and every run of theirs at once.</p>
+
+      <h2>Anonymous play counts</h2>
+      <p>To learn how many people play, how far they get and whether they come back, the game sends a short note to our server when it opens, when a night begins, when a night ends, and when the page goes out of sight. Each note says only:</p>
+      <ul>
+        <li>what happened, and whether it was on the web or Wavedash;</li>
+        <li>the place and difficulty of the night, how it ended, how many boards it reached and how long it took;</li>
+        <li>how many nights this save has finished, and how many days since it was last played;</li>
+        <li>how long the page was in view;</li>
+        <li>the version of the game, and the country the note came from, which Cloudflare works out from your connection.</li>
+      </ul>
+      <p>A note carries no id, no name, no account and nothing that ties two notes to the same person or device, and nothing is stored on your device to make that possible. Your IP address is not kept with it. The notes are counted in Cloudflare's Analytics Engine and deleted after three months.</p>
+      <p>If your browser sends <a href="https://globalprivacycontrol.org/">Global Privacy Control</a> or Do Not Track, no notes are sent at all.</p>
+
+      <h2>Who handles it</h2>
+      <ul>
+        <li><strong>Cloudflare</strong> hosts the game and our server. Like any host it sees your IP address to answer each request, and the server's logs are kept for a few days so errors can be found.</li>
+        <li><strong>Wavedash</strong>, if you play there, runs its own accounts, cloud saves, stats and leaderboards under <a href="https://wavedash.com/">its own privacy terms</a>.</li>
+      </ul>
+      <p>Nothing is sold, shared for advertising, or used to build a profile of you.</p>
+
+      <p><a href="/">Back to the game</a></p>
+    </main>
+  </body>
+</html>

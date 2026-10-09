@@ -24,6 +24,7 @@
     "api:dev": "wrangler d1 migrations apply dead-runner --local -c wrangler.api.jsonc && wrangler dev -c wrangler.api.jsonc --port 8787",
     "api:smoke": "wrangler d1 execute dead-runner --local -c wrangler.api.jsonc --command \"DELETE FROM players\" && node scripts/api-smoke.ts",
     "api:deploy": "wrangler d1 migrations apply dead-runner --remote -c wrangler.api.jsonc && wrangler deploy -c wrangler.api.jsonc",
+    "analytics": "node scripts/analytics.ts",
     "kit": "node scripts/kit.mjs",
     "studio": "node scripts/studio.mjs",
     "icons": "node scripts/icons.mjs",

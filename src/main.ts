@@ -26,6 +26,7 @@ import { Sim } from './sim/sim.ts';
 import { autopilot } from './sim/autopilot.ts';
 import { Recorder, encodeFrames, logOf, rebuild } from './sim/replay.ts';
 import { createStandings, type Placed } from './app/standings.ts';
+import { createAnalytics } from './app/analytics.ts';
 import type { Ledger, SimInput } from './sim/types.ts';
 import { approach, clamp, smoothstep } from './math.ts';
 import { createStage, type Stage, tierFor } from './render/stage.ts';
@@ -121,6 +122,9 @@ else if (P.free) sandbox(load(false));
 claimTab(() => { onElsewhere(); });
 if (host.on) watchCloud(host);
 let profile = load();
+/** when the disk last took the save, before this session writes it: how long
+ *  the player was away, for the `open` event */
+const savedBefore = profile.savedAt;
 // The profile's `full` is the store's cached answer, re-said at every boot and
 // written only when it changed. Everything downstream reads the profile.
 const store = webStore(P.free);
@@ -142,6 +146,14 @@ const standings = createStandings(
       mirror: (score, wave, day) => void host.score(LODGE, score, { day, wave }),
     }
     : null,
+);
+/** the game's anonymous events, to the same server; off with the standings
+ *  off, in a sealed session, or where the browser opts its player out */
+const analytics = createAnalytics(
+  (import.meta.env.VITE_STANDINGS as string | undefined) || null,
+  isSandboxed(),
+  host.on ? 'wavedash' : 'web',
+  () => profile.stats.nights,
 );
 /** where the last Lodge run is landing on the day's standings */
 let placing: Promise<Placed> | null = null;
@@ -266,6 +278,7 @@ function bankNight(): void {
   const folded = recordNight(profile, run);
   news = newsOf(profile, folded.profile, run);
   profile = folded.profile;
+  analytics.say('end', { place: run.place, tier: run.tier, outcome: run.outcome === 'running' ? '' : run.outcome, boards: run.path.length, wave: run.wave, seconds: run.totals.ticks / CONFIG.sim.hz });
   unlocked = folded.opened;
   // a place (not a Dread rung) is brought into the middle of Tonight's deck
   reveal = folded.opened.find((o) => o.tier === undefined && o.dread === undefined)?.place ?? reveal;
@@ -601,6 +614,7 @@ function newRun(viaLoadout = false, place?: SceneKind, tier?: Tier, redraw = tru
   // a leg of a walk has begun the moment it is made: its scrap is already
   // out of the balance, so it must be written down
   begun = !viaLoadout || walk !== undefined;
+  if (begun) analytics.say('night', { place: run.place, tier: run.tier });
   unlocked = [];
   seenDone = takeable(profile);
   boardDone = [];
@@ -749,6 +763,7 @@ function loadoutScreen(mode: LoadoutMode, scrapAt = profile.scrap): Screen {
       // wounds, a mark) reaches it and the rig. The night begins here.
       openSim(false);
       dressBearer();
+      if (!begun) analytics.say('night', { place: run.place, tier: run.tier });
       begun = true;
       persist();
       shell.clear();
@@ -1218,6 +1233,7 @@ else screens.show('title', view0());
 // the game is up: a host lifts its loading screen now, not a frame sooner
 host.presence('At the title');
 host.ready();
+analytics.open(savedBefore > 0 ? dayIndex() - dayIndex(new Date(savedBefore)) : -1);
 
 // ── debug handle: the harnesses drive the game through this ─────────────────
 // Dev server only (`import.meta.env.DEV` folds it out of the bundle): shipped,

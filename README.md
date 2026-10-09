@@ -1,6 +1,7 @@
 # Zombie Breakout
 
-**Live at [breakout.dhin.dev](https://breakout.dhin.dev).**
+**Live at [breakout.dhin.dev](https://breakout.dhin.dev).** What it keeps
+about you: [privacy](https://breakout.dhin.dev/privacy).
 [![Deploy](https://github.com/0Dhin/dead-runner/actions/workflows/deploy.yml/badge.svg)](https://github.com/0Dhin/dead-runner/actions/workflows/deploy.yml)
 
 A touch-first breakout game in a shallow 3D zombie diorama, played with the

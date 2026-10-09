@@ -59,8 +59,16 @@
     { "name": "JOIN", "namespace_id": "70501", "simple": { "limit": 5, "period": 60 } },
     { "name": "WRITE", "namespace_id": "70502", "simple": { "limit": 20, "period": 60 } },
     { "name": "RUNS", "namespace_id": "70503", "simple": { "limit": 30, "period": 60 } },
-    { "name": "READ", "namespace_id": "70504", "simple": { "limit": 120, "period": 60 } }
+    { "name": "READ", "namespace_id": "70504", "simple": { "limit": 120, "period": 60 } },
+    // the game's anonymous events, per IP: a session sends a handful, so this
+    // is room for a household behind one address and no more
+    { "name": "EVENTS", "namespace_id": "70505", "simple": { "limit": 60, "period": 60 } }
   ],
+
+  // THE GAME'S ANONYMOUS EVENTS (`api/events.ts`, docs/systems/analytics.md):
+  // a dataset is made by its first write, keeps three months, and is read
+  // through the account's SQL API by `npm run analytics`
+  "analytics_engine_datasets": [{ "binding": "ANALYTICS", "dataset": "dead_runner_events" }],
 
   "limits": { "cpu_ms": 30000 },
 

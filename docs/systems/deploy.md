@@ -2,8 +2,8 @@
 kind: system
 title: Deploy — three Workers, two domains that are ours, one pipeline
 status: current
-updated: 2026-10-07
-verified: b00372b1b0
+updated: 2026-10-09
+verified: 4707378247
 source:
   - wrangler.jsonc
   - wrangler.redirect.jsonc
@@ -28,7 +28,7 @@ beside it on the same Cloudflare account (which is not the GitHub account,
 |---|---|---|---|---|
 | `dead-runner` | `wrangler.jsonc` | `breakout.dhin.dev` | assets from `./dist`, `not_found_handling: single-page-application` | `npm run deploy`, and CI on every push to `main` |
 | `dead-runner-redirect` | `wrangler.redirect.jsonc` | `runner.dhin.dev` | a 301 to breakout with the path AND the query carried over | `npm run deploy:redirect`, by hand |
-| `dead-runner-api` | `wrangler.api.jsonc` | `breakout-api.dhin.dev` | `api/worker.ts` on D1 `dead-runner` | `npm run api:deploy` (migrations, then the Worker), by hand |
+| `dead-runner-api` | `wrangler.api.jsonc` | `breakout-api.dhin.dev` | `api/worker.ts` on D1 `dead-runner`, writing the Analytics Engine dataset `dead_runner_events` | `npm run api:deploy` (migrations, then the Worker), by hand |
 
 - **The redirect is JavaScript**, not TypeScript: a Worker is neither the
   DOM project nor the node one, and ten lines with no imports do not earn a
@@ -37,8 +37,10 @@ beside it on the same Cloudflare account (which is not the GitHub account,
   and the Free plan allows ten milliseconds a request (`limits.cpu_ms` is
   refused on Free). One address (`workers_dev` and `preview_urls` off),
   logs kept, Smart Placement beside the database, plain http refused. Its
-  rate-limit namespaces (70501–70504) are the ACCOUNT's, shared by any
-  Worker naming the same number.
+  rate-limit namespaces (70501–70505) are the ACCOUNT's, shared by any
+  Worker naming the same number. The game's anonymous events go to an
+  Analytics Engine dataset made by its first write, read with a token of
+  their own ([analytics](analytics.md)).
 - **The build names the server**: `.env.production` sets `VITE_STANDINGS`
   for a production build only, so the dev server and every harness have no
   standings unless it is set by hand.
@@ -99,5 +101,5 @@ breath as the push**; check 3 makes a forgotten one a red mark
 
 - Decisions: rejected — [Workers Builds, wrangler-action](../decisions/2026-09-13-the-deploy-runs-from-the-repo.md) ·
   [a second custom domain on the site, a Cloudflare redirect rule, the redirect in the pipeline](../decisions/2026-09-21-the-redirect-is-a-second-worker.md)
-- Systems: [standings](standings.md)
+- Systems: [standings](standings.md) · [analytics](analytics.md)
 - Log: [lessons](../log/lessons.md)

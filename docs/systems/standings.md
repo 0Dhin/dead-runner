@@ -2,8 +2,8 @@
 kind: system
 title: The standings
 status: current
-updated: 2026-10-07
-verified: 1b3f6dc4df
+updated: 2026-10-09
+verified: 6353ee1cef
 source:
   - api/jwt.ts
   - src/meta/lodge.ts
@@ -39,7 +39,8 @@ alone), so no harness sees a network.
 - **A run says which sim played it** (`SIM_VERSION`): the server refuses
   another version's, and `/v1/health` answers the version it replays on,
   which CI holds to the game it just shipped ([deploy](deploy.md)).
-- **The server** (`api/worker.ts`): players, runs, a day, reports, health.
+- **The server** (`api/worker.ts`): players, runs, a day, reports, health,
+  and the game's anonymous events, which are nobody's ([analytics](analytics.md)).
   Plain http is refused, a body is abandoned past 512 KB, and the rate
   limits run before a replay is spent. A resend is answered from the first
   without a replay; a run is written in ONE transaction; a rank is counted
@@ -115,6 +116,6 @@ the log is replayed and dropped; a day read is not cached at the edge.
 - Decisions: [a score is what its replay reached](../decisions/2026-09-23-a-score-is-what-its-replay-reached.md) ·
   [the board is the day's](../decisions/2026-09-22-a-siege-is-a-sitting.md) ·
   rejected: [a leaderboard per level](../decisions/2026-09-23-a-leaderboard-per-level.md)
-- Systems: [the host](host-wavedash.md) · [deploy](deploy.md)
+- Systems: [the host](host-wavedash.md) · [deploy](deploy.md) · [analytics](analytics.md)
 - Log: [standings](../log/2026-09-23-standings.md)
 - Screens: [standings](../screens/standings.md) · [account](../screens/account.md) · [tonight](../screens/tonight.md)

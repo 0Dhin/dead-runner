@@ -40,6 +40,8 @@ and the argument is a [decision](docs/decisions/).
     sound rendered and measured; `npm run kit`, `npm run logo`,
     `npm run icons`, `npm run lift`.
   - `npm run api:dev` / `api:smoke` / `api:deploy` — the standings' Worker.
+    `npm run analytics` — the live game's anonymous events, read back
+    (needs an Account Analytics Read token).
   - `npm run wavedash:dev` — the built game under Wavedash's sandbox; needs
     the CLI signed in ([host](docs/systems/host-wavedash.md)).
     `npm run wavedash:setup` — the host's stats and feats from the tables;
@@ -179,6 +181,9 @@ the reason.
   server answers a host's build frames; the host's board hears the
   replay's score and never the client's; a stat is derived like a contract
   and a feat is the host's to unlock ([host](docs/systems/host-wavedash.md)).
+- Analytics are anonymous events through the standings' server: no id, no
+  cookie, nothing kept on the device, none under GPC or Do Not Track, and
+  `public/privacy.html` says what is sent ([analytics](docs/systems/analytics.md)).
 
 ## Style
 
