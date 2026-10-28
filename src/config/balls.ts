@@ -271,4 +271,14 @@ export const BALL_FX = {
   /** a cut's sidespin: `spin` turns a second about the upright at a full
    *  swing, bleeding off at `ease` 1/s — the seam says which way it went */
   cut: { spin: 5, ease: 1.1 },
+  /** the throw's guide (`render/aim.ts`): while a ball waits on a row that
+   *  draws it (`PaddleDef.guide`), beads of the ball's light along the sim's
+   *  own path (`sim/aim.ts`) — up to `turns` rebounds inside `reach` units
+   *  up the lane and `tail` units past the last, ending on the first body
+   *  in it. A bead every `gap` units, `size` × the ball's radius, its
+   *  glow lifted `core` of the way to white, drifting out along the path at
+   *  `march` u/s; `bright` at the hands down to `far` of it at the reach, a
+   *  turn's corner (a rebound, a door's mouths) marked `turn` × as big, the
+   *  whole in over `fadeIn` s. `beads` is the pool, every waiting ball's path together. */
+  guide: { reach: 11, turns: 1, tail: 2.4, gap: 0.45, size: 1, core: 0.35, march: 0.9, bright: 1.2, far: 0.3, turn: 1.8, fadeIn: 0.2, beads: 96 },
 };

@@ -68,6 +68,9 @@ export interface PaddleDef extends Earned {
   /** a shield that is a light, in its rim colour (`SceneLight.glows`); kept
    *  under the ball's brightness */
   glow?: { reach: number; height: number; gain: number; pool: number; poolGain: number };
+  /** a waiting ball shows where a tap throws it (`BALL_FX.guide`): a row
+   *  whose hold hides the offset the throw is decided by. Drawn, never felt */
+  guide?: boolean;
 }
 
 export type CatchFx = 'ring' | 'sparks' | 'dust' | 'splinters';
@@ -600,6 +603,8 @@ export const PADDLES: Record<PaddleKind, PaddleDef> = {
     // 1.1 wide clears the two bare-handed boards (docs/measurements/hands.md)
     w: 1.1, h: 0.34, maxAngle: 58 * DEG, gain: 0.2, slide: 1.6, contact: 0, sticky: true, weight: 0.8,
     pips: 0,
+    // the ball is held up over the head, so the catch's offset is not seen
+    guide: true,
     body: 0xd9b58f, edge: 0xf2d9bd,
     build: { height: 0.5, handles: { spread: 0.2, height: 0.5 }, rim: 'strip', caps: false, finish: 'soft', react: { kind: 'still' }, parts: [] },
     voice: { catch: 'catchHands', hold: 'holdHands' },
