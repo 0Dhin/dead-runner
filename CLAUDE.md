@@ -51,6 +51,23 @@ and the argument is a [decision](docs/decisions/).
   as it is read, and a shaped run banks nothing
   ([params-and-dev](docs/systems/params-and-dev.md)).
 
+## Verify your own change
+
+Not an override of [Working light](#working-light): unless the user asks, a
+small change still runs only `npm run typecheck`. This is what to reach for
+when a change needs proving, and `npm run check` is before a ship.
+
+- **The sim** (`src/sim`, or a table it reads): `npm test`, whose
+  `SIM_VERSION` fingerprint fails until the bump; `npm run engines`; and
+  `npm run levels` when it plays differently.
+- **The picture**: `npm run shots -- --only <cases>`; anything about time
+  passing, `node scripts/smoke.mjs`.
+- **Balance and tuning**: `npm run levels`, `npm run counters` and
+  `npm run economy` — read the totals.
+- **The API** (`api/`): `npm run api:dev`, then `npm run api:smoke`.
+- **The docs**: `npm run docs:check`; read each note it names, make it true,
+  then `node scripts/docs.ts --verify <note>`.
+
 ## Invariants
 
 One line each; the system note has the whole rule and the decision note
@@ -185,6 +202,22 @@ the reason.
   server answers a host's build frames; the host's board hears the
   replay's score and never the client's; a stat is derived like a contract
   and a feat is the host's to unlock ([host](docs/systems/host-wavedash.md)).
+
+## Branches, deploy and machines
+
+- Feature work is a branch and a pull request into `dev`, and nothing
+  merges without Zero's go.
+- `dev` deploys to breakout.dhin.dev on the push (`deploy.yml`); `main`
+  uploads an unpublished Wavedash build that Zero publishes by hand after a
+  playtest ([deploy](docs/systems/deploy.md)).
+- A pull request's check is `.github/workflows/pr.yml`'s `check` job, from
+  PR #8; until #8 merges a pull request runs none: run `npm run check`.
+- **void**, Zero's GPU machine: `/home/dn/Projects/dead-runners`. The
+  instruments that drive a browser (shots, smoke, studio, kit) want its GPU.
+- **The agents' box**, no GPU: `/workspace/studio/dead-runner`. There run
+  them `--headless`, `ZB_CHROME` (or shots' `--chrome`) naming a script that
+  starts Playwright's Chromium with `--use-angle=swiftshader
+  --enable-unsafe-swiftshader`; slower, and shots' `gpu:` line names SwiftShader.
 
 ## Style
 
