@@ -33,7 +33,7 @@ player begins with them. Ten shields and the hands.
   and at most one verb; its two colours (`body`, and the rim's `edge`,
   which no two rows share); a `build`, a `voice` and an `fx`, which are
   [the bearer rig's](render-bearer.md) and [the audio's](audio.md), and
-  `guide`, whether a waiting ball shows where a tap throws it
+  `guide`, whether a ball it caught shows where a tap throws it
   ([ball and vfx](render-ball-and-vfx.md)). The build is the object
   itself: its outline, how it answers a catch and how it wears as the pips
   go, all drawn and none of it felt.
@@ -92,7 +92,7 @@ in the hash.
 sticky, and `pips` 0 — every body through costs a life. A ball they hold is
 drawn up over the head, where the catch's offset that decides the throw is
 never seen, so hands are the one row that draws where a tap throws it
-(`guide`, [the decision](../decisions/2026-10-27-bare-hands-show-the-throw.md)).
+(`guide`, [the decision](../decisions/2026-10-27-the-guide-trails-off-and-a-serve-is-a-surprise.md)).
 Never lost, never in the day's kit, no marks, no portrait. The Cordon is a
 find handed to a bare bearer at the first shelter, and a night that ends
 early loses the shield to the fallen ([stash and fallen](stash-and-fallen.md)).
