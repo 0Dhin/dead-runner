@@ -2,7 +2,7 @@
 kind: log
 title: Lessons — how this repo learned to work
 status: current
-updated: 2026-09-26
+updated: 2026-10-27
 date: 2026-09-24
 source:
   - scripts/lib/server.mjs
@@ -127,6 +127,12 @@ number a [measurement](../measurements/), a choice a [decision](../decisions/).
 
 ## The code
 
+- **A share of a turn is all of it or none at a half-turn** (10-27): read
+  the short way round, a turn flips its axis at 180°, and a share `s` of
+  it lands 2π(1 − s) away on the other side. A cap tuned to top out at
+  0.95 popped both shoulders 18° whenever bare hands swayed across it. A
+  turn's angle hides the flip (179° is 179° either way): measure the turn
+  between two frames as drawn (`test/held.ts`), never the angle.
 - **Pick a part by its index, never by where arithmetic put it** (09-26):
   a gate's ninth bar sits at 0.39999999999999991, so `x === 0.4` never
   matched, and its bent replacement drew beside it. Only a still of the
