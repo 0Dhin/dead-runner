@@ -175,8 +175,9 @@ the reason.
 - `npm run deploy` is assets-only on Cloudflare; the redirect and the API
   are two more Workers, shipped by hand; never claim `dhin.dev`; verify by
   content type and retry; `dev` ships the site and `main` an unpublished
-  Wavedash build, and publishing is by hand; a bumped `SIM_VERSION` lands
-  on both together, with `api:deploy` in the same breath.
+  Wavedash build, and publishing is by hand; the API follows `main`: a
+  bumped `SIM_VERSION` ships with `api:deploy` when it reaches `main`, and
+  until then the test site's runs get 409, which is accepted.
 - The game runs under a host or as its own page, and only `src/app/host.ts`
   knows which; a host's loading screen lifts on `ready`; the standings'
   server answers a host's build frames; the host's board hears the

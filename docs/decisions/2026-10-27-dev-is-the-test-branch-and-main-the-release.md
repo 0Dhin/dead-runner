@@ -1,11 +1,11 @@
 ---
 kind: decision
 title: dev is the test branch and ships the site; main is the release and pushes a Wavedash build
-status: accepted
+status: superseded
 updated: 2026-10-27
 decided: 2026-10-27
 supersedes:
-superseded-by:
+superseded-by: 2026-10-27-the-standings-server-follows-main.md
 source:
   - .github/workflows/deploy.yml
   - src/sim/version.ts

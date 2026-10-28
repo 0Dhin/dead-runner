@@ -3,7 +3,7 @@ kind: system
 title: Deploy — three Workers, two domains that are ours, one pipeline
 status: current
 updated: 2026-10-27
-verified: c346ae74b6
+verified: c3eaff3277
 source:
   - wrangler.jsonc
   - wrangler.redirect.jsonc
@@ -61,7 +61,8 @@ a dashboard trip.
 ## The pipeline (`.github/workflows/deploy.yml`)
 
 `dev` is the test branch and ships the site; `main` is the release and
-ships a Wavedash build ([decision](../decisions/2026-10-27-dev-is-the-test-branch-and-main-the-release.md)).
+ships a Wavedash build, and the standings' server follows it
+([decision](../decisions/2026-10-27-the-standings-server-follows-main.md)).
 One job, its steps gated on the branch; a run on any other ref skips it.
 One concurrency group per branch, the later push cancelling the earlier.
 Both start the same way: `npm ci`, then THE GATE — `npm run check`, the
@@ -69,14 +70,18 @@ same command as locally — whose `dist/` is what either ships.
 
 **On `dev`, the site.** A missing `CLOUDFLARE_API_TOKEN` FAILS the run
 rather than skipping it. Then `wrangler deploy` and three checks, each in a
-retry loop because the edge is eventually consistent:
+retry loop because the edge is eventually consistent; the first two FAIL
+the run, the third only WARNS:
 
 1. The live site serves THIS build's bundle, by filename AND content-type,
    with a negative control — the SPA fallback answers 200 `text/html` for
    anything ([decision](../decisions/2026-09-13-the-deploy-runs-from-the-repo.md)).
 2. `runner.dhin.dev` still 301s with the query intact — nothing else ever
    looks at it.
-3. `breakout-api.dhin.dev/v1/health` answers the game's `SIM_VERSION`.
+3. `breakout-api.dhin.dev/v1/health` answers the game's `SIM_VERSION`. On
+   dev a mismatch, or no answer, is a warning with both sims and the
+   reason: the server follows main ([below](#sim_version-and-the-server)),
+   so the test site's runs are refused and that is accepted.
 
 **On `main`, the Wavedash build.** The same `dist/` is pushed to Wavedash
 as a numbered, immutable build, in two steps as Wavedash's own CI guide
@@ -86,34 +91,39 @@ is a hand step, `wavedash publish <id> --yes`, which CI never runs, so a
 push never changes what players there see. The push WARNS and skips where
 `WAVEDASH_TOKEN` or `wavedash.toml` is missing, and the message says
 nothing was pushed; with both there, a failed push is a red mark like any
-other. After a push, check 3 as on dev: a build the server does not replay
-must not be published until `npm run api:deploy` serves its sim. Main
-needs no Cloudflare secret.
+other. After a push, check 3 as on dev but FATAL: a build the server does
+not replay must not be published until `npm run api:deploy` serves its
+sim. Main needs no Cloudflare secret.
 
 **On both, Discord** is told what landed, and on `main` the build id and
 the playtest link. Dev's outcomes are three: deployed; deployed but the
-pipeline failed after it; not deployed. Main's are the same three for the
-push — pushed (not published); pushed but a check after it failed, so not
-to publish; nothing pushed — and a fourth, the gate passed and Wavedash is
-not set up. Commit text and the CLI's text reach the shell as environment,
-never `${{ }}`.
+pipeline failed after it; not deployed. A standings warning is none of
+them: the title and the teal stay "deployed", and a **Standings** field
+gives the server's sim, the build's and why. Main's are the same three for
+the push — pushed (not published); pushed but a check after it failed, so
+not to publish; nothing pushed — and a fourth, the gate passed and Wavedash
+is not set up. Commit text and the CLI's text reach the shell as
+environment, never `${{ }}`.
 
 ## `SIM_VERSION` and the server
 
-The server refuses a run from any other version, so a change that makes
-the sim play differently bumps `SIM_VERSION`, records the fingerprint in
-`test/version.test.ts`, and ships with **`npm run api:deploy` in the same
-breath as the push**; check 3 makes a forgotten one a red mark
+The server refuses a run from any other version (409 `version`), so a
+change that makes the sim play differently bumps `SIM_VERSION` and records
+the fingerprint in `test/version.test.ts`
 ([decision](../decisions/2026-09-23-a-score-is-what-its-replay-reached.md)).
-The one server takes the site's runs and the Wavedash build's, so a bump
-lands on dev and main together
-([decision](../decisions/2026-10-27-dev-is-the-test-branch-and-main-the-release.md)).
+The one server takes the site's runs and the Wavedash build's, and it
+**follows `main`** ([decision](../decisions/2026-10-27-the-standings-server-follows-main.md)):
+the bump ships with **`npm run api:deploy` in the same breath as the push
+to `main`**, never from `dev`, and the build main pushed is published right
+after it. Check 3 makes a forgotten one a red mark on main. After a bump on
+dev, the test site's runs get 409 until it ships to main plus `api:deploy`,
+and that is accepted; there is no API for dev.
 `npm run api:smoke` is never pointed at the live server
 ([api smoke](../instruments/api-smoke.md)).
 
 ## See also
 
-- Decisions: [dev is the test branch, main the release](../decisions/2026-10-27-dev-is-the-test-branch-and-main-the-release.md) ·
+- Decisions: [dev is the test branch, main the release, the standings follow main](../decisions/2026-10-27-the-standings-server-follows-main.md) ·
   rejected — [Workers Builds, wrangler-action](../decisions/2026-09-13-the-deploy-runs-from-the-repo.md) ·
   [a second custom domain on the site, a Cloudflare redirect rule, the redirect in the pipeline](../decisions/2026-09-21-the-redirect-is-a-second-worker.md)
 - Systems: [standings](standings.md)
