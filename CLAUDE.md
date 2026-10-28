@@ -124,7 +124,9 @@ the reason.
 - The chrome lift never carries the ball through the shield it strikes;
   a catch is staged on the rim, the one part of it this camera sees.
 - A held ball's guide is the sim's own throw and path, never a drawing of
-  one; only bare hands draw it, and only while the board is played.
+  one, and every bead of every frame is on it; only bare hands draw it,
+  only for a ball they caught (a serve is a surprise), and only while the
+  board is played.
 - A lamp is not a GPU light and there will be none; the key has the one
   shadow map; the tone map is neutral, never filmic; no post-processing.
 - The murk is stated up the lane, in two colours; nothing in play is fogged.

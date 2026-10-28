@@ -271,14 +271,35 @@ export const BALL_FX = {
   /** a cut's sidespin: `spin` turns a second about the upright at a full
    *  swing, bleeding off at `ease` 1/s — the seam says which way it went */
   cut: { spin: 5, ease: 1.1 },
-  /** the throw's guide (`render/aim.ts`): while a ball waits on a row that
-   *  draws it (`PaddleDef.guide`), beads of the ball's light along the sim's
-   *  own path (`sim/aim.ts`) — up to `turns` rebounds inside `reach` units
-   *  up the lane and `tail` units past the last, ending on the first body
-   *  in it. A bead every `gap` units, `size` × the ball's radius, its
-   *  glow lifted `core` of the way to white, drifting out along the path at
-   *  `march` u/s; `bright` at the hands down to `far` of it at the reach, a
-   *  turn's corner (a rebound, a door's mouths) marked `turn` × as big, the
-   *  whole in over `fadeIn` s. `beads` is the pool, every waiting ball's path together. */
-  guide: { reach: 11, turns: 1, tail: 2.4, gap: 0.45, size: 1, core: 0.35, march: 0.9, bright: 1.2, far: 0.3, turn: 1.8, fadeIn: 0.2, beads: 96 },
+  /** the throw's guide (`render/aim.ts`): while a ball the hands CAUGHT waits
+   *  on a row that draws it (`PaddleDef.guide`), beads of the ball's light
+   *  along the sim's own path (`sim/aim.ts`) — up to `turns` rebounds inside
+   *  `reach` units up the lane and `tail` units past the last, ending on the
+   *  first body in it. A fresh serve draws none: its angle is the stream's.
+   *  - A bead every `gap` u, drifting out at `march` u/s; none in the first
+   *    `lead` u (the ball's own halo, and the thumb under the hands), in over
+   *    `rampIn` u past it. `size` × the ball's radius and `bright` at the
+   *    start, trailing off to `shrink` and `far` of each over `reach` +
+   *    `tail`. The glow lifted `core` of the way to white, over a soft dark
+   *    rim `shade` deep, so a bead holds on a sunlit floor.
+   *  - A turn's corner (a rebound, a door's mouths) is a GLINT: a soft light
+   *    `size` × a bead and `bright`, a pinpoint `pin` × a bead, flaring by
+   *    `ping` as a bead drifts through it; the beads within `clear` u of it
+   *    dip to `dip`, so the corner is a point of light and not a hard V.
+   *  - Each ball's path fades in over `fadeIn` s from its catch and unrolls
+   *    from the hands at `unroll` u/s: whole by (`reach` + `tail`) / `unroll`
+   *    s. A path that grows grows at that pace; one cut short is cut at once.
+   *  - The bar swung at `calm.fast` u/s dims it to `calm.dim` and thins it
+   *    to `calm.thin` (none under `PADDLE.swing.still`), easing in at
+   *    `calm.drop` 1/s and back at `calm.settle` 1/s.
+   *  `beads` is the pool, every waiting ball's path together. */
+  guide: {
+    reach: 11, turns: 1, tail: 2.4,
+    gap: 0.62, march: 0.5, lead: 0.7, rampIn: 0.9,
+    size: 0.95, shrink: 0.55, bright: 1.1, far: 0.18, core: 0.5, shade: 0.5,
+    glint: { size: 3.2, bright: 0.32, pin: 1.3, ping: 0.7, clear: 0.7, dip: 0.2 },
+    fadeIn: 0.16, unroll: 64,
+    calm: { fast: 14, dim: 0.6, thin: 0.85, drop: 18, settle: 10 },
+    beads: 96,
+  },
 };

@@ -3,7 +3,7 @@ kind: instrument
 title: shots — the game photographed at pinned moments, on a real GPU
 status: current
 updated: 2026-10-27
-verified: 87b5e14eb6
+verified: 937a458172
 command: npm run shots
 source:
   - scripts/shots.mjs
@@ -47,9 +47,10 @@ kit and siege and the title's eye field; a fade or a countdown still moves.
 - SIGHT: the ball parked on every side of every hazard, its brightest pixel
   read — it must never vanish behind one.
 - LOGO_FITS: the wordmark against its column.
-- GUIDE: the throw's guide drawn while bare hands hold the ball — caught,
-  held off the wall, held at a body — and none with a shield (the `guide`
-  cases; [ball and vfx](../systems/render-ball-and-vfx.md)).
+- GUIDE: the throw's guide drawn while bare hands hold a ball they caught
+  — caught, held off the wall, held at a body, at noon on the car park —
+  and none on a fresh serve or with a shield (the `guide` cases;
+  [ball and vfx](../systems/render-ball-and-vfx.md)).
 
 Everything else in the PNGs is for an eye; the night's luma is read off the
 crops ([night luma](../measurements/night-luma.md)).

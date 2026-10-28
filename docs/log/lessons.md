@@ -111,6 +111,15 @@ number a [measurement](../measurements/), a choice a [decision](../decisions/).
   the frames of one it cannot see, so a board on the autopilot barely moves
   and its result card lands only as screenshots force frames. Step it with
   `__zb.step` and let the card land.
+- **A Relief night hands the shield over in real time** (10-27): a still
+  staged by hand drew the unit at the shield, no ball in its hands, whenever
+  the page sat a second before the frame loop stopped. Stop the loop and
+  say `__zb.view.drive(false)` first.
+- **Allocation is the inliner's to give** (10-27): the same frame boxed
+  nothing or a hundred bytes as code around it moved what fit TurboFan's
+  budget, since a number handed to a call left standing is a new heap
+  number. Measure each case in its own process, and never swap a method
+  mid-run: its caller deopts.
 
 ## The deploy
 

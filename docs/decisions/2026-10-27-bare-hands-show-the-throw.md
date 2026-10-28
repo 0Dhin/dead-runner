@@ -1,11 +1,11 @@
 ---
 kind: decision
 title: Bare hands show where a tap throws the ball, off the sim's own path
-status: accepted
+status: superseded
 updated: 2026-10-27
 decided: 2026-10-27
 supersedes:
-superseded-by:
+superseded-by: 2026-10-27-the-guide-trails-off-and-a-serve-is-a-surprise.md
 source:
   - src/sim/throw.ts
   - src/sim/aim.ts
