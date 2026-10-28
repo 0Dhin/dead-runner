@@ -1,0 +1,51 @@
+# The gate alone, on a pull request into dev or main, so the pull request
+# shows it before the merge and not only on the push after it. It is the
+# same `npm run check` as deploy.yml's gate and as locally.
+#
+# It never ships and never writes: no secret is named, nothing is deployed
+# or pushed to Wavedash, Discord is not told, and the token can only read.
+# A pull request from a fork gets a read-only token and no secrets anyway;
+# this needs neither, so one from a fork runs the same.
+#
+# It does NOT replace deploy.yml's gate, which runs on every push to dev or
+# main, a merge or not, and builds the dist/ that ships. Why a file of its
+# own and not a trigger on deploy.yml:
+# docs/decisions/2026-10-28-a-pull-request-runs-the-gate.md
+name: Check
+
+on:
+  pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+# A newer push to a pull request's branch cancels the run for the older one,
+# which nobody will read. The base is in the key so one branch opened into
+# both dev and main keeps both runs. Concurrency groups are the repository's
+# across every workflow, so `check-` keeps these apart from deploy.yml's.
+concurrency:
+  group: check-${{ github.head_ref }}-${{ github.base_ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # These steps are deploy.yml's up to its gate, and stay so: a pull
+    # request's green has to mean what the push's will.
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # nothing here pushes, so the token is not left in .git/config
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck, test and build
+        run: npm run check

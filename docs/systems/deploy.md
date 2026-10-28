@@ -2,8 +2,8 @@
 kind: system
 title: Deploy — three Workers, two domains that are ours, one pipeline
 status: current
-updated: 2026-10-27
-verified: c3eaff3277
+updated: 2026-10-28
+verified: 0173d98e5f
 source:
   - wrangler.jsonc
   - wrangler.redirect.jsonc
@@ -13,6 +13,7 @@ source:
   - api/migrations/0002_runs_and_boards.sql
   - api/migrations/0003_hosts.sql
   - .github/workflows/deploy.yml
+  - .github/workflows/pr.yml
   - .env.production
   - src/sim/version.ts
 ---
@@ -105,6 +106,12 @@ not to publish; nothing pushed — and a fourth, the gate passed and Wavedash
 is not set up. Commit text and the CLI's text reach the shell as
 environment, never `${{ }}`.
 
+**On a pull request into either, the gate alone** (`.github/workflows/pr.yml`):
+`npm ci` and `npm run check` on a read-only token with no secret, so the
+pull request shows the gate before the merge; a newer push to its branch
+cancels the older run. It ships and tells nothing: `deploy.yml` runs the
+gate again on the push and stays the one that ships ([decision](../decisions/2026-10-28-a-pull-request-runs-the-gate.md)).
+
 ## `SIM_VERSION` and the server
 
 The server refuses a run from any other version (409 `version`), so a
@@ -124,6 +131,7 @@ and that is accepted; there is no API for dev.
 ## See also
 
 - Decisions: [dev is the test branch, main the release, the standings follow main](../decisions/2026-10-27-the-standings-server-follows-main.md) ·
+  [a pull request runs the gate](../decisions/2026-10-28-a-pull-request-runs-the-gate.md) ·
   rejected — [Workers Builds, wrangler-action](../decisions/2026-09-13-the-deploy-runs-from-the-repo.md) ·
   [a second custom domain on the site, a Cloudflare redirect rule, the redirect in the pipeline](../decisions/2026-09-21-the-redirect-is-a-second-worker.md)
 - Systems: [standings](standings.md)
