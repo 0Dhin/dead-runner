@@ -2,7 +2,7 @@
 kind: system
 title: The bearer — the paddle rig
 status: current
-updated: 2026-10-07
+updated: 2026-10-27
 verified: 88f6f4e105
 source:
   - src/render/paddle.ts
@@ -257,6 +257,11 @@ takes a light of its own at night.
   eased and solved frame by frame as the rig does, rises before him, more
   forward than out the side where it is level, and comes down the same
   way, no part of the arm ever behind him (`test/manner.test.ts`).
+- Bare hands holding the ball while the thumb walks, strafes and reverses,
+  posed by the frame loop's own accumulator and alpha at 30, 60 and 144 Hz
+  (`test/held.ts`): no shoulder cap or arm top turns further in a frame
+  than the arm it rides ([the caps](render-bodies.md)), and the hands keep
+  to the ball as smoothly at 144 Hz as at 30 (`test/held.test.ts`).
 
 ## See also
 

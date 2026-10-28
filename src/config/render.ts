@@ -426,12 +426,13 @@ export const RENDER = {
      *  square; `overlap` how far past an ankle or a wrist the foot and hand
      *  reach into the limb, metres at scale 1; `follow` the share of an arm's
      *  turn its shoulder cap takes while the arm swings low, and past
-     *  `raise.from` (radians of the arm's turn off rest) the cap takes
-     *  `raise.gain` more of each radian the arm turns, until it rides the
-     *  arm whole — a cap left at half the turn of an arm raised over the
-     *  head juts out beside the chest and reads as a second arm, and a cap
-     *  that catches up faster than the arm turns flicks. */
-    joints: { weld: 1, round: { cloth: 0.45, skin: 0.6 }, overlap: 0.012, follow: 0.45, raise: { from: 60 * DEG, gain: 0.75 } },
+     *  `raise.from` (radians of the arm's turn off rest) the cap takes a
+     *  fixed share more of each radian the arm turns, just enough to ride
+     *  the arm whole at a half-turn (`capShare`) — a cap left at half the
+     *  turn of an arm raised over the head juts out beside the chest and
+     *  reads as a second arm, a cap that catches up faster than the arm
+     *  turns flicks, and one short of whole at a half-turn flips across it. */
+    joints: { weld: 1, round: { cloth: 0.45, skin: 0.6 }, overlap: 0.012, follow: 0.45, raise: { from: 60 * DEG } },
     /** The horde's face (`render/puppet.ts`): the mouth glows `mouth` of the
      *  eyes' colour; a body's eyes are mismatched by up to `mismatch` (one
      *  bigger, one smaller) and pop by `pop` as it lunges; the jaw hangs open

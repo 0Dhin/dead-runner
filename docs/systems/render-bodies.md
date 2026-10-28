@@ -2,8 +2,8 @@
 kind: system
 title: Bodies — the puppets
 status: current
-updated: 2026-10-07
-verified: b668d74edd
+updated: 2026-10-27
+verified: fa87740dc3
 source:
   - src/render/body.ts
   - src/render/puppet.ts
@@ -87,12 +87,18 @@ that limbs, looks or sprawls exist; nothing here writes back.
 - **The caps follow** (`BoneDef.follow`, `FOLLOWS`, `capShare`): a shoulder
   cap takes `joints.follow` of its arm's turn about the shared pivot, after
   FK, so a reach lifts the shoulder with the arm — and past `joints.raise`
-  `gain` more of each radian, until a deltoid rides an arm held over the
-  head rather than jutting out beside the chest as a second arm. The share
-  climbs with the angle and never jumps, so the cap turns no faster than
-  its arm: a share that caught up inside a window flicked the shoulders as
-  bare hands threw the ball up in a tenth of a second. A lost arm's stump
-  keeps still.
+  a fixed share more of each radian, so a deltoid rides an arm held over
+  the head rather than jutting out beside the chest as a second arm. The
+  share climbs with the angle and never jumps, so past the threshold the
+  cap's turn grows at one steady rate a little over its arm's: a share
+  that caught up inside a window flicked the shoulders as bare hands threw
+  the ball up in a tenth of a second. That rate is derived so the cap takes
+  ALL of the turn at a half-turn: a turn is read the short way round, so
+  its axis flips as an arm held over the head sways across 180°, and only
+  the whole of it lands in the same place either side — a cap short of
+  whole there pops by 2π times what it lacks, in one frame
+  ([decision](../decisions/2026-10-27-a-cap-is-whole-at-a-half-turn.md)).
+  A lost arm's stump keeps still.
   The welds ride the packed block and a thrown part keeps the ones it had.
 - **The round** (`render.character.joints.round`): a cloth or skin box
   shades as the ellipsoid inside it — its normals leaned toward that
@@ -198,7 +204,9 @@ that limbs, looks or sprawls exist; nothing here writes back.
   is laid on is untouched;
   plans name real bones;
   every look's soles at zero; the face rides the head; the masks fit 32
-  bits; the spring hangs plumb; every look and hair colour is rolled.
+  bits; the spring hangs plumb; every look and hair colour is rolled; a
+  cap takes its share of a low swing, past the threshold turns at one
+  rate, and is where it was as its arm crosses a half-turn.
 - `test/corpse.test.ts`: a chain never rises over its clamp.
 - `npm run shots`' grounded check fails a board whose corpses stand too
   tall.

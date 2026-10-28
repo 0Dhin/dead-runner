@@ -627,7 +627,7 @@ describe('the horde\'s faces and wear', () => {
     }
   });
 
-  it('a shoulder cap takes its share of a low swing, and more of a raise, never faster than the arm', () => {
+  it('a shoulder cap takes its share of a low swing, and more of a raise at one steady rate, whole at a half-turn', () => {
     const J = CONFIG.render.character.joints;
     const w = (angle: number): number => Math.cos(angle / 2);
     const capTurn = (angle: number): number => capShare(w(angle)) * angle;
@@ -642,12 +642,32 @@ describe('the horde\'s faces and wear', () => {
       expect(capShare(-w(a))).toBeCloseTo(share, 9);
       last = share;
     }
-    // the cap's own turn grows no faster than `follow + gain` times the arm's
+    // the cap's own turn grows at one rate past the threshold, just fast
+    // enough to be the arm's whole turn at a half-turn
+    const most = J.follow + (1 - J.follow) * Math.PI / (Math.PI - J.raise.from);
     for (let a = 0.05; a < Math.PI; a += 0.05) {
-      const slope = (capTurn(a + 0.01) - capTurn(a)) / 0.01;
-      expect(slope, `at ${a.toFixed(2)} rad`).toBeLessThanOrEqual(J.follow + J.raise.gain + 1e-6);
+      const slope = (capTurn(Math.min(Math.PI, a + 0.01)) - capTurn(a)) / (Math.min(Math.PI, a + 0.01) - a);
+      expect(slope, `at ${a.toFixed(2)} rad`).toBeLessThanOrEqual(most + 1e-6);
     }
+    expect(most).toBeLessThan(1.3);
+    expect(capShare(w(Math.PI))).toBeCloseTo(1, 9);
     // and an arm over the head wears its cap near enough along it
     expect(capTurn(150 * Math.PI / 180)).toBeGreaterThan(130 * Math.PI / 180);
+  });
+
+  it('a shoulder cap is where it was as its arm sways across a half-turn', () => {
+    // a turn read the short way round flips its axis at a half-turn: just short of
+    // it one way is just short of it the other, and the cap's share of each must
+    // land in one place, or both caps pop as bare hands carry the ball over the head
+    const capOf = (q: Quaternion): Quaternion => new Quaternion().slerp(q, capShare(q.w));
+    for (const axis of [new Vector3(1, 0, 0), new Vector3(0, 0, 1), new Vector3(0.6, 0.3, -0.74).normalize()]) {
+      for (const off of [0.002, 0.01, 0.03]) {
+        const before = new Quaternion().setFromAxisAngle(axis, Math.PI - off);
+        const after = new Quaternion().setFromAxisAngle(axis, Math.PI + off);
+        const arm = 2 * Math.acos(Math.min(1, Math.abs(before.dot(after))));
+        const cap = 2 * Math.acos(Math.min(1, Math.abs(capOf(before).dot(capOf(after)))));
+        expect(cap, `${off} rad either side`).toBeLessThanOrEqual(1.3 * arm + 1e-6);
+      }
+    }
   });
 });

@@ -168,17 +168,24 @@ export const B: Record<string, number> = Object.fromEntries(BONE_NAMES.map((n, i
  *  own end turns (`both`, `self`) has no base turn, or its half would twist it. */
 export interface Weld { parent: number; child: number; kind: 'both' | 'parent' | 'self'; parentUp: boolean; childUp: boolean }
 
+/** how much more of each radian past `raise.from` a cap takes: just enough to
+ *  ride its arm whole at a half-turn */
+const RAISE_GAIN = (1 - CONFIG.render.character.joints.follow) * Math.PI / (Math.PI - CONFIG.render.character.joints.raise.from);
+
 /** the share of its arm's turn a cap takes (`joints.follow`, `joints.raise`),
  *  from the turn's quaternion `w` (the cosine of half its angle): `follow`
- *  while the arm swings low, and past `raise.from` `raise.gain` more of each
+ *  while the arm swings low, and past `raise.from` a fixed share more of each
  *  radian, so a deltoid rides a raised arm rather than jutting out beside
- *  the chest — and never turns faster than `follow + gain` times its arm,
- *  since a cap that catches up in a frame flicks */
+ *  the chest, and never turns faster than `follow + RAISE_GAIN` times its
+ *  arm, since a cap that catches up in a frame flicks. It is all of the turn
+ *  at a half-turn: the turn is read the short way round, so its axis flips
+ *  as an arm held over the head sways across 180°, and any share short of
+ *  the whole lands the cap on the other side — 2π × what it lacks, in a frame */
 export function capShare(w: number): number {
   const J = CONFIG.render.character.joints;
   const angle = 2 * Math.acos(Math.min(1, Math.abs(w)));
   if (angle <= J.raise.from) return J.follow;
-  return Math.min(1, J.follow + J.raise.gain * (angle - J.raise.from) / angle);
+  return Math.min(1, J.follow + RAISE_GAIN * (angle - J.raise.from) / angle);
 }
 
 /** 1 where a cap follows the bone (`FOLLOWS`), read as its self weld is written */
