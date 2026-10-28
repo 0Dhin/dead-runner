@@ -29,6 +29,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The job id stays `check` so a required status check that names it keeps
+  # matching.
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20

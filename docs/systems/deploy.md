@@ -3,7 +3,7 @@ kind: system
 title: Deploy — three Workers, two domains that are ours, one pipeline
 status: current
 updated: 2026-10-28
-verified: 0173d98e5f
+verified: 57959f5b11
 source:
   - wrangler.jsonc
   - wrangler.redirect.jsonc
@@ -110,7 +110,9 @@ environment, never `${{ }}`.
 `npm ci` and `npm run check` on a read-only token with no secret, so the
 pull request shows the gate before the merge; a newer push to its branch
 cancels the older run. It ships and tells nothing: `deploy.yml` runs the
-gate again on the push and stays the one that ships ([decision](../decisions/2026-10-28-a-pull-request-runs-the-gate.md)).
+gate again on the push and stays the one that ships. A red `check` still
+merges until branch protection requires `check`
+([decision](../decisions/2026-10-28-a-pull-request-runs-the-gate.md)).
 
 ## `SIM_VERSION` and the server
 
