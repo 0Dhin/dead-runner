@@ -1239,8 +1239,11 @@ interface ZbDebug {
   /** freeze the RAF-driven stepping so `step` is the only clock */
   hold(on: boolean): void;
   /** advance n ticks — the autopilot plays, or nobody does (the real controls
-   *  are not polled, so a still can't be disturbed) — and draw once */
-  step(n: number, useAuto?: boolean): void;
+   *  are not polled, so a still can't be disturbed) — and draw once, unless
+   *  `draw` is false: a harness looking for a moment tick by tick draws only
+   *  the still, since every draw is a frame the GPU must finish before the
+   *  screenshot, and on a software renderer that is most of a second each */
+  step(n: number, useAuto?: boolean, draw?: boolean): void;
   setAuto(on: boolean): void;
   play(place?: SceneKind, tier?: Tier): void;
   state(): Record<string, unknown>;
@@ -1273,7 +1276,7 @@ if (import.meta.env.DEV) {
     bones: BONE_COUNT,
     bodyAt: (block: number) => view.bodyAt(block),
     hold(on) { hold = on; },
-    step(n, useAuto = true) {
+    step(n, useAuto = true, draw = true) {
       const was = auto;
       auto = useAuto;
       idleInput = !useAuto;
@@ -1291,7 +1294,7 @@ if (import.meta.env.DEV) {
       auto = was;
       idleInput = false;
       hud.update(sim, n * sim.dt * 1000);
-      stage.renderer.render(stage.scene, stage.camera);
+      if (draw) stage.renderer.render(stage.scene, stage.camera);
     },
     setAuto(on) { auto = on; },
     audio: () => audio.stats(),
