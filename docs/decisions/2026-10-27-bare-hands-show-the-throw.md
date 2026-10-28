@@ -22,10 +22,10 @@ call (`throw.ts`), a fresh serve's spread is read off a copy of the stream
 (`Sim.throws`), and the trace sweeps the sim's own walls, solids and doors
 (`aim.ts`). Only a row that asks (`PaddleDef.guide`: hands), only while the
 board is played. Lives in [ball and vfx](../systems/render-ball-and-vfx.md).
-Seen in the stills: [a ball caught](../media/hands-guide-caught.png) ·
-[held at the end, off the wall](../media/hands-guide-wall.png) ·
-[at a body](../media/hands-guide-body.png) · [at noon](../media/hands-guide-noon.png) ·
-[a shield, none](../media/shield-no-guide.png).
+Seen in the stills: [a ball caught](../media/hands-guide-caught.webp) ·
+[held at the end, off the wall](../media/hands-guide-wall.webp) ·
+[at a body](../media/hands-guide-body.webp) · [at noon](../media/hands-guide-noon.webp) ·
+[a shield, none](../media/shield-no-guide.webp).
 
 **Why.** Players could not tell where a throw from bare hands would go,
 and could with a shield. A shield returns the ball the instant it strikes,
