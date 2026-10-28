@@ -10,7 +10,8 @@
 # One job, with each branch's steps gated on the ref, so the checkout, the
 # gate, the standings check and the Discord message are written once. A run on
 # any other ref (a dispatch on a feature branch, a tag) skips the job whole.
-# Why dev and main split this way: docs/decisions/2026-10-27-dev-is-the-test-branch-and-main-the-release.md
+# Why dev and main split this way, and why the standings server follows main:
+# docs/decisions/2026-10-27-the-standings-server-follows-main.md
 #
 # WHY NOT WORKERS BUILDS, which would need no secret at all: on the sibling
 # project in this same account, Workers Builds silently did not fire for one
@@ -127,7 +128,7 @@ jobs:
 
           LIVE=''
           TYPE=''
-          for i in $(seq 1 10); do
+          for _ in $(seq 1 10); do
             LIVE=$(curl -fsS https://breakout.dhin.dev/ | grep -o 'index-[A-Za-z0-9_-]*\.js' | head -1 || true)
             if [ "$LIVE" = "$BUNDLE" ]; then
               TYPE=$(curl -fsS -o /dev/null -w '%{content_type}' "https://breakout.dhin.dev/assets/$BUNDLE" || true)
@@ -169,7 +170,7 @@ jobs:
           WANT='https://breakout.dhin.dev/?place=park'
           GOT=''
           CODE=''
-          for i in $(seq 1 10); do
+          for _ in $(seq 1 10); do
             CODE=$(curl -sS -o /dev/null -w '%{http_code}' 'https://runner.dhin.dev/?place=park' || true)
             GOT=$(curl -sS -o /dev/null -w '%{redirect_url}' 'https://runner.dhin.dev/?place=park' || true)
             [ "$CODE" = "301" ] && [ "$GOT" = "$WANT" ] && break
@@ -256,22 +257,28 @@ jobs:
 
       # ── both: the standings' server ───────────────────────────────────────
 
-      # THE STANDINGS' SERVER (wrangler.api.jsonc, 2026-09-23) is shipped by
-      # hand too — `npm run api:deploy` — and it has to replay runs on the
-      # SAME sim as the game that sends them, or every run is refused as
-      # another version's. So its health says the SIM_VERSION it replays on,
-      # and that is held to this build's.
+      # THE STANDINGS' SERVER (wrangler.api.jsonc) is shipped by hand too —
+      # `npm run api:deploy` — and it has to replay runs on the SAME sim as the
+      # game that sends them, or every run is refused (409) as another
+      # version's. So its health says the SIM_VERSION it replays on, and that
+      # is held to this build's.
       #
-      # It is ONE server for both targets: the site dev just deployed and the
-      # Wavedash build main just pushed both send their runs to
-      # breakout-api.dhin.dev. On dev the site is already live, so a mismatch
-      # means runs are being refused now. On main the build is not live
-      # anywhere yet, so a mismatch means it must not be published until the
-      # server serves its sim. The check runs on main only when a build was
-      # actually pushed. A SIM_VERSION bump that has reached one branch and
-      # not the other turns one of the two red whichever sim the server is on
-      # — the decision note named at the top says why, and what is open.
+      # It is ONE server for both targets, and it FOLLOWS MAIN: Wavedash is the
+      # game, and the site's standings do not matter. So the check is FATAL on
+      # main and a WARNING on dev. On main the build is not live anywhere yet,
+      # and a mismatch means it must not be published until the server serves
+      # its sim; the check runs there only when a build was actually pushed. On
+      # dev a mismatch is the expected state between a SIM_VERSION bump and its
+      # release — the test site's runs are refused until the bump reaches main
+      # and the server is shipped from there — so it warns, the run stays
+      # green, and Discord says so in a field of its own. The decision note
+      # named at the top says why.
+      #
+      # `id` so Discord can read what it found. Only the two sims, each matched
+      # to digits, and a reason that is fixed text reach $GITHUB_OUTPUT, so
+      # nothing the server answers can write an output of its own.
       - name: Verify the standings server replays this build's sim
+        id: standings
         if: github.ref == 'refs/heads/dev' || steps.wavedash.outputs.on == 'true'
         env:
           BRANCH: ${{ github.ref_name }}
@@ -279,27 +286,39 @@ jobs:
           set -euo pipefail
           WANT=$(grep -oE 'SIM_VERSION = [0-9]+' src/sim/version.ts | grep -oE '[0-9]+$')
           GOT=''
-          for i in $(seq 1 10); do
+          for _ in $(seq 1 10); do
             GOT=$(curl -sS 'https://breakout-api.dhin.dev/v1/health' | node -e "let s='';process.stdin.on('data',(d)=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).sim)}catch{console.log('')}})" || true)
             [ "$GOT" = "$WANT" ] && break
             echo "the standings server answered sim '${GOT:-nothing}', waiting..."
             sleep 6
           done
+          case "$GOT" in ''|*[!0-9]*) SERVER='' ;; *) SERVER=$GOT ;; esac
+          echo "build_sim=$WANT" >> "$GITHUB_OUTPUT"
+          echo "server_sim=$SERVER" >> "$GITHUB_OUTPUT"
           if [ "$GOT" = "$WANT" ]; then
+            echo "mismatch=false" >> "$GITHUB_OUTPUT"
             echo "breakout-api.dhin.dev replays sim $WANT, as this build plays"
-          elif [ "$BRANCH" = "main" ]; then
+            exit 0
+          fi
+          echo "mismatch=true" >> "$GITHUB_OUTPUT"
+          if [ "$BRANCH" = "main" ]; then
             echo "::error::the standings server replays sim '$GOT' and the build just pushed to Wavedash plays sim $WANT. The uploaded build must not be published until 'npm run api:deploy' serves its sim: it talks to the same breakout-api.dhin.dev, and every run it sends would be refused."
-            echo "If the server is ahead because dev shipped a SIM_VERSION bump that main does not have,"
-            echo "land the bump on main: the site and the released build lodge runs on one server, and"
-            echo "only the one playing its sim can."
-            exit 1
-          else
-            echo "::error::the standings server replays sim '$GOT' and this build plays sim $WANT."
-            echo "Ship it with 'npm run api:deploy', or every run this build sends is refused."
-            echo "That server also takes the published Wavedash build's runs, so a bump that is on dev"
-            echo "and not on main refuses those the moment the server is shipped with it."
+            echo "The server follows main. If it is ahead, it was shipped from a branch carrying a"
+            echo "SIM_VERSION bump main does not have: land that bump on main, or ship the server"
+            echo "again from main."
             exit 1
           fi
+          if [ -z "$SERVER" ]; then
+            WHY='the server did not answer; look at it, the published build lodges there too'
+            echo "::warning::the standings server answered no sim ('${GOT:-nothing}') and this build plays sim $WANT. Nothing the test site sends is lodged, and it is the server the published Wavedash build lodges its runs on: look at it."
+          elif [ "$SERVER" -lt "$WANT" ]; then
+            WHY='test site runs refused until main + api:deploy'
+            echo "::warning::the standings server replays sim $SERVER and this build plays sim $WANT. The API follows main, so after a sim bump on dev the test site's runs get 409 until the bump ships to main plus 'npm run api:deploy'. That is accepted: do not ship the server from dev, or the published Wavedash build's runs are the ones refused."
+          else
+            WHY='the server is ahead of dev; test site runs refused until the two agree'
+            echo "::warning::the standings server replays sim $SERVER and this build plays sim $WANT, so the test site's runs get 409. The API follows main: if main carries a bump dev does not, merge main into dev; if it does not, the server was shipped from another branch, and main's own check fails until it is shipped again from main."
+          fi
+          echo "why=$WHY" >> "$GITHUB_OUTPUT"
 
       # ── tell Discord what landed ──────────────────────────────────────────
       #
@@ -325,6 +344,10 @@ jobs:
           PUSHED: ${{ steps.push.outcome }}
           BUILD_ID: ${{ steps.push.outputs.build }}
           PLAY_URL: ${{ steps.push.outputs.play }}
+          SIM_MISMATCH: ${{ steps.standings.outputs.mismatch }}
+          SERVER_SIM: ${{ steps.standings.outputs.server_sim }}
+          BUILD_SIM: ${{ steps.standings.outputs.build_sim }}
+          SIM_WHY: ${{ steps.standings.outputs.why }}
           COMMITS: ${{ toJSON(github.event.commits) }}
           COMPARE: ${{ github.event.compare }}
           REPO: ${{ github.repository }}
@@ -399,6 +422,16 @@ jobs:
             fi
           fi
 
+          # On dev a standings server on another sim is a warning and the run
+          # stays green, so the title and the teal stay the deploy's: the site
+          # did land. The sims go in a field of their own. Amber stays for a
+          # check that FAILED after the deploy, which a sim bump waiting for
+          # main would otherwise turn into the colour of every dev push.
+          STANDINGS=''
+          if [ "$BRANCH" = "dev" ] && [ "${SIM_MISMATCH:-}" = "true" ]; then
+            STANDINGS="server sim ${SERVER_SIM:-none}, this build sim ${BUILD_SIM:-unread} — ${SIM_WHY:-the two differ}"
+          fi
+
           jq -n \
             --arg title "$TITLE" \
             --arg desc "$BODY" \
@@ -408,6 +441,7 @@ jobs:
             --arg actor "$ACTOR" \
             --arg build "${BUILD_ID:-}" \
             --arg play "${PLAY_URL:-}" \
+            --arg standings "$STANDINGS" \
             --argjson color "$COLOR" \
             '{
               username: "Zombie Breakout",
@@ -421,7 +455,8 @@ jobs:
                   { name: "Run", value: "[Actions log](\($run))", inline: true }
                 ]
                 + (if $build != "" then [{ name: "Build", value: "`\($build)`", inline: true }] else [] end)
-                + (if $play != "" then [{ name: "Playtest", value: "[Play at](\($play))", inline: true }] else [] end)),
+                + (if $play != "" then [{ name: "Playtest", value: "[Play at](\($play))", inline: true }] else [] end)
+                + (if $standings != "" then [{ name: "Standings", value: $standings, inline: false }] else [] end)),
                 footer: { text: "Zombie Breakout · \($repo)" },
                 timestamp: (now | todate)
               }]

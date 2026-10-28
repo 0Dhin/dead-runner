@@ -407,18 +407,20 @@ VITE_STANDINGS=http://localhost:8787 npm run dev   # the game, talking to it
 
 It is live at `breakout-api.dhin.dev`; the production build names it in
 `.env.production`, and a dev build names nothing, so the dev server and the
-harnesses have no standings unless you set `VITE_STANDINGS` yourself. CI
-checks on every push to `dev` and `main` that the server replays the same
-sim version as the build it just shipped. The site and the Wavedash build
-talk to this one server, so bump `SIM_VERSION` on `dev` and `main` together,
-and `npm run api:deploy` goes with the push.
+harnesses have no standings unless you set `VITE_STANDINGS` yourself. The
+site and the Wavedash build talk to this one server, and it follows `main`:
+a `SIM_VERSION` bump ships with `npm run api:deploy` when it reaches
+`main`, never from `dev`. Until then the test site's runs are refused (409),
+which is accepted. CI checks on every push to `dev` and `main` that the
+server replays the same sim version as the build it just shipped — on
+`main` a mismatch fails the run, on `dev` it only warns.
 
 `dev` is the test branch and `main` the release, both through
 `.github/workflows/deploy.yml`. Either one runs `npm run check` — typecheck,
 the full test suite, the production build and the docs' checker — and
 ships only if that passes. A push to `dev` deploys the site, then asserts
 that it is serving the bundle it just built, that `runner.dhin.dev` still
-redirects, and that the standings' server replays the same sim version. A
+redirects, and warns if the standings' server replays another sim. A
 push to `main` never touches the site: it pushes the same `dist/` to
 Wavedash as a numbered build, unpublished, and asserts the standings'
 server replays its sim. Publishing a build there is a hand step
