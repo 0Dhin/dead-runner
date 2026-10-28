@@ -13,7 +13,7 @@ and the argument is a [decision](docs/decisions/).
 - `npm run dev` — dev server. `npm run check` — typecheck (three projects:
   `tsconfig.json`, `tsconfig.scripts.json`, `tsconfig.api.json`), tests,
   build and `docs:check`; must pass before a change ships (a push to
-  `main`), not after every edit — see [Working light](#working-light).
+  `dev` or `main`), not after every edit — see [Working light](#working-light).
 - `npm run docs:check` fails when the vault no longer matches the code: a
   note whose code changed since it was verified, a dead link, a missing
   source, a note over its cap, a date in a comment or a present-tense note,
@@ -172,8 +172,9 @@ the reason.
 - Nothing binary ships without a row in `ASSETS.md`.
 - `npm run deploy` is assets-only on Cloudflare; the redirect and the API
   are two more Workers, shipped by hand; never claim `dhin.dev`; verify by
-  content type and retry; a bumped `SIM_VERSION` means `api:deploy` in the
-  same breath.
+  content type and retry; `dev` ships the site and `main` an unpublished
+  Wavedash build, and publishing is by hand; a bumped `SIM_VERSION` lands
+  on both together, with `api:deploy` in the same breath.
 - The game runs under a host or as its own page, and only `src/app/host.ts`
   knows which; a host's loading screen lifts on `ready`; the standings'
   server answers a host's build frames; the host's board hears the

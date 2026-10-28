@@ -2,8 +2,8 @@
 kind: system
 title: Deploy — three Workers, two domains that are ours, one pipeline
 status: current
-updated: 2026-10-07
-verified: b00372b1b0
+updated: 2026-10-27
+verified: c346ae74b6
 source:
   - wrangler.jsonc
   - wrangler.redirect.jsonc
@@ -26,7 +26,7 @@ beside it on the same Cloudflare account (which is not the GitHub account,
 
 | Worker | Config | Hostname | What runs | Shipped by |
 |---|---|---|---|---|
-| `dead-runner` | `wrangler.jsonc` | `breakout.dhin.dev` | assets from `./dist`, `not_found_handling: single-page-application` | `npm run deploy`, and CI on every push to `main` |
+| `dead-runner` | `wrangler.jsonc` | `breakout.dhin.dev` | assets from `./dist`, `not_found_handling: single-page-application` | `npm run deploy`, and CI on every push to `dev` |
 | `dead-runner-redirect` | `wrangler.redirect.jsonc` | `runner.dhin.dev` | a 301 to breakout with the path AND the query carried over | `npm run deploy:redirect`, by hand |
 | `dead-runner-api` | `wrangler.api.jsonc` | `breakout-api.dhin.dev` | `api/worker.ts` on D1 `dead-runner` | `npm run api:deploy` (migrations, then the Worker), by hand |
 
@@ -60,11 +60,16 @@ a dashboard trip.
 
 ## The pipeline (`.github/workflows/deploy.yml`)
 
-On every push to `main`: one concurrency group; `npm ci`, then THE GATE —
-`npm run check`, the same command as locally. A missing
-`CLOUDFLARE_API_TOKEN` FAILS the run rather than skipping it. Then
-`wrangler deploy` and four checks, each in a retry loop because the edge
-is eventually consistent:
+`dev` is the test branch and ships the site; `main` is the release and
+ships a Wavedash build ([decision](../decisions/2026-10-27-dev-is-the-test-branch-and-main-the-release.md)).
+One job, its steps gated on the branch; a run on any other ref skips it.
+One concurrency group per branch, the later push cancelling the earlier.
+Both start the same way: `npm ci`, then THE GATE — `npm run check`, the
+same command as locally — whose `dist/` is what either ships.
+
+**On `dev`, the site.** A missing `CLOUDFLARE_API_TOKEN` FAILS the run
+rather than skipping it. Then `wrangler deploy` and three checks, each in a
+retry loop because the edge is eventually consistent:
 
 1. The live site serves THIS build's bundle, by filename AND content-type,
    with a negative control — the SPA fallback answers 200 `text/html` for
@@ -72,18 +77,26 @@ is eventually consistent:
 2. `runner.dhin.dev` still 301s with the query intact — nothing else ever
    looks at it.
 3. `breakout-api.dhin.dev/v1/health` answers the game's `SIM_VERSION`.
-4. Discord is told one of THREE outcomes: deployed; deployed but the
-   pipeline failed after it; not deployed. Commit text reaches the shell
-   as environment, never `${{ }}`.
 
-Between checks 3 and 4, THE WAVEDASH BUILD: the same `dist/` is pushed to
-Wavedash as a numbered, immutable build, in two steps as Wavedash's own
-CI guide has them (the CLI's installer, then `wavedash build push`).
-Publishing one is a hand step, `wavedash publish <id> --yes`, so a push
-never changes what players there see. The step WARNS and skips where
-`WAVEDASH_TOKEN` or `wavedash.toml` is missing, since a red mark means the
-site; with both there, a failed push is a red mark like any other
-([the host](host-wavedash.md)).
+**On `main`, the Wavedash build.** The same `dist/` is pushed to Wavedash
+as a numbered, immutable build, in two steps as Wavedash's own CI guide
+has them (the CLI's installer, then `wavedash build push`), and the build
+id and playtest URL the CLI prints are read off its output. Publishing one
+is a hand step, `wavedash publish <id> --yes`, which CI never runs, so a
+push never changes what players there see. The push WARNS and skips where
+`WAVEDASH_TOKEN` or `wavedash.toml` is missing, and the message says
+nothing was pushed; with both there, a failed push is a red mark like any
+other. After a push, check 3 as on dev: a build the server does not replay
+must not be published until `npm run api:deploy` serves its sim. Main
+needs no Cloudflare secret.
+
+**On both, Discord** is told what landed, and on `main` the build id and
+the playtest link. Dev's outcomes are three: deployed; deployed but the
+pipeline failed after it; not deployed. Main's are the same three for the
+push — pushed (not published); pushed but a check after it failed, so not
+to publish; nothing pushed — and a fourth, the gate passed and Wavedash is
+not set up. Commit text and the CLI's text reach the shell as environment,
+never `${{ }}`.
 
 ## `SIM_VERSION` and the server
 
@@ -92,12 +105,16 @@ the sim play differently bumps `SIM_VERSION`, records the fingerprint in
 `test/version.test.ts`, and ships with **`npm run api:deploy` in the same
 breath as the push**; check 3 makes a forgotten one a red mark
 ([decision](../decisions/2026-09-23-a-score-is-what-its-replay-reached.md)).
+The one server takes the site's runs and the Wavedash build's, so a bump
+lands on dev and main together
+([decision](../decisions/2026-10-27-dev-is-the-test-branch-and-main-the-release.md)).
 `npm run api:smoke` is never pointed at the live server
 ([api smoke](../instruments/api-smoke.md)).
 
 ## See also
 
-- Decisions: rejected — [Workers Builds, wrangler-action](../decisions/2026-09-13-the-deploy-runs-from-the-repo.md) ·
+- Decisions: [dev is the test branch, main the release](../decisions/2026-10-27-dev-is-the-test-branch-and-main-the-release.md) ·
+  rejected — [Workers Builds, wrangler-action](../decisions/2026-09-13-the-deploy-runs-from-the-repo.md) ·
   [a second custom domain on the site, a Cloudflare redirect rule, the redirect in the pipeline](../decisions/2026-09-21-the-redirect-is-a-second-worker.md)
 - Systems: [standings](standings.md)
 - Log: [lessons](../log/lessons.md)

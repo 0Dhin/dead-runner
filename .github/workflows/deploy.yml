@@ -1,4 +1,16 @@
-# Every push to main: run the whole suite, and ship it only if that passes.
+# Two branches, two targets, one gate. Every push runs the whole suite and
+# ships only if that passes:
+#
+#   dev   the test branch: deployed to the site, breakout.dhin.dev, and
+#         checked live there
+#   main  the release branch: pushed to Wavedash as a numbered build that
+#         nobody sees until it is published by hand. It never touches the
+#         site, and needs none of the Cloudflare secrets.
+#
+# One job, with each branch's steps gated on the ref, so the checkout, the
+# gate, the standings check and the Discord message are written once. A run on
+# any other ref (a dispatch on a feature branch, a tag) skips the job whole.
+# Why dev and main split this way: docs/decisions/2026-10-27-dev-is-the-test-branch-and-main-the-release.md
 #
 # WHY NOT WORKERS BUILDS, which would need no secret at all: on the sibling
 # project in this same account, Workers Builds silently did not fire for one
@@ -16,18 +28,22 @@ name: Deploy
 
 on:
   push:
-    branches: [main]
-  # …and on demand, for a re-deploy that is not a code change
+    branches: [dev, main]
+  # …and on demand, for a re-deploy or a re-push that is not a code change
   workflow_dispatch:
 
-# Two pushes in quick succession must not race each other to production. The
-# later one wins; the earlier is cancelled before it can deploy.
+# Two pushes to one branch in quick succession must not race each other to its
+# target. The later one wins; the earlier is cancelled before it can ship. Each
+# branch has its own group, so a push to dev never cancels a release on main.
 concurrency:
-  group: deploy-main
+  group: deploy-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
+  # The job id stays `deploy` so a required status check that names it keeps
+  # matching.
   deploy:
+    if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,9 +57,12 @@ jobs:
 
       # THE GATE: typecheck, the sim test suite, and the production build.
       # `npm run check` is the same command that has to pass locally, so there
-      # is one definition of green rather than two that can drift.
+      # is one definition of green rather than two that can drift. Both
+      # branches pass through it; the dist/ it builds is what either one ships.
       - name: Typecheck, test and build
         run: npm run check
+
+      # ── dev: the site ─────────────────────────────────────────────────────
 
       # Without this, a missing secret surfaces as a wrangler auth error deep
       # in the deploy step, which reads like a broken pipeline rather than an
@@ -52,6 +71,7 @@ jobs:
       # It FAILS rather than skips, deliberately. A deploy that quietly does
       # nothing is the exact failure this pipeline was chosen to avoid.
       - name: Check the Cloudflare credential is present
+        if: github.ref == 'refs/heads/dev'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
@@ -70,6 +90,7 @@ jobs:
       # kinds of news and the message used to call both of them "not deployed".
       - name: Deploy to Cloudflare
         id: deploy
+        if: github.ref == 'refs/heads/dev'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -98,6 +119,7 @@ jobs:
       # deploy that is genuinely broken still fails, it just takes a minute
       # to say so.
       - name: Verify the live site is serving this build
+        if: github.ref == 'refs/heads/dev'
         run: |
           set -euo pipefail
           BUNDLE=$(basename dist/assets/*.js)
@@ -135,11 +157,13 @@ jobs:
       # is a Worker of its own (wrangler.redirect.jsonc), shipped by hand and
       # not by this pipeline. That is exactly why it is checked here: nothing
       # else ever looks at it, so the day it stops answering, the only way
-      # anyone finds out is a link that goes nowhere.
+      # anyone finds out is a link that goes nowhere. It is checked where the
+      # site is shipped, which is dev.
       #
       # It retries for the same reason the check above does — a custom domain
       # that has just changed hands can 500 from a node caught mid-handover.
       - name: Verify the old hostname still redirects
+        if: github.ref == 'refs/heads/dev'
         run: |
           set -euo pipefail
           WANT='https://breakout.dhin.dev/?place=park'
@@ -157,44 +181,27 @@ jobs:
           else
             echo "::error::runner.dhin.dev answered '$CODE' -> '$GOT', expected 301 -> $WANT."
             echo "Ship it with 'npm run deploy:redirect'. If the old hostname was"
-            echo "retired on purpose, delete this step rather than leaving main red."
+            echo "retired on purpose, delete this step rather than leaving dev red."
             exit 1
           fi
 
-      # THE STANDINGS' SERVER (wrangler.api.jsonc, 2026-09-23) is shipped by
-      # hand too — `npm run api:deploy` — and it has to replay runs on the
-      # SAME sim as the game this pipeline just shipped, or every run the new
-      # game sends is refused as another version's. So its health says the
-      # SIM_VERSION it replays on, and that is held to this build's.
-      - name: Verify the standings server replays this build's sim
-        run: |
-          set -euo pipefail
-          WANT=$(grep -oE 'SIM_VERSION = [0-9]+' src/sim/version.ts | grep -oE '[0-9]+$')
-          GOT=''
-          for i in $(seq 1 10); do
-            GOT=$(curl -sS 'https://breakout-api.dhin.dev/v1/health' | node -e "let s='';process.stdin.on('data',(d)=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).sim)}catch{console.log('')}})" || true)
-            [ "$GOT" = "$WANT" ] && break
-            echo "the standings server answered sim '${GOT:-nothing}', waiting..."
-            sleep 6
-          done
-          if [ "$GOT" = "$WANT" ]; then
-            echo "breakout-api.dhin.dev replays sim $WANT, as this build plays"
-          else
-            echo "::error::the standings server replays sim '$GOT' and this build plays sim $WANT."
-            echo "Ship it with 'npm run api:deploy', or every run this build sends is refused."
-            exit 1
-          fi
+      # ── main: the release, a Wavedash build ───────────────────────────────
 
-      # THE WAVEDASH BUILD (docs/systems/host-wavedash.md): the same dist/ is
-      # pushed to Wavedash as a numbered, immutable build. Publishing one is a
-      # hand step (`wavedash publish <id> --yes`), so a push never changes what
-      # players there see. Until the token and `wavedash.toml` exist this WARNS
-      # and skips — a red mark means the site — and once they do, a failed push
-      # is a red mark like any other. The installer and the push are two steps,
-      # as Wavedash's own CI guide has them, so the CLI is on the PATH when it
-      # runs; the commit text never reaches the shell through ${{ }}.
+      # THE WAVEDASH BUILD (docs/systems/host-wavedash.md): the dist/ the gate
+      # built is pushed to Wavedash as a numbered, immutable build. Publishing
+      # one is a hand step (`wavedash publish <id> --yes`) and this pipeline
+      # never runs it, so a push never changes what players there see.
+      #
+      # Where the token or `wavedash.toml` is missing this WARNS and skips
+      # rather than failing, unlike the Cloudflare credential: the gate still
+      # ran, so a red mark keeps meaning a broken build, and the skip is never
+      # quiet — Discord's title says nothing was pushed. With both there, a
+      # failed push is a red mark like any other. The installer and the push
+      # are two steps, as Wavedash's own CI guide has them, so the CLI is on
+      # the PATH when it runs.
       - name: Decide whether Wavedash gets this build
         id: wavedash
+        if: github.ref == 'refs/heads/main'
         env:
           WAVEDASH_TOKEN: ${{ secrets.WAVEDASH_TOKEN }}
         run: |
@@ -215,18 +222,90 @@ jobs:
         if: steps.wavedash.outputs.on == 'true'
         run: curl -fsSL https://wavedash.com/cli/install.sh | sh
 
+      # `id` for the same reason as the deploy's: "nothing was pushed" and
+      # "a build was pushed and a check after it failed" are opposite news.
+      #
+      # The CLI says the build's id on a `Build ID:` line and where to playtest
+      # it on a `Play at:` line; both are read off a copy of what it printed
+      # and go to Discord, since an unpublished build is otherwise found only
+      # in the portal. Reading them never fails the step — the build is up by
+      # then — and a line that is not found is a warning. Only one line of
+      # each, matched to a strict shape, reaches $GITHUB_OUTPUT, so nothing the
+      # CLI prints can write an output of its own. The commit text never
+      # reaches the shell through ${{ }}.
       - name: Push the build to Wavedash
+        id: push
         if: steps.wavedash.outputs.on == 'true'
         env:
           WAVEDASH_TOKEN: ${{ secrets.WAVEDASH_TOKEN }}
           SHA: ${{ github.sha }}
-        run: wavedash build push -m "main $(printf '%s' "$SHA" | cut -c1-7)"
+        run: |
+          set -euo pipefail
+          LOG="$RUNNER_TEMP/wavedash-push.log"
+          wavedash build push -m "main $(printf '%s' "$SHA" | cut -c1-7)" 2>&1 | tee "$LOG"
+
+          # colour codes and carriage returns out, so a styled line still matches
+          sed -e 's/\x1b\[[0-9;]*[A-Za-z]//g' -e 's/\r//g' "$LOG" > "$LOG.plain"
+          BUILD=$(grep -m1 -i 'build id:' "$LOG.plain" | sed -E 's/.*[Bb][Uu][Ii][Ll][Dd] [Ii][Dd]://' | grep -oE '[A-Za-z0-9_-]+' | head -1 || true)
+          PLAY=$(grep -m1 -i 'play at:' "$LOG.plain" | grep -oE 'https://[A-Za-z0-9._~:/?#@!$&*+,;=%-]+' | head -1 || true)
+          [ -n "$BUILD" ] || echo "::warning::the CLI printed no 'Build ID:' line that could be read; the build is in the log above and in the Developer Portal."
+          [ -n "$PLAY" ] || echo "::warning::the CLI printed no 'Play at:' URL that could be read; the build is in the log above and in the Developer Portal."
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "play=$PLAY" >> "$GITHUB_OUTPUT"
+          echo "pushed build '${BUILD:-unread}', playtest at '${PLAY:-unread}' — not published"
+
+      # ── both: the standings' server ───────────────────────────────────────
+
+      # THE STANDINGS' SERVER (wrangler.api.jsonc, 2026-09-23) is shipped by
+      # hand too — `npm run api:deploy` — and it has to replay runs on the
+      # SAME sim as the game that sends them, or every run is refused as
+      # another version's. So its health says the SIM_VERSION it replays on,
+      # and that is held to this build's.
+      #
+      # It is ONE server for both targets: the site dev just deployed and the
+      # Wavedash build main just pushed both send their runs to
+      # breakout-api.dhin.dev. On dev the site is already live, so a mismatch
+      # means runs are being refused now. On main the build is not live
+      # anywhere yet, so a mismatch means it must not be published until the
+      # server serves its sim. The check runs on main only when a build was
+      # actually pushed. A SIM_VERSION bump that has reached one branch and
+      # not the other turns one of the two red whichever sim the server is on
+      # — the decision note named at the top says why, and what is open.
+      - name: Verify the standings server replays this build's sim
+        if: github.ref == 'refs/heads/dev' || steps.wavedash.outputs.on == 'true'
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          WANT=$(grep -oE 'SIM_VERSION = [0-9]+' src/sim/version.ts | grep -oE '[0-9]+$')
+          GOT=''
+          for i in $(seq 1 10); do
+            GOT=$(curl -sS 'https://breakout-api.dhin.dev/v1/health' | node -e "let s='';process.stdin.on('data',(d)=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).sim)}catch{console.log('')}})" || true)
+            [ "$GOT" = "$WANT" ] && break
+            echo "the standings server answered sim '${GOT:-nothing}', waiting..."
+            sleep 6
+          done
+          if [ "$GOT" = "$WANT" ]; then
+            echo "breakout-api.dhin.dev replays sim $WANT, as this build plays"
+          elif [ "$BRANCH" = "main" ]; then
+            echo "::error::the standings server replays sim '$GOT' and the build just pushed to Wavedash plays sim $WANT. The uploaded build must not be published until 'npm run api:deploy' serves its sim: it talks to the same breakout-api.dhin.dev, and every run it sends would be refused."
+            echo "If the server is ahead because dev shipped a SIM_VERSION bump that main does not have,"
+            echo "land the bump on main: the site and the released build lodge runs on one server, and"
+            echo "only the one playing its sim can."
+            exit 1
+          else
+            echo "::error::the standings server replays sim '$GOT' and this build plays sim $WANT."
+            echo "Ship it with 'npm run api:deploy', or every run this build sends is refused."
+            echo "That server also takes the published Wavedash build's runs, so a bump that is on dev"
+            echo "and not on main refuses those the moment the server is shipped with it."
+            exit 1
+          fi
 
       # ── tell Discord what landed ──────────────────────────────────────────
       #
-      # Runs whether the pipeline passed or failed: a broken main is the thing
-      # you most want to hear about in a channel. It does NOT run when a push
-      # was superseded — the concurrency group above cancels those, and a
+      # Runs whether the pipeline passed or failed: a broken dev or main is the
+      # thing you most want to hear about in a channel. It does NOT run when a
+      # push was superseded — the concurrency group above cancels those, and a
       # cancelled run is not news.
       #
       # A commit message is arbitrary text written by whoever made the commit,
@@ -234,12 +313,18 @@ jobs:
       # put a backtick or a $( in a commit subject straight into the shell.
       # Everything arrives as an environment variable and jq assembles the
       # JSON, which is also what keeps quotes and newlines from breaking it.
+      # The build id and the playtest URL are the CLI's text, and arrive the
+      # same way.
       - name: Tell Discord
         if: ${{ !cancelled() }}
         env:
           WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
           STATUS: ${{ job.status }}
+          BRANCH: ${{ github.ref_name }}
           DEPLOYED: ${{ steps.deploy.outcome }}
+          PUSHED: ${{ steps.push.outcome }}
+          BUILD_ID: ${{ steps.push.outputs.build }}
+          PLAY_URL: ${{ steps.push.outputs.play }}
           COMMITS: ${{ toJSON(github.event.commits) }}
           COMPARE: ${{ github.event.compare }}
           REPO: ${{ github.repository }}
@@ -250,7 +335,7 @@ jobs:
           set -euo pipefail
 
           # Unlike the Cloudflare credential above, a missing webhook WARNS
-          # rather than fails. A red mark on a commit should mean the site is
+          # rather than fails. A red mark on a commit should mean the build is
           # broken, not that a chat notification did not go out — but a warning
           # still shows as an annotation on the run, so it cannot go unnoticed.
           if [ -z "${WEBHOOK:-}" ]; then
@@ -267,29 +352,51 @@ jobs:
             else .[] | "[`\(.id[0:7])`](\(.url)) \(.message | split("\n")[0])"
             end' | head -15 | cut -c1-300)
 
-          # a manual re-deploy has no commits attached to the event
+          # a manual run has no commits attached to the event
           if [ -z "$BODY" ]; then
             BODY="manual run at \`$(printf '%s' "$SHA" | cut -c1-7)\`"
           fi
           BODY=$(printf '%s' "$BODY" | cut -c1-3900)
 
           # THREE OUTCOMES, because two of them were being reported as one.
-          # A gate that fails before wrangler runs means the site is untouched
-          # and still serving the last good build. A step that fails AFTER
-          # wrangler has landed means the new build is live and something
-          # about checking it went wrong — which is the opposite worry, and
-          # calling it "not deployed" sends somebody looking for an outage
-          # that is not there (2026-09-15: the edge answered the asset from a
-          # node a second behind the HTML, and the verify had no retry on it).
-          if [ "$STATUS" = "success" ]; then
-            TITLE="main updated — deployed"
-            COLOR=3530952        # the paddle's teal, 0x35e0c8
-          elif [ "${DEPLOYED:-}" = "success" ]; then
-            TITLE="main updated — deployed, but the pipeline failed after it"
-            COLOR=16752704       # the lamp amber, 0xffa040
+          # A gate that fails before the target is touched means the site, or
+          # the set of builds on Wavedash, is as it was. A step that fails
+          # AFTER the deploy or the push has landed means the new build is up
+          # and something about checking it went wrong — which is the opposite
+          # worry, and calling it "not deployed" sends somebody looking for an
+          # outage that is not there (2026-09-15: the edge answered the asset
+          # from a node a second behind the HTML, and the verify had no retry
+          # on it). On main a pushed build that failed a check is also one not
+          # to publish, so the title says that.
+          #
+          # main has a fourth: the gate passed and nothing was pushed because
+          # Wavedash is not set up. That is green on the run, so the title is
+          # where it stops being quiet.
+          if [ "$BRANCH" = "dev" ]; then
+            if [ "$STATUS" = "success" ]; then
+              TITLE="dev updated — deployed to breakout.dhin.dev"
+              COLOR=3530952        # the paddle's teal, 0x35e0c8
+            elif [ "${DEPLOYED:-}" = "success" ]; then
+              TITLE="dev updated — deployed to breakout.dhin.dev, but the pipeline failed after it"
+              COLOR=16752704       # the lamp amber, 0xffa040
+            else
+              TITLE="dev updated — PIPELINE FAILED, not deployed"
+              COLOR=16726843       # the breach line's red, 0xff3b3b
+            fi
           else
-            TITLE="main updated — PIPELINE FAILED, not deployed"
-            COLOR=16726843       # the breach line's red, 0xff3b3b
+            if [ "$STATUS" = "success" ] && [ "${PUSHED:-}" = "success" ]; then
+              TITLE="main updated — Wavedash build pushed (not published)"
+              COLOR=3530952
+            elif [ "$STATUS" = "success" ]; then
+              TITLE="main updated — checked, but NOTHING pushed to Wavedash (not set up)"
+              COLOR=16752704
+            elif [ "${PUSHED:-}" = "success" ]; then
+              TITLE="main updated — Wavedash build pushed, but a check after it failed: do not publish it"
+              COLOR=16752704
+            else
+              TITLE="main updated — PIPELINE FAILED, nothing pushed to Wavedash"
+              COLOR=16726843
+            fi
           fi
 
           jq -n \
@@ -299,6 +406,8 @@ jobs:
             --arg repo "$REPO" \
             --arg run "$RUN_URL" \
             --arg actor "$ACTOR" \
+            --arg build "${BUILD_ID:-}" \
+            --arg play "${PLAY_URL:-}" \
             --argjson color "$COLOR" \
             '{
               username: "Zombie Breakout",
@@ -307,10 +416,12 @@ jobs:
                 url: $url,
                 description: $desc,
                 color: $color,
-                fields: [
+                fields: ([
                   { name: "Pushed by", value: $actor, inline: true },
                   { name: "Run", value: "[Actions log](\($run))", inline: true }
-                ],
+                ]
+                + (if $build != "" then [{ name: "Build", value: "`\($build)`", inline: true }] else [] end)
+                + (if $play != "" then [{ name: "Playtest", value: "[Play at](\($play))", inline: true }] else [] end)),
                 footer: { text: "Zombie Breakout · \($repo)" },
                 timestamp: (now | todate)
               }]
@@ -318,7 +429,7 @@ jobs:
 
           # `|| echo 000` matters: under `set -e` a curl that cannot reach
           # Discord at all would otherwise abort the step and put a red mark on
-          # a commit whose deploy was fine.
+          # a commit whose deploy or push was fine.
           CODE=$(curl -sS -o /dev/null -w '%{http_code}' -X POST \
             -H 'Content-Type: application/json' \
             -d @"$RUNNER_TEMP/discord.json" "$WEBHOOK" 2>/dev/null || true)
