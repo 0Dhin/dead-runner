@@ -1,0 +1,55 @@
+# The smoke test on every pull request into dev or main: scripts/smoke.mjs,
+# headless, against a built preview, with WebGL on SwiftShader since a hosted
+# runner has no GPU. A file of its own, beside deploy.yml and whatever check
+# runs the gate, so it ships nothing, names no secret and posts nowhere.
+#
+# The preview is built in development mode: the harness drives the game
+# through `window.__zb`, which `import.meta.env.DEV` folds out of the
+# shipped bundle (src/main.ts). It is the built app, served by `vite preview`,
+# not the dev server; it is never deployed.
+#
+# The job id stays `smoke` so a required status check that names it keeps
+# matching. Until branch protection requires it, a red `smoke` still merges.
+name: Smoke
+
+on:
+  pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.head_ref }}-${{ github.base_ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Playwright's Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Build the preview
+        run: NODE_ENV=development npx vite build --mode development --outDir "$RUNNER_TEMP/preview"
+      - name: Chromium on SwiftShader
+        # the flags docs/instruments/smoke.md names for a machine with no GPU
+        run: |
+          chrome="$(node -e "console.log(require('playwright').chromium.executablePath())")"
+          printf '#!/bin/sh\nexec "%s" --use-angle=swiftshader --enable-unsafe-swiftshader "$@"\n' "$chrome" > "$RUNNER_TEMP/chrome-swift.sh"
+          chmod +x "$RUNNER_TEMP/chrome-swift.sh"
+      - name: Smoke
+        env:
+          ZB_CHROME: ${{ runner.temp }}/chrome-swift.sh
+        run: |
+          npx vite preview --outDir "$RUNNER_TEMP/preview" --host 127.0.0.1 --port 4173 --strictPort &
+          for i in $(seq 1 30); do curl -fs -o /dev/null http://127.0.0.1:4173/ && break; sleep 1; done
+          node scripts/smoke.mjs --headless --url http://127.0.0.1:4173
