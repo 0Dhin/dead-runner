@@ -2,7 +2,7 @@
 kind: system
 title: The host — Wavedash, or none
 status: current
-updated: 2026-10-07
+updated: 2026-10-27
 verified: b90b9ebbb2
 source:
   - src/app/host.ts
@@ -95,9 +95,9 @@ the game's own page.
   under a new build would be written over the real one
   ([profile and save](profile-and-save.md)).
 - **One build** (`vite.config.ts`): `base` is relative, so the same `dist/`
-  serves at a domain root and under a host's path. The pipeline pushes it
-  to Wavedash as a numbered build once the site is verified; publishing is
-  a hand step ([deploy](deploy.md)).
+  serves at a domain root and under a host's path. A push to `main` sends
+  it to Wavedash as a numbered build, unpublished, while the site ships
+  from `dev`; publishing is a hand step ([deploy](deploy.md)).
 - **Local**: `npm run wavedash:dev` builds and serves `dist/` under the
   CLI's sandbox, which needs a signed-in CLI and a network. The harnesses
   never see a host and need none.

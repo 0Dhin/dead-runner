@@ -408,19 +408,23 @@ VITE_STANDINGS=http://localhost:8787 npm run dev   # the game, talking to it
 It is live at `breakout-api.dhin.dev`; the production build names it in
 `.env.production`, and a dev build names nothing, so the dev server and the
 harnesses have no standings unless you set `VITE_STANDINGS` yourself. CI
-checks on every push to main that the server replays the same sim version
-as the game it just shipped — bump `SIM_VERSION` and `npm run api:deploy`
-goes with the push.
+checks on every push to `dev` and `main` that the server replays the same
+sim version as the build it just shipped. The site and the Wavedash build
+talk to this one server, so bump `SIM_VERSION` on `dev` and `main` together,
+and `npm run api:deploy` goes with the push.
 
-Every push to `main` deploys automatically through
-`.github/workflows/deploy.yml`: it runs `npm run check` — typecheck, the full
-test suite, the production build and the docs' checker — and ships only if
-that passes, then asserts that the live site is serving the bundle it just
-built, that the standings' server replays the same sim version, and pushes
-the same `dist/` to Wavedash as a numbered build. Publishing a build there
-is a hand step (`wavedash publish <id> --yes`), so a push never changes
-what players there see. `npm run deploy` remains the manual path and uses
-the same wrangler version.
+`dev` is the test branch and `main` the release, both through
+`.github/workflows/deploy.yml`. Either one runs `npm run check` — typecheck,
+the full test suite, the production build and the docs' checker — and
+ships only if that passes. A push to `dev` deploys the site, then asserts
+that it is serving the bundle it just built, that `runner.dhin.dev` still
+redirects, and that the standings' server replays the same sim version. A
+push to `main` never touches the site: it pushes the same `dist/` to
+Wavedash as a numbered build, unpublished, and asserts the standings'
+server replays its sim. Publishing a build there is a hand step
+(`wavedash publish <id> --yes`) that CI never takes, so a push never changes
+what players there see. `npm run deploy` remains the manual path to the
+site and uses the same wrangler version.
 
 **Wavedash** is the one host the build knows (`src/app/host.ts`, and
 nothing else imports its SDK): the host lifts its loading screen when the
@@ -431,17 +435,19 @@ serves the build under the CLI's sandbox; `npm run wavedash:setup` makes the
 stats and feats on the host from the tables; `npm run wavedash:art` renders
 the store page's cover and clip from the game itself.
 
-Every run also posts to Discord as **Zombie Breakout** — what landed on main,
-who pushed it, and whether it deployed — in the channel the `DISCORD_WEBHOOK`
-secret points at. The bot's name is the game's, not the repository's: the repo
+Every run also posts to Discord as **Zombie Breakout** — what landed on which
+branch, who pushed it, and whether it deployed (on `dev`) or which Wavedash
+build it pushed and where to playtest it (on `main`) — in the channel the
+`DISCORD_WEBHOOK` secret points at. The bot's name is the game's, not the repository's: the repo
 is still `dead-runner` and the embed's footer carries that, so a message says
 both what it is and where it came from.
-It fires on a failed pipeline too, because a broken main is the thing most
+It fires on a failed pipeline too, because a broken branch is the thing most
 worth hearing about; it stays quiet when a push is superseded by a newer one.
 If the secret is absent the step warns and the deploy carries on: a red mark
-on a commit should mean the site is broken, not that a chat message missed.
+on a commit should mean the build is broken, not that a chat message missed.
 
-The workflow needs four repository secrets, all of them already set.
+The workflow needs four repository secrets, all of them already set: the
+two Cloudflare ones on `dev` alone, `WAVEDASH_TOKEN` on `main` alone.
 `CLOUDFLARE_ACCOUNT_ID` is set. `WAVEDASH_TOKEN` is an API key from the
 Wavedash Developer Portal; without it the Wavedash step warns and skips.
 `CLOUDFLARE_API_TOKEN` must be an "Edit Cloudflare Workers" token, created at
