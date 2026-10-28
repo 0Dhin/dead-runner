@@ -13,6 +13,7 @@ import { BALL_KINDS, CONFIG, ZOMBIE_TYPES, type BallKind, type DropKind, type En
 import { clamp } from '../math.ts';
 import { Prng } from './prng.ts';
 import { dcos, dhypot, dsin, powi, snapTarget } from './exact.ts';
+import { NUDGE, floorVertical, launchVelocity, reflect, seatX, seatY, type Throw } from './throw.ts';
 import { Grid } from './grid.ts';
 import {
   circleOverlapsAABB, sweepCircleAABB, sweepCircleWalls, sweepPointCircle, type Hit,
@@ -21,7 +22,6 @@ import type { Ball, Corpse, Drop, EventKind, Ledger, Phase, SimEvent, SimInput, 
 
 const DROP_KINDS: DropKind[] = ['multi', 'pierce', 'blast'];
 const EVENT_POOL = 64;
-const NUDGE = 1e-4;
 /** Irrational stride for spreading a group across its entry band: consecutive
  *  bodies of one wave never walk in next to each other. */
 const GOLDEN = 0.618033988749895;
@@ -130,6 +130,8 @@ export class Sim {
   flightKills = 0;
 
   rng = new Prng(0);
+  /** a copy of `rng` for `throws`, so reading a serve's spread spends nothing */
+  private readonly peek = new Prng(0);
 
   /** the ball in play: what `serve` hands out (`Ledger.ball`, then a loss's
    *  or a switch's, `useBall`) */
@@ -305,6 +307,8 @@ export class Sim {
    *  sized to the longest chain any row could ask for */
   private readonly arcChain = new Int32Array(16);
   private readonly hit: Hit = { t: 0, nx: 0, ny: 0 };
+  /** a single sweep's, inside the shared sweeps, kept apart from the best so far */
+  private readonly probe: Hit = { t: 0, nx: 0, ny: 0 };
   /** The paddle as a box, recomputed once a tick after it moves, so the
    *  ball's sweep, the horde's blocking and the drop catch see the same box. */
   private readonly box = { x0: 0, x1: 0, y0: 0, y1: 0 };
@@ -682,17 +686,11 @@ export class Sim {
     return this.total - this.qHead;
   }
 
-  /**
-   * Sit a ball on the paddle — the one place that decides where an attached
-   * ball is.
-   *
-   * `NUDGE` is load-bearing: at exact tangency `circleOverlapsAABB` is a coin
-   * toss in doubles, and when it came up true the push-out in `moveBall` flung
-   * the ball a half-width sideways on the launch tick.
-   */
+  /** Sit a ball on the paddle — the one place that decides where an attached
+   *  ball is, by the seat rule a guide shares (`throw.ts`, `NUDGE` clear). */
   private stickToPaddle(b: Ball): void {
-    b.x = this.paddle.x + b.hold * (this.paddle.w / 2);
-    b.y = this.paddleTop() + b.r + NUDGE;
+    b.x = seatX(this.paddle.x, b.hold, this.paddle.w);
+    b.y = seatY(this.paddle.y, this.paddle.h, b.r);
   }
 
   private serve(): void {
@@ -1001,17 +999,9 @@ export class Sim {
     let launched = false;
     for (const b of this.balls) {
       if (!b.alive || !b.attached) continue;
-      if (b.holdSpeed > 0) {
-        // a held ball leaves by the offset rule from where it sits, at the
-        // speed it arrived with: a sticky catch trades time, never pace
-        const a = b.hold * this.paddle.maxAngle;
-        b.vx = b.holdSpeed * dsin(a);
-        b.vy = b.holdSpeed * dcos(a);
-      } else {
-        const a = this.rng.range(-CONFIG.ball.launchSpread, CONFIG.ball.launchSpread);
-        b.vx = this.ball.speed * dsin(a);
-        b.vy = this.ball.speed * dcos(a);
-      }
+      // a held ball by the offset rule at its own pace, a fresh one within the
+      // spread off the stream: the rule `throws` reads without throwing
+      launchVelocity(b.hold, b.holdSpeed, this.paddle.maxAngle, this.ball.speed, CONFIG.ball.launchSpread, this.rng, b);
       // onto the paddle first: `launch` runs before `updateBalls`, so a ball
       // detaching here would leave from where the paddle was last tick
       this.stickToPaddle(b);
@@ -1024,6 +1014,26 @@ export class Sim {
     }
     if (launched && this.phase === 'ready') this.phase = 'playing';
     return launched;
+  }
+
+  /**
+   * What a tap would throw now, without throwing it: each waiting ball in
+   * `launch`'s order and by its rule, a fresh serve's spread drawn from a copy
+   * of the stream at the very place `launch` would draw it. Into `out`, one
+   * record a ball slot; returns how many wait. Reads the sim, never writes it.
+   */
+  throws(out: readonly Throw[]): number {
+    this.peek.reseed(this.rng.state());
+    let n = 0;
+    for (let i = 0; i < this.balls.length; i++) {
+      const b = this.balls[i];
+      if (!b.alive || !b.attached) continue;
+      const t = out[n++];
+      t.id = b.id;
+      t.hold = b.hold;
+      launchVelocity(b.hold, b.holdSpeed, this.paddle.maxAngle, this.ball.speed, CONFIG.ball.launchSpread, this.peek, t);
+    }
+    return n;
   }
 
   /**
@@ -1556,6 +1566,76 @@ export class Sim {
     return false;
   }
 
+  // ── what a ball meets: the sweeps `moveBall` runs a leg through, read too
+  //    by a held ball's guide (`aim.ts`), so it is drawn by the same walls ──
+
+  /** The walls along (mx, my) from (x, y), a ball `r` across: the boarded
+   *  stretch is still a wall until its planks are gone, an open one reports
+   *  nothing. True with `out` filled. */
+  wallHit(x: number, y: number, mx: number, my: number, r: number, out: Hit): boolean {
+    const openWall = this.gapHp > 0 ? -1 : this.gapWall;
+    return sweepCircleWalls(x, y, mx, my, r, this.W, this.H, out, openWall, this.gapFrom, this.gapTo);
+  }
+
+  /** The bar, sooner than `best`: only a ball coming down (`vy` < 0) above
+   *  its middle, and the Frame (`PaddleDef.hole`) as two panels, so the
+   *  middle is open to the ball while bodies still lean on the whole bar.
+   *  True with `out` filled. */
+  paddleHit(x: number, y: number, vy: number, mx: number, my: number, r: number, best: number, out: Hit): boolean {
+    const p = this.paddle;
+    if (!(vy < 0 && y > p.y)) return false;
+    const box = this.box;
+    const pr = this.probe;
+    let found = false;
+    if (p.hole > 0) {
+      const hl = p.x - p.hole / 2;
+      const hr = p.x + p.hole / 2;
+      if (sweepCircleAABB(x, y, mx, my, r, box.x0, box.y0, hl, box.y1, pr) && pr.t < best) { best = pr.t; out.t = pr.t; out.nx = pr.nx; out.ny = pr.ny; found = true; }
+      if (sweepCircleAABB(x, y, mx, my, r, hr, box.y0, box.x1, box.y1, pr) && pr.t < best) { best = pr.t; out.t = pr.t; out.nx = pr.nx; out.ny = pr.ny; found = true; }
+    } else if (sweepCircleAABB(x, y, mx, my, r, box.x0, box.y0, box.x1, box.y1, pr) && pr.t < best) {
+      out.t = pr.t; out.nx = pr.nx; out.ny = pr.ny; found = true;
+    }
+    return found;
+  }
+
+  /** The board's solids, sooner than `best`: they rebound like a wall, a
+   *  handful at most, so no grid. Which it struck — a block's index, or the
+   *  block count plus a bar's — with `out` filled, or −1. */
+  solidHit(x: number, y: number, mx: number, my: number, r: number, best: number, out: Hit): number {
+    const pr = this.probe;
+    let hk = -1;
+    for (let k = 0; k < this.hzBlockN; k++) {
+      const h = this.hzBlocks[k];
+      if (sweepPointCircle(x, y, mx, my, h.x, h.y, r + h.r, pr) && pr.t < best) {
+        best = pr.t; out.t = pr.t; out.nx = pr.nx; out.ny = pr.ny; hk = k;
+      }
+    }
+    for (let k = 0; k < this.hzBarN; k++) {
+      const bar = this.hzBars[k];
+      if (sweepCircleAABB(x, y, mx, my, r, bar.x0, bar.y0, bar.x1, bar.y1, pr) && pr.t < best) {
+        best = pr.t; out.t = pr.t; out.nx = pr.nx; out.ny = pr.ny; hk = this.hzBlockN + k;
+      }
+    }
+    return hk;
+  }
+
+  /** a wall struck at `y`, its normal's x `nx` (> 0 the left wall), is the
+   *  boarded stretch while planks are left */
+  boardedAt(nx: number, y: number): boolean {
+    return this.gapHp > 0 && Math.abs(nx) > 0.5 && (nx > 0 ? 0 : 1) === this.gapWall
+      && y > this.gapFrom && y < this.gapTo;
+  }
+
+  /** the ball in play goes through a side wall rather than off it (`BallDef.rift`) */
+  riftAt(nx: number, boarded: boolean): boolean {
+    return this.ball.rift && Math.abs(nx) > 0.5 && !boarded;
+  }
+
+  /** …and comes back in at this x, off the other wall */
+  riftX(nx: number, r: number): number {
+    return nx > 0 ? this.W - r - NUDGE : r + NUDGE;
+  }
+
   private moveBall(b: Ball): void {
     const p = this.paddle;
     const { x0: px0, x1: px1, y0: py0, y1: py1 } = this.box;
@@ -1608,35 +1688,17 @@ export class Sim {
       /** which hazard: a block's index, or the block count plus a bar's */
       let hk = -1;
 
-      // the boarded stretch is still a wall until its planks are gone
-      const openWall = this.gapHp > 0 ? -1 : this.gapWall;
-      if (sweepCircleWalls(b.x, b.y, mx, my, b.r, this.W, this.H, hit, openWall, this.gapFrom, this.gapTo)) {
+      // the walls, the bar, then the board's solids, each sooner than the
+      // last: the sweeps a held ball's guide shares (`aim.ts`)
+      if (this.wallHit(b.x, b.y, mx, my, b.r, hit)) {
         bestT = hit.t; kind = 1; nx = hit.nx; ny = hit.ny;
       }
-      // the Frame (`PaddleDef.hole`): swept as two panels, so the middle is
-      // open to the ball; bodies still lean on the whole bar
-      if (b.vy < 0 && b.y > p.y) {
-        if (p.hole > 0) {
-          const hl = p.x - p.hole / 2;
-          const hr = p.x + p.hole / 2;
-          if (sweepCircleAABB(b.x, b.y, mx, my, b.r, px0, py0, hl, py1, hit) && hit.t < bestT) { bestT = hit.t; kind = 2; nx = hit.nx; ny = hit.ny; }
-          if (sweepCircleAABB(b.x, b.y, mx, my, b.r, hr, py0, px1, py1, hit) && hit.t < bestT) { bestT = hit.t; kind = 2; nx = hit.nx; ny = hit.ny; }
-        } else if (sweepCircleAABB(b.x, b.y, mx, my, b.r, px0, py0, px1, py1, hit) && hit.t < bestT) {
-          bestT = hit.t; kind = 2; nx = hit.nx; ny = hit.ny;
-        }
+      if (this.paddleHit(b.x, b.y, b.vy, mx, my, b.r, bestT, hit)) {
+        bestT = hit.t; kind = 2; nx = hit.nx; ny = hit.ny;
       }
-      // the hazards rebound like a wall; a handful at most, so no grid
-      for (let k = 0; k < this.hzBlockN; k++) {
-        const h = this.hzBlocks[k];
-        if (sweepPointCircle(b.x, b.y, mx, my, h.x, h.y, b.r + h.r, hit) && hit.t < bestT) {
-          bestT = hit.t; kind = 4; nx = hit.nx; ny = hit.ny; hk = k;
-        }
-      }
-      for (let k = 0; k < this.hzBarN; k++) {
-        const bar = this.hzBars[k];
-        if (sweepCircleAABB(b.x, b.y, mx, my, b.r, bar.x0, bar.y0, bar.x1, bar.y1, hit) && hit.t < bestT) {
-          bestT = hit.t; kind = 4; nx = hit.nx; ny = hit.ny; hk = this.hzBlockN + k;
-        }
+      const solid = this.solidHit(b.x, b.y, mx, my, b.r, bestT, hit);
+      if (solid >= 0) {
+        bestT = hit.t; kind = 4; nx = hit.nx; ny = hit.ny; hk = solid;
       }
       const reach = b.r + this.maxZombieR;
       const n = this.grid.query(
@@ -1669,25 +1731,24 @@ export class Sim {
       if (kind === 4) {
         // a hazard rebounds and says which one it was, for the set to answer;
         // a wreck with an alarm sets it off
-        this.reflect(b, nx, ny);
+        reflect(b, nx, ny);
         this.emit('hazard', b.x, b.y, nx, ny, b.id, hk);
         if (hk < this.hzBlockN && this.hzBlocks[hk].alarm) this.soundAlarm();
       } else if (kind === 1) {
-        // a hit on the boarded stretch knocks a plank down (nx > 0: left wall)
-        const boarded = this.gapHp > 0 && Math.abs(nx) > 0.5 && (nx > 0 ? 0 : 1) === this.gapWall
-          && b.y > this.gapFrom && b.y < this.gapTo;
+        // a hit on the boarded stretch knocks a plank down
+        const boarded = this.boardedAt(nx, b.y);
         // the Rift (`BallDef.rift`): a side wall is a door. Out through one,
         // in through the other at the same height and heading (`vx` kept, so
         // the next leg cannot re-enter). Planks and the ceiling still return
         // it. `px` moves too, or the renderer sweeps it across the lane
-        if (this.ball.rift && Math.abs(nx) > 0.5 && !boarded) {
+        if (this.riftAt(nx, boarded)) {
           this.emit('rift', b.x, b.y, nx, 0, b.id, 0);
-          b.x = nx > 0 ? this.W - b.r - NUDGE : b.r + NUDGE;
+          b.x = this.riftX(nx, b.r);
           b.px = b.x;
           this.emit('rift', b.x, b.y, -nx, 0, b.id, 1);
           continue;
         }
-        this.reflect(b, nx, ny);
+        reflect(b, nx, ny);
         this.emit('wall', b.x, b.y, nx, ny, b.id);
         if (boarded) {
           this.gapHp--;
@@ -1699,7 +1760,7 @@ export class Sim {
           this.paddleBounce(b);
           if (b.attached) return; // a sticky catch: it is on the paddle now
         } else {
-          this.reflect(b, nx, ny);
+          reflect(b, nx, ny);
         }
       } else {
         const z = this.zombies[zid];
@@ -1712,7 +1773,7 @@ export class Sim {
         // ask `piercing()` again: an armed window opens on this very contact
         // and must pay for it. A plough row carries on through a body it
         // put down; one it only hurt still returns it
-        if (!this.piercing() && !(this.ball.plough && !z.alive)) this.reflect(b, nx, ny);
+        if (!this.piercing() && !(this.ball.plough && !z.alive)) reflect(b, nx, ny);
         // piercing: keep going; the body is now "start inside" for this ball
       }
     }
@@ -1786,34 +1847,6 @@ export class Sim {
     return false;
   }
 
-  /**
-   * The anti-stall floor: |vy| is at least `minVertical` of the speed, the
-   * speed untouched — or a near-horizontal ball is unhittable and unloseable.
-   * Every path that sets a velocity goes through here, the multi-ball split
-   * included.
-   */
-  private minVertical(b: Ball): void {
-    const speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
-    const minVy = CONFIG.ball.minVertical * speed;
-    if (Math.abs(b.vy) >= minVy) return;
-    const sy = b.vy < 0 ? -1 : 1;
-    const sx = b.vx < 0 ? -1 : 1;
-    b.vy = sy * minVy;
-    b.vx = sx * Math.sqrt(Math.max(0, speed * speed - minVy * minVy));
-  }
-
-  /** Mirror the velocity about n, nudge off the surface, then hold the floor. */
-  private reflect(b: Ball, nx: number, ny: number): void {
-    const vn = b.vx * nx + b.vy * ny;
-    if (vn < 0) {
-      b.vx -= 2 * vn * nx;
-      b.vy -= 2 * vn * ny;
-    }
-    b.x += nx * NUDGE;
-    b.y += ny * NUDGE;
-    this.minVertical(b);
-  }
-
   /** Where on the paddle you catch the ball is where it goes: offset −1..1
    *  to an angle from vertical, and a little more speed each catch, capped. */
   private paddleBounce(b: Ball): void {
@@ -1852,7 +1885,7 @@ export class Sim {
     }
     b.vx = speed * dsin(a);
     b.vy = speed * dcos(a);
-    this.minVertical(b);
+    floorVertical(b);
     this.emit('paddle', b.x, b.y, b.vx, b.vy, b.id, u);
     if (share > 0) this.emit('cut', b.x, b.y, p.swing < 0 ? -1 : 1, 0, b.id, share);
   }
@@ -2338,7 +2371,7 @@ export class Sim {
         nb.vy = src.vx * s + src.vy * c;
         // a child's flight is its own: it starts uncharged
         nb.charge = 0;
-        this.minVertical(nb);
+        floorVertical(nb);
         spawned++;
       }
     }

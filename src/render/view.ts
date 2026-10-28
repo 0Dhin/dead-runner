@@ -15,6 +15,7 @@ import { lerp, smoothstep } from '../math.ts';
 import { glowQuad, glowTexture } from './glow.ts';
 import { instanced } from './instanced.ts';
 import { liftAt, shieldLift } from './lift.ts';
+import { createAimGuide } from './aim.ts';
 import { createBallRig, energyMaterial } from './ball.ts';
 import { createPaddleRig } from './paddle.ts';
 import { Puppets } from './puppet.ts';
@@ -63,6 +64,9 @@ export interface View {
   reset(): void;
   /** the board's chrome: paddle, balls, rings, drops — off under a screen; the bodies stay */
   chrome(on: boolean): void;
+  /** the board is being played, with nothing over it: the throw's guide may
+   *  show (`render/aim.ts`). Off until the app says so, so the studio never draws it */
+  guide(on: boolean): void;
   /** the live hero's pass: show the rig, and the balls unless `balls` is
    *  false, for one render under a screen */
   hero(on: boolean, balls?: boolean): void;
@@ -128,6 +132,8 @@ export function createView(stage: Stage, sprites: Sprites): View {
 
   const paddle = createPaddleRig(stage);
   const balls = createBallRig(stage, sprites);
+  const aim = createAimGuide(stage);
+  let guideOn = false;
 
   // the chrome's step toward the eye (`lift.ts`), per thing, off the live camera
   const lift = new Vector3();
@@ -255,6 +261,8 @@ export function createView(stage: Stage, sprites: Sprites): View {
     const stateColor = sim.mods.blast > 0 ? R.colors.blast : piercing ? R.colors.pierce : null;
     paddle.update(sim, alpha, dt, light, stateColor);
     balls.update(sim, alpha, dt, light, stateColor, paddle.held, weather);
+    // where a held ball goes, and the body it meets, whose ring says so
+    const aimed = aim.update(sim, alpha, dt, guideOn && chromeOn);
     // a shield that is a light (the Beacon) joins the balls' list after they fill it,
     // its pool just up the lane so it shows past the bearer
     const shieldGlow = CONFIG.paddles[sim.paddleKind].glow;
@@ -329,7 +337,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
         const d = Math.sqrt(dx * dx + dy * dy) - z.r;
         if (d < near) near = d;
       }
-      const saying = z.fallen || z.commitAt >= 0 || alight || chilled || shocked || staggered || pulled;
+      const saying = z.fallen || z.commitAt >= 0 || alight || chilled || shocked || staggered || pulled || z.id === aimed;
       ringA[nh] = saying ? 1 : 1 - smoothstep((near - R.rings.near) / (R.rings.far - R.rings.near));
       // …and light the road under them: a lantern in the crowd
       if (z.fallen && chromeOn) {
@@ -540,6 +548,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
 
   function reset(): void {
     balls.reset();
+    aim.reset();
     paddle.reset();
     puppets.reset();
     burnAcc.fill(0);
@@ -565,6 +574,7 @@ export function createView(stage: Stage, sprites: Sprites): View {
       rings.visible = on;
       dropOrbs.visible = dropLances.visible = dropCans.visible = dropHalos.visible = on;
     },
+    guide(on) { guideOn = on; },
     hero(on, withBalls = true) {
       paddle.chrome(on || chromeOn);
       balls.chrome((on && withBalls) || chromeOn);

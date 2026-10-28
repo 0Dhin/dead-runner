@@ -2,8 +2,8 @@
 kind: system
 title: The shields
 status: current
-updated: 2026-10-06
-verified: 26530e410e
+updated: 2026-10-27
+verified: 8588ee8a7d
 source:
   - src/config/paddles.ts#PADDLES
   - src/config/paddles.ts#PADDLE
@@ -32,9 +32,11 @@ player begins with them. Ten shields and the hands.
   `h`, `maxAngle`, `gain`, `slide`, `contact`, `sticky`, `pips`, `weight`)
   and at most one verb; its two colours (`body`, and the rim's `edge`,
   which no two rows share); a `build`, a `voice` and an `fx`, which are
-  [the bearer rig's](render-bearer.md) and [the audio's](audio.md). The
-  build is the object itself: its outline, how it answers a catch and how
-  it wears as the pips go, all drawn and none of it felt.
+  [the bearer rig's](render-bearer.md) and [the audio's](audio.md), and
+  `guide`, whether a waiting ball shows where a tap throws it
+  ([ball and vfx](render-ball-and-vfx.md)). The build is the object
+  itself: its outline, how it answers a catch and how it wears as the pips
+  go, all drawn and none of it felt.
 - **What every row shares** is `CONFIG.paddle`: where the bar sits,
   `maxSpeed`, the `lag` per unit of weight and the `heaviest` allowed,
   `maxReturn`, the ceiling on any return (inside the anti-stall floor,
@@ -87,10 +89,13 @@ in the hash.
 ## Hands
 
 `hands` is a row with an EMPTY build: a catch half the Cordon's, light,
-sticky, and `pips` 0 — every body through costs a life. Never lost, never
-in the day's kit, no marks, no portrait. The Cordon is a find handed to a
-bare bearer at the first shelter, and a night that ends early loses the
-shield to the fallen ([stash and fallen](stash-and-fallen.md)).
+sticky, and `pips` 0 — every body through costs a life. A ball they hold is
+drawn up over the head, where the catch's offset that decides the throw is
+never seen, so hands are the one row that draws where a tap throws it
+(`guide`, [the decision](../decisions/2026-10-27-bare-hands-show-the-throw.md)).
+Never lost, never in the day's kit, no marks, no portrait. The Cordon is a
+find handed to a bare bearer at the first shelter, and a night that ends
+early loses the shield to the fallen ([stash and fallen](stash-and-fallen.md)).
 
 ## The marks
 
@@ -113,7 +118,7 @@ and rarely spends a pip, so a shield's ladder is small
   voice exists; every row inside `heaviest`; no row takes pace off the ball
   — `test/paddles.test.ts`.
 - Hands: no pips, never lost, never in the kit — `test/stash.test.ts`,
-  `test/kit.test.ts`.
+  `test/kit.test.ts`; the one row that draws the guide — `test/aim.test.ts`.
 - No row's rim out-shouts its ball — [shots](../instruments/shots.md).
 - Every row a sidegrade on `npm run levels -- --paddle <row>`
   ([shields](../measurements/shields.md)).

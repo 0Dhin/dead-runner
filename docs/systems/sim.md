@@ -2,8 +2,8 @@
 kind: system
 title: The sim
 status: current
-updated: 2026-10-07
-verified: 78c2e91dcc
+updated: 2026-10-27
+verified: d3ffe3e1f2
 source:
   - src/sim/sim.ts
   - src/sim/types.ts
@@ -11,6 +11,8 @@ source:
   - src/sim/prng.ts
   - src/sim/grid.ts
   - src/sim/collision.ts
+  - src/sim/throw.ts
+  - src/sim/aim.ts
   - src/sim/replay.ts
   - src/sim/version.ts
   - src/sim/autopilot.ts
@@ -36,6 +38,8 @@ nothing writes back. The night, the run and the profile are the
 | `prng.ts` | `Prng` (mulberry32; `pick` is one of a list): a stream per board, a stream per body |
 | `grid.ts` | the uniform grid over the arena and its corridor |
 | `collision.ts` | swept circle against circle, segment, box and the walls; a gap in a wall |
+| `throw.ts` | the throw and the rebound as pure functions: `seatX`/`seatY`, `launchVelocity`, `reflect`, `floorVertical`, `NUDGE` |
+| `aim.ts` | `tracePath`: a waiting ball's throw traced through the sim's own sweeps, for the guide; reads, never writes |
 | `replay.ts` | `Recorder`, `Player`, `encodeFrames`/`decodeFrames`, `BoardLog`, `rebuild`, `hashSim` |
 | `version.ts` | `SIM_VERSION` |
 | `autopilot.ts`, `human.ts` | the two reference players; not sim code |
@@ -111,24 +115,35 @@ is one-way and the paddle never yields.
 ## The ball
 
 - **Attached.** `stickToPaddle` is the only place a waiting ball is
-  positioned, a `NUDGE` clear of the top (tangent flung the launch
-  sideways). `launch` glues the ball to this tick's paddle first; a HELD
-  ball (`holdSpeed` > 0) leaves by the offset rule at the speed it arrived.
+  positioned, by the seat rule (`seatX`, `seatY`), a `NUDGE` clear of the
+  top (tangent flings the launch sideways). `launch` glues the ball to this
+  tick's paddle first, and its velocity is `launchVelocity`: a HELD ball
+  (`holdSpeed` > 0) leaves by the offset rule at the speed it arrived and
+  draws nothing; a fresh serve draws its spread from the stream.
+- **`throws`** is what a tap would throw now, without throwing: every
+  waiting ball in `launch`'s order and by its rule, a serve's spread drawn
+  from a copy of the stream (`peek`), so nothing is spent and nothing is
+  hashed. The guide reads it ([ball and vfx](render-ball-and-vfx.md)), and
+  `tracePath` (`aim.ts`) traces it through the same sweeps `moveBall` runs,
+  to the first body standing in it.
 - **`moveBall`.** First the overlaps a sweep cannot see (`ejectFromPaddle`,
   per panel on a Frame; a hazard a split bore a child inside), then up to
-  `sim.maxContactsPerStep` swept contacts in time order: walls (an open
-  gap reports no hit, a boarded one loses a plank), the paddle (a
-  descending ball above `paddle.y` only), blocks and bars (`hazard`), and
-  the grid's bodies — one hit a body a step, and a piercing ball skips one
-  it hurt within the guard.
+  `sim.maxContactsPerStep` swept contacts in time order: walls
+  (`wallHit`: an open gap reports no hit, a boarded one, `boardedAt`, loses
+  a plank; the Rift's door is `riftAt`, `riftX`), the paddle (`paddleHit`:
+  a descending ball above `paddle.y` only), blocks and bars (`solidHit`,
+  `hazard`), and the grid's bodies — one hit a body a step, and a piercing
+  ball skips one it hurt within the guard. Those sweeps are public and read
+  only, so the guide's trace meets the walls the ball meets.
 - **`paddleBounce`** is the rule that makes it breakout: the offset is the
   angle at the row's `maxAngle`, bent by the swing over `still` at the
   row's english (never over `paddle.maxReturn`) with a `cut` event after
   the `paddle` one; the speed gains under the cap × the shield's `ceiling`;
   `streak` grows and `flightKills` resets. A sticky row holds it, and a held
   serve takes no english ([shields](shields.md)).
-- **`reflect`** keeps `|vy|` above `ball.minVertical` of the speed, and
-  every path that sets a velocity goes through it.
+- **`reflect`** (`throw.ts`) keeps `|vy|` above `ball.minVertical` of the
+  speed (`floorVertical`), and every path that sets a velocity goes
+  through it.
 - **The dive** is checked last ([survivors](survivors.md)).
 - **Lost** below `ball.loseY` or through an open gap: the rally ends; with
   no ball left, the ball in play is spent from the bag (`spendBall`; the
@@ -215,6 +230,8 @@ snapshot of slots (`splitSrc`), never a child it just made.
   hit shape for every row.
 - No physics from render dt.
 - A timed window opens on the first body.
+- What a waiting ball's guide reads is the launch a tap makes, bit for bit,
+  and its trace is the flight — `test/aim.test.ts`.
 
 ## See also
 

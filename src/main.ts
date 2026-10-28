@@ -1121,6 +1121,9 @@ function frame(now: number): void {
   // a paused board spawns no weather: what is in the air finishes
   // a hero plate up: the rig stands for the lens (the board is under a screen)
   view.showcase(heroOn !== null && heroOn.plate.isConnected);
+  // the throw's guide is the thumb's, so it shows only while the board is
+  // played: never under a screen, the pause sheet's included
+  view.guide(running && !paused && !stage.lost() && screens.current() === null);
   view.update(sim, alpha, pdt * slowmo, !paused);
   // the balls' light on the set, after the ball rig has written this frame's
   scenery.glow();

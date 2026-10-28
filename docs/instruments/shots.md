@@ -2,8 +2,8 @@
 kind: instrument
 title: shots — the game photographed at pinned moments, on a real GPU
 status: current
-updated: 2026-09-26
-verified: 54461bbfff
+updated: 2026-10-27
+verified: 87b5e14eb6
 command: npm run shots
 source:
   - scripts/shots.mjs
@@ -37,7 +37,7 @@ kit and siege and the title's eye field; a fade or a countdown still moves.
 [run it that way](../decisions/2026-09-15-the-smoke-proves-time-passing.md));
 `--url` reuses a server; `--out`, `--width`, `--height`, `--dpr`, `--chrome`.
 
-**What it claims** — four measured checks, each on the cases that name it:
+**What it claims** — five measured checks, each on the cases that name it:
 - BALL_TEST: the brightest pixel of the rig and of the ball, at 22:00 and
   noon, on every ball and shield row and every role but the Sentry (whom
   every other board case sends out), and on the weather, the balls' own
@@ -47,6 +47,9 @@ kit and siege and the title's eye field; a fade or a countdown still moves.
 - SIGHT: the ball parked on every side of every hazard, its brightest pixel
   read — it must never vanish behind one.
 - LOGO_FITS: the wordmark against its column.
+- GUIDE: the throw's guide drawn while bare hands hold the ball — caught,
+  held off the wall, held at a body — and none with a shield (the `guide`
+  cases; [ball and vfx](../systems/render-ball-and-vfx.md)).
 
 Everything else in the PNGs is for an eye; the night's luma is read off the
 crops ([night luma](../measurements/night-luma.md)).

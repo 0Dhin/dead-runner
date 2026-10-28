@@ -220,6 +220,14 @@ const BALL_TEST = async (page) => {
 
 /** step until a ball is in flight and away from the paddle, so the two boxes
  *  the ball test measures do not overlap */
+/** The throw's guide (`render/aim.ts`): drawn while bare hands hold the
+ *  ball, and never with a shield — read off its pool's live front. */
+const GUIDE = (want) => (page) => page.evaluate((w) => {
+  const g = __zb.scene.getObjectByName('aimGuide');
+  const n = g && g.visible ? g.count : 0;
+  return (n > 0) === w ? [] : [w ? 'no guide while bare hands hold the ball' : `a guide of ${n} beads with a shield`];
+}, want);
+
 const IN_FLIGHT = (n) => { for (let i = 0; i < n; i++) { __zb.step(1); const b = __zb.sim.balls.find((x) => x.alive && !x.attached); if (b && b.y > __zb.sim.paddle.y + 2) return; } };
 
 /** Play the board out with the autopilot and let its result screen land. Sim
@@ -502,6 +510,57 @@ const CASES = [
       await p.waitForTimeout(250);
     },
   },
+  // ── the throw's guide: bare hands hold the ball over the head, so where a
+  //    tap throws it is drawn — a ball caught, one held at the bar's end off
+  //    the wall, one held at the nearest body, whose ring lights; a shield
+  //    draws none ──
+  {
+    name: 'guide', q: 'seed=7&cal=0&play=1&paddle=hands&ball=standard',
+    // the autopilot until the hands hold what they caught: it throws a held ball at once
+    run: (p) => p.evaluate((n) => {
+      for (let i = 0; i < n; i++) {
+        __zb.step(1);
+        const b = __zb.sim.attachedBall();
+        if (b && b.holdSpeed > 0) return;
+      }
+    }, s(30)),
+    check: GUIDE(true),
+  },
+  {
+    name: 'guide-wall', q: 'seed=7&cal=0&play=1&paddle=hands&ball=standard',
+    // held at the bar's end, as a catch there leaves it
+    run: (p) => p.evaluate((n) => {
+      __zb.step(n, false);
+      const b = __zb.sim.attachedBall();
+      b.hold = -0.85;
+      b.holdSpeed = 10;
+      __zb.step(1, false);
+    }, s(5)),
+    check: GUIDE(true),
+  },
+  {
+    name: 'guide-body', q: 'seed=7&cal=0&play=1&paddle=hands&ball=standard',
+    // nobody serves, so the horde presses on; held toward the first body in reach
+    run: (p) => p.evaluate((n) => {
+      const sim = __zb.sim;
+      for (let i = 0; i < n; i += 6) {
+        const b = sim.attachedBall();
+        const sy = sim.paddle.y + sim.paddle.h / 2 + b.r;
+        for (let k = 0; k < sim.zombieCount; k++) {
+          const z = sim.zombies[k];
+          const a = Math.atan2(z.x - sim.paddle.x, z.y - sy);
+          if (!z.alive || z.y < sy + 3 || z.y > sy + 9 || Math.abs(a) > 0.8 * sim.paddle.maxAngle) continue;
+          b.hold = a / sim.paddle.maxAngle;
+          b.holdSpeed = 10;
+          __zb.step(1, false);
+          return;
+        }
+        __zb.step(6, false);
+      }
+    }, s(60)),
+    check: GUIDE(true),
+  },
+  { name: 'guide-shield', q: 'seed=7&cal=0&play=1&paddle=cordon&ball=standard', run: (p) => p.evaluate((n) => __zb.step(n, false), s(6)), check: GUIDE(false) },
   // the horde walking in out of the dark, before a ball is even launched
   { name: 'entering', q: 'seed=7&cal=0&play=1', run: (p) => p.evaluate((n) => __zb.step(n, false), s(9)) },
   { name: 'fight', q: 'seed=7&cal=0&play=1', run: (p) => p.evaluate((n) => __zb.step(n), s(16)) },
