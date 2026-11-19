@@ -2,8 +2,8 @@
 kind: instrument
 title: shots — the game photographed at pinned moments, on a real GPU
 status: current
-updated: 2026-10-27
-verified: 937a458172
+updated: 2026-10-28
+verified: 301e988618
 command: npm run shots
 source:
   - scripts/shots.mjs
@@ -36,6 +36,22 @@ kit and siege and the title's eye field; a fade or a countdown still moves.
 (the same GPU, no window —
 [run it that way](../decisions/2026-09-15-the-smoke-proves-time-passing.md));
 `--url` reuses a server; `--out`, `--width`, `--height`, `--dpr`, `--chrome`.
+
+**Without a GPU** it runs on SwiftShader: `--headless`, with `--chrome` (or
+`ZB_CHROME`) naming a script that starts Playwright's Chromium on it, and the
+report's `gpu:` line then says SwiftShader:
+
+```sh
+#!/bin/sh
+exec "$HOME/.cache/ms-playwright/chromium-<rev>/chrome-linux64/chrome" \
+  --use-angle=swiftshader --enable-unsafe-swiftshader "$@"
+```
+
+Every frame `__zb.step` draws is one the screenshot waits for, most of a
+second each in software, so a case that hunts for its moment tick by tick
+steps with `draw` false and draws only the still (the `guide` cases, the
+six in about a minute). A case that still draws every tick is slow there,
+not stuck.
 
 **What it claims** — five measured checks, each on the cases that name it:
 - BALL_TEST: the brightest pixel of the rig and of the ball, at 22:00 and
