@@ -522,7 +522,7 @@ const CASES = [
     // the autopilot until the hands hold what they caught: it throws a held ball at once
     run: (p) => p.evaluate(([n, m]) => {
       for (let i = 0; i < n; i++) {
-        __zb.step(1);
+        __zb.step(1, true, false);
         const b = __zb.sim.attachedBall();
         if (b && b.holdSpeed > 0) break;
       }
@@ -571,7 +571,7 @@ const CASES = [
           __zb.step(m, false);
           return;
         }
-        __zb.step(6, false);
+        __zb.step(6, false, false);
       }
     }, [s(60), s(0.4)]),
     check: GUIDE(true),
